@@ -1,10 +1,10 @@
 {
- "generated": "2026-11-30 09:56",
+ "generated": "2026-11-30 10:26",
  "markets": {
   "SE": {
    "status": "öppen",
    "hours": "09:00–17:25",
-   "bench": 3322.105712890625,
+   "bench": 3319.0029296875,
    "bench_name": "OMXS30"
   },
   "US": {
@@ -15,18 +15,18 @@
   }
  },
  "fx": {
-  "USD": 10.294059753417969
+  "USD": 10.293789863586426
  },
  "start_cash": 10000.0,
  "goal": 1000.0,
  "tier": "0 kr/mån",
  "cash": 7582.26,
- "equity": 10057.26,
- "total_return": 0.0057,
- "day_return": 0.0079,
+ "equity": 10046.26,
+ "total_return": 0.0046,
+ "day_return": 0.0068,
  "month": "2026-11",
- "month_pnl": 57.26,
- "bench_se": 0.0227,
+ "month_pnl": 46.26,
+ "bench_se": 0.0217,
  "bench_us": 0.0169,
  "fees_paid": 6.03,
  "positions": [
@@ -37,10 +37,10 @@
    "currency": "SEK",
    "qty": 5,
    "avg": 482.34,
-   "last": 495.0,
-   "value": 2475.0,
-   "pnl": 57.26,
-   "pnl_pct": 0.0237,
+   "last": 492.8,
+   "value": 2464.0,
+   "pnl": 46.26,
+   "pnl_pct": 0.0191,
    "opened": "2026-11-27 09:55",
    "stop": 463.05
   }
@@ -450,24 +450,46 @@
    "equity": 10057.26,
    "bench_se": 3322.11,
    "bench_us": 7304.1
+  },
+  {
+   "ts": "2026-11-30 10:00",
+   "equity": 10056.26,
+   "bench_se": 3320.89,
+   "bench_us": 7304.1
+  },
+  {
+   "ts": "2026-11-30 10:15",
+   "equity": 10043.76,
+   "bench_se": 3318.2,
+   "bench_us": 7304.1
+  },
+  {
+   "ts": "2026-11-30 10:26",
+   "equity": 10046.26,
+   "bench_se": 3319.0,
+   "bench_us": 7304.1
   }
  ],
  "triggers": [
   {
-   "ticker": "BOL.ST",
-   "why": "+2.6% mot index"
+   "ticker": "ESSITY-B.ST",
+   "why": "nyhet (MFN): Återköp av aktier av serie B i Essity under vecka 48, 2026"
   },
   {
-   "ticker": "BOL.ST",
-   "why": "volym 2.06x normalt"
+   "ticker": "ESSITY-B.ST",
+   "why": "nyhet (MFN): Buyback of Class B shares in Essity during week 48, 2026"
+  },
+  {
+   "ticker": "ESSITY-B.ST",
+   "why": "nyhet (Cision): Återköp av aktier av serie B i Essity under vecka 48, 2026"
+  },
+  {
+   "ticker": "SKF-B.ST",
+   "why": "nyhet (Di): Håll koll: Dags för SKF:s avknoppning att noteras i Stockholm"
   },
   {
    "ticker": "NVDA",
-   "why": "nyhet (Yahoo): Amazon Wants to Take on Nvidia’s AI Chip Empire with Trainium, But There’s One Big Problem"
-  },
-  {
-   "ticker": "AMZN",
-   "why": "nyhet (Yahoo): Amazon Wants to Take on Nvidia’s AI Chip Empire with Trainium, But There’s One Big Problem"
+   "why": "nyhet (Yahoo): Nvidia backs British quantum computing start-up as Huang returns"
   },
   {
    "ticker": "NFLX",
@@ -477,23 +499,23 @@
  "macro": {
   "ES=F": {
    "name": "S&P 500-termin",
-   "last": 7355.0,
-   "chg": 0.0064
+   "last": 7341.25,
+   "chg": 0.0045
   },
   "NQ=F": {
    "name": "Nasdaq-termin",
-   "last": 27066.5,
-   "chg": 0.0113
+   "last": 26990.25,
+   "chg": 0.0084
   },
   "^VIX": {
    "name": "VIX (oro i USA)",
-   "last": 23.29,
-   "chg": -0.0218
+   "last": 23.53,
+   "chg": -0.0118
   },
   "^STOXX50E": {
    "name": "Euro Stoxx 50",
-   "last": 6123.74,
-   "chg": 0.0057
+   "last": 6116.07,
+   "chg": 0.0044
   },
   "^N225": {
    "name": "Nikkei",
@@ -507,18 +529,18 @@
   },
   "CL=F": {
    "name": "Olja (WTI)",
-   "last": 83.93,
-   "chg": 0.0102
+   "last": 83.83,
+   "chg": 0.009
   },
   "HG=F": {
    "name": "Koppar",
-   "last": 5.615,
-   "chg": 0.0178
+   "last": 5.595,
+   "chg": 0.0142
   },
   "GC=F": {
    "name": "Guld",
-   "last": 3679.5,
-   "chg": 0.011
+   "last": 3680.4,
+   "chg": 0.0112
   },
   "^TNX": {
    "name": "USA 10 år ränta",
@@ -527,8 +549,8 @@
   },
   "EURSEK=X": {
    "name": "EUR/SEK",
-   "last": 11.238,
-   "chg": 0.0036
+   "last": 11.242,
+   "chg": 0.004
   }
  },
  "analyst": [],
@@ -699,7 +721,7 @@
    "freq": "Var 15:e minut",
    "url": "https://finance.yahoo.com",
    "note": "Gratis, inofficiellt API via yfinance. Upp till 15 min fördröjt.",
-   "last": "2026-11-30 09:55"
+   "last": "2026-11-30 10:26"
   },
   {
    "name": "Yahoo Finance",
@@ -708,7 +730,7 @@
    "freq": "Var 15:e minut",
    "url": "https://finance.yahoo.com",
    "note": "Dagsstängningar, sparas i databasen.",
-   "last": "2026-11-30 09:55"
+   "last": "2026-11-30 10:26"
   },
   {
    "name": "Yahoo Finance",
@@ -735,7 +757,7 @@
    "freq": "Var 15:e minut",
    "url": "https://mfn.se",
    "note": "",
-   "last": "2026-11-30 09:55"
+   "last": "2026-11-30 10:26"
   },
   {
    "name": "Cision",
@@ -744,7 +766,7 @@
    "freq": "Var 15:e minut",
    "url": "https://news.cision.com/se",
    "note": "",
-   "last": "2026-11-30 09:55"
+   "last": "2026-11-30 10:26"
   },
   {
    "name": "Dagens industri",
@@ -753,7 +775,7 @@
    "freq": "Var 15:e minut",
    "url": "https://www.di.se",
    "note": "Artiklar bakom betalvägg ger bara ingress.",
-   "last": "2026-11-30 09:55"
+   "last": "2026-11-30 10:26"
   },
   {
    "name": "Yahoo Finance nyheter",
@@ -762,7 +784,7 @@
    "freq": "Var 15:e minut",
    "url": "https://finance.yahoo.com",
    "note": "",
-   "last": "2026-11-30 09:55"
+   "last": "2026-11-30 10:26"
   },
   {
    "name": "Finansinspektionen",
@@ -880,121 +902,121 @@
    "ticker": "BOL.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 495.0,
-   "chg": 0.033,
-   "rel": 0.0256,
-   "vwap": 496.54,
-   "vs_vwap": -0.0031,
-   "vol_ratio": 2.06,
-   "trend5": 0.0518,
+   "last": 492.8,
+   "chg": 0.0284,
+   "rel": 0.0219,
+   "vwap": 496.09,
+   "vs_vwap": -0.0066,
+   "vol_ratio": 1.56,
+   "trend5": 0.0472,
    "high": 498.0,
-   "low": 494.5,
-   "bar_time": "2026-11-30 09:45"
-  },
-  {
-   "ticker": "HM-B.ST",
-   "market": "SE",
-   "currency": "SEK",
-   "last": 181.85,
-   "chg": -0.0093,
-   "rel": -0.0167,
-   "vwap": 182.15,
-   "vs_vwap": -0.0017,
-   "vol_ratio": 0.51,
-   "trend5": -0.0019,
-   "high": 183.55,
-   "low": 181.75,
-   "bar_time": "2026-11-30 09:45"
+   "low": 491.9,
+   "bar_time": "2026-11-30 10:15"
   },
   {
    "ticker": "EQT.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 306.1,
-   "chg": -0.0078,
-   "rel": -0.0152,
-   "vwap": 306.74,
-   "vs_vwap": -0.0021,
-   "vol_ratio": 0.97,
-   "trend5": 0.0234,
+   "last": 305.2,
+   "chg": -0.0107,
+   "rel": -0.0172,
+   "vwap": 306.31,
+   "vs_vwap": -0.0036,
+   "vol_ratio": 0.85,
+   "trend5": 0.0204,
    "high": 308.3,
-   "low": 305.8,
-   "bar_time": "2026-11-30 09:45"
+   "low": 304.3,
+   "bar_time": "2026-11-30 10:15"
   },
   {
-   "ticker": "ALFA.ST",
+   "ticker": "HM-B.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 548.0,
-   "chg": 0.0224,
-   "rel": 0.015,
-   "vwap": 547.65,
-   "vs_vwap": 0.0006,
-   "vol_ratio": 1.09,
-   "trend5": 0.0347,
-   "high": 549.6,
-   "low": 543.6,
-   "bar_time": "2026-11-30 09:45"
-  },
-  {
-   "ticker": "ABB.ST",
-   "market": "SE",
-   "currency": "SEK",
-   "last": 825.6,
-   "chg": 0.0213,
-   "rel": 0.0139,
-   "vwap": 824.52,
-   "vs_vwap": 0.0013,
-   "vol_ratio": 0.82,
-   "trend5": -0.0115,
-   "high": 827.4,
-   "low": 820.0,
-   "bar_time": "2026-11-30 09:45"
+   "last": 181.7,
+   "chg": -0.0101,
+   "rel": -0.0165,
+   "vwap": 182.05,
+   "vs_vwap": -0.0019,
+   "vol_ratio": 0.55,
+   "trend5": -0.0027,
+   "high": 183.55,
+   "low": 181.2,
+   "bar_time": "2026-11-30 10:15"
   },
   {
    "ticker": "SCA-B.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 114.0,
-   "chg": -0.0044,
-   "rel": -0.0118,
-   "vwap": 113.78,
-   "vs_vwap": 0.0019,
-   "vol_ratio": 1.56,
-   "trend5": 0.0174,
+   "last": 113.6,
+   "chg": -0.0079,
+   "rel": -0.0143,
+   "vwap": 113.74,
+   "vs_vwap": -0.0013,
+   "vol_ratio": 1.28,
+   "trend5": 0.0138,
    "high": 114.45,
    "low": 113.05,
-   "bar_time": "2026-11-30 09:45"
+   "bar_time": "2026-11-30 10:15"
+  },
+  {
+   "ticker": "ALFA.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 547.0,
+   "chg": 0.0205,
+   "rel": 0.0141,
+   "vwap": 547.47,
+   "vs_vwap": -0.0009,
+   "vol_ratio": 1.06,
+   "trend5": 0.0329,
+   "high": 549.6,
+   "low": 543.6,
+   "bar_time": "2026-11-30 10:15"
+  },
+  {
+   "ticker": "ABB.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 824.4,
+   "chg": 0.0198,
+   "rel": 0.0133,
+   "vwap": 824.57,
+   "vs_vwap": -0.0002,
+   "vol_ratio": 0.98,
+   "trend5": -0.0129,
+   "high": 827.4,
+   "low": 820.0,
+   "bar_time": "2026-11-30 10:15"
+  },
+  {
+   "ticker": "ESSITY-B.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 292.9,
+   "chg": -0.0041,
+   "rel": -0.0105,
+   "vwap": 293.46,
+   "vs_vwap": -0.0019,
+   "vol_ratio": 0.49,
+   "trend5": 0.0206,
+   "high": 293.9,
+   "low": 291.8,
+   "bar_time": "2026-11-30 10:15"
   },
   {
    "ticker": "TEL2-B.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 162.35,
-   "chg": -0.0043,
-   "rel": -0.0117,
-   "vwap": 162.77,
-   "vs_vwap": -0.0026,
-   "vol_ratio": 0.83,
-   "trend5": 0.023,
-   "high": 163.35,
-   "low": 162.35,
-   "bar_time": "2026-11-30 09:45"
-  },
-  {
-   "ticker": "NIBE-B.ST",
-   "market": "SE",
-   "currency": "SEK",
-   "last": 45.57,
-   "chg": -0.0031,
+   "last": 162.4,
+   "chg": -0.004,
    "rel": -0.0105,
-   "vwap": 45.58,
-   "vs_vwap": -0.0002,
-   "vol_ratio": 1.63,
-   "trend5": 0.025,
-   "high": 45.97,
-   "low": 45.32,
-   "bar_time": "2026-11-30 09:45"
+   "vwap": 162.72,
+   "vs_vwap": -0.002,
+   "vol_ratio": 1.13,
+   "trend5": 0.0233,
+   "high": 163.35,
+   "low": 162.1,
+   "bar_time": "2026-11-30 10:15"
   }
  ],
  "rules": {
