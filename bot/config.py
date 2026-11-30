@@ -1,4 +1,5 @@
 """Alla regler och inställningar för papperstradingen. Ändras bara mellan testperioder."""
+import json
 from datetime import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -47,29 +48,54 @@ WAKE_QUIET_MIN = 30                     # ingen väckning så här nära en sche
 SCHEDULED_ROUNDS = ["09:45", "12:45", "15:45", "16:45", "18:45", "20:45"]
 CLAUDE_BIN = "/opt/homebrew/bin/claude"
 
-# Bevakningslistor: Yahoo-ticker -> sökord för nyhetsmatchning (gemener, hela ord)
-WATCHLIST_SE = {
+# Bevakningslistor: Yahoo-ticker -> sökord för nyhetsmatchning (gemener, hela ord).
+# Det här är startlistan. Boten bygger själv vidare med `trade.py watch add|drop` (data/watchlist.json),
+# inom gränserna nedan. Kandidater hittas av bot/discover.py.
+SEED_SE = {
     "ABB.ST": ["abb"], "ADDT-B.ST": ["addtech"], "ALFA.ST": ["alfa laval"], "ASSA-B.ST": ["assa abloy"],
     "AZN.ST": ["astrazeneca"], "ATCO-A.ST": ["atlas copco"], "BOL.ST": ["boliden"], "EPI-A.ST": ["epiroc"],
     "EQT.ST": ["eqt"], "ERIC-B.ST": ["ericsson"], "ESSITY-B.ST": ["essity"], "EVO.ST": ["evolution"],
     "GETI-B.ST": ["getinge"], "HM-B.ST": ["h&m", "hennes & mauritz"], "HEXA-B.ST": ["hexagon"],
-    "INDU-C.ST": ["industrivärden"], "INVE-B.ST": ["investor ab"], "LIFCO-B.ST": ["lifco"],
+    "INDU-C.ST": ["industrivärden"], "INVE-B.ST": ["investor ab", "investor aktiebolag"], "LIFCO-B.ST": ["lifco"],
     "NDA-SE.ST": ["nordea"], "NIBE-B.ST": ["nibe"], "SAAB-B.ST": ["saab"], "SAND.ST": ["sandvik"],
     "SCA-B.ST": ["svenska cellulosa"], "SEB-A.ST": ["seb", "skandinaviska enskilda"],
     "SHB-A.ST": ["handelsbanken"], "SKF-B.ST": ["skf"], "SWED-A.ST": ["swedbank"], "TEL2-B.ST": ["tele2"],
     "TELIA.ST": ["telia"], "VOLV-B.ST": ["volvo"],
 }
-WATCHLIST_US = {
+SEED_US = {
     "AAPL": ["apple"], "MSFT": ["microsoft"], "NVDA": ["nvidia"], "AMZN": ["amazon"], "GOOGL": ["alphabet", "google"],
     "META": ["meta platforms", "meta"], "TSLA": ["tesla"], "AVGO": ["broadcom"], "AMD": ["amd"], "NFLX": ["netflix"],
     "JPM": ["jpmorgan"], "LLY": ["eli lilly", "lilly"], "V": ["visa"], "COST": ["costco"], "XOM": ["exxon"],
     "ORCL": ["oracle"], "CRM": ["salesforce"], "PLTR": ["palantir"], "UBER": ["uber"], "COIN": ["coinbase"],
 }
-WATCHLIST = {**WATCHLIST_SE, **WATCHLIST_US}
+
+WATCH_FILE = DATA / "watchlist.json"
+WATCH_MAX = 80                          # aktier totalt (kostar Yahoo-anrop per tick)
+WATCH_MAX_CHANGES_PER_DAY = 6           # tillägg + borttag per dag, så listan inte fladdrar
+WATCH_MIN_TURNOVER = {"SE": 20e6, "US": 50e6}   # snittomsättning per dag i lokal valuta (likviditet)
+WATCH_STALE_DAYS = 14                   # tillagd aktie utan händelser så länge föreslås för borttag
 
 
 def market_of(ticker: str) -> str:
-    return "US" if ticker in WATCHLIST_US else "SE"
+    if ticker.startswith("^"):
+        return "US" if ticker == "^GSPC" else "SE"
+    return "SE" if ticker.endswith(".ST") else "US"
+
+
+def _load_watch():
+    try:
+        d = json.loads(WATCH_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    added = {t: v["words"] for t, v in d.get("added", {}).items()}
+    removed = set(d.get("removed", {}))
+    se = {t: w for t, w in {**SEED_SE, **{t: w for t, w in added.items() if market_of(t) == "SE"}}.items() if t not in removed}
+    us = {t: w for t, w in {**SEED_US, **{t: w for t, w in added.items() if market_of(t) == "US"}}.items() if t not in removed}
+    return se, us
+
+
+WATCHLIST_SE, WATCHLIST_US = _load_watch()
+WATCHLIST = {**WATCHLIST_SE, **WATCHLIST_US}
 
 
 NEWS_FEEDS = {

@@ -21,63 +21,26 @@ Claude (schemalagd uppgift, 6 rundor per dag)
             Artifact-verktyget ──> panelen på claude.ai
 ```
 
-## Kom igång
+## Prompt till Claude
 
-Du behöver macOS eller Linux, Python 3.12 och [Claude Code](https://claude.com/claude-code) inloggat med ett claude.ai-konto. Panelen och de schemalagda rundorna förutsätter Claude-appen på datorn.
+Ingen människa behöver installera något för hand. Öppna Claude-appen på en Mac, gå till fliken Code, starta en session i en tom mapp och klistra in:
 
-### 1. Installera
-
-```bash
-git clone https://github.com/ErikKarlkvist/montyolose.git yolobot
-cd yolobot
-python3.12 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+```text
+Sätt upp Yolobot åt mig från https://github.com/ErikKarlkvist/montyolose.
+Klona repot hit, läs CLAUDE.md och följ sedan docs/setup.md steg för steg:
+installera, kör första ticken, byt sökvägar till den här mappen, lägg in cron,
+publicera en egen panel som artefakt och schemalägg beslutsrundorna.
+Fråga mig bara där setup.md säger att du ska fråga.
 ```
 
-### 2. Första körningen
+Claude gör resten och svarar med länken till din egen panel. Det tar några minuter. Sedan kan du skriva *"Vad vill du göra nu?"* när som helst.
 
-```bash
-.venv/bin/python tick.py --force   # hämtar data nu, oavsett börstid, och skapar data/
-.venv/bin/python q.py              # läget på ca 40 rader
-.venv/bin/python trade.py status
-.venv/bin/python report.py         # bygger dashboard/data.json till panelen
-```
-
-`data/` skapas av skripten och ingår inte i repot. Portföljen startar på 10 000 kr.
-
-### 3. Schemalägg datan (cron)
-
-Lägg in i `crontab -e` och byt sökvägen mot din:
-
-```
-*/15 9-22 * * 1-5 cd /SÖKVÄG/yolobot && .venv/bin/python tick.py >> data/cron.log 2>&1
-45 8 * * 1-5 cd /SÖKVÄG/yolobot && .venv/bin/python tick.py --force >> data/cron.log 2>&1
-45 8-11 * * 0,6 cd /SÖKVÄG/yolobot && .venv/bin/python tick.py --force >> data/cron.log 2>&1
-45 22 * * 1-5 cd /SÖKVÄG/yolobot && .venv/bin/python learn.py >> data/cron.log 2>&1
-```
-
-Ticken gör ingenting när båda börserna är stängda. Raderna med `--force` samlar nyheter och insyn före öppning. Datorn måste vara vaken: på en Mac håller `caffeinate -s` den vaken så länge laddaren sitter i.
-
-### 4. Publicera panelen som en Claude-artefakt
-
-Panelen är `dashboard/index.html`. Den läser `data.json` som publiceras bredvid den.
-
-1. Starta Claude Code i mappen: `claude`. Claude läser `CLAUDE.md` och kan då spelets regler och kommandon.
-2. Be Claude publicera panelen, till exempel: *"Kör report.py och publicera dashboard/index.html som en ny artefakt med data.json bredvid."* Claude publicerar med Artifact-verktyget: `file_path` = `dashboard/index.html` och `files` = `{"data.json": "dashboard/data.json"}`.
-3. Du får en länk av formen `https://claude.ai/artifact/...`. Klistra in den överst i `CLAUDE.md` (raden "Instrumentpanel") och i rundans prompt (steg 5), så uppdaterar alla sessioner samma panel.
-4. Artefakten är privat från början. Dela den via menyn Share på sidan om andra ska se den.
-
-Artefakter körs i en låst ram och kan inte hämta data utifrån. Panelen ändras därför bara när Claude publicerar den, alltså vid rundorna eller när du ber om det. Sidan kollar sin egen `data.json` var 5:e minut, så en öppen flik får nya publiceringar.
-
-I panelen kan du byta bot och tema (Termy, Archy, Spacy, Monty), flytta vyer genom att dra i ⠿, ändra bredd i högerkanten och dölja vyer under "Inställningar". Allt sparas i din webbläsare.
-
-### 5. Schemalägg beslutsrundorna
-
-Skapa en schemalagd uppgift i Claude-appen (fliken Code, Scheduled) med prompten i [`docs/beslutsrunda.md`](docs/beslutsrunda.md) och byt sökvägar och artefaktlänk mot dina. Vi kör den 09:45, 12:45, 15:45, 16:45, 18:45 och 20:45 mån–fre. Varje runda hämtar färsk data, bedömer triggers mot `STRATEGY.md`, lägger eventuella order med `trade.py`, skriver dagbok och repliker och publicerar panelen.
-
-### 6. Extra rundor (valfritt)
-
-`bot/wake.py` startar `claude -p` i bakgrunden när ticken hittar en stark trigger, högst 3 gånger per dag. Från cron kommer Claude Code inte alltid åt inloggningen i nyckelringen. Kör i så fall `claude setup-token` och ge token till cron-miljön. Loggarna hamnar i `data/wake_logs/`.
+Bra att veta:
+- **[docs/setup.md](docs/setup.md)** är instruktionerna Claude följer. Läs den om du vill veta exakt vad som händer.
+- **[CLAUDE.md](CLAUDE.md)** är spelets regler och kommandon för Claude.
+- **[docs/beslutsrunda.md](docs/beslutsrunda.md)** är prompten för de schemalagda rundorna.
+- Datorn måste vara vaken under börstid. På en Mac håller `caffeinate -s` den vaken så länge laddaren sitter i.
+- Panelen körs i en låst ram och kan inte hämta data utifrån. Den uppdateras när Claude publicerar den, alltså vid varje runda.
 
 ## Kommandon
 
@@ -90,9 +53,13 @@ Skapa en schemalagd uppgift i Claude-appen (fliken Code, Scheduled) med prompten
 .venv/bin/python trade.py cert bull NVDA 3 1500 "motivering"
 .venv/bin/python trade.py sell <ticker|id> all "motivering"
 .venv/bin/python trade.py note "dagboksrad"
+.venv/bin/python trade.py watch add SNDK "sandisk" "motivering"   # boten bygger själv sin bevakningslista
+.venv/bin/python q.py candidates            # aktier utanför listan som sticker ut
 .venv/bin/python trade.py bot "status" "plan" "fx|meme"
 .venv/bin/python learn.py                   # vilka signaler som fungerat
 ```
+
+Boten startar med 30 stora svenska och 20 stora amerikanska bolag (`SEED_SE`, `SEED_US` i `bot/config.py`) och bygger sedan själv vidare: `bot/discover.py` letar kandidater med Yahoos screener och FI:s insynsregister, och rundorna lägger till och tar bort med `trade.py watch` inom gränser för storlek och likviditet. Strategin i `STRATEGY.md` får boten också justera, högst en gång per vecka och med en ändringslogg. Riskreglerna ändras bara av människor.
 
 Order fylls vid nästa tick när marknaden är öppen, med 0,05 % slippage, Avanza Mini-courtage och 0,25 % växling för USA. Riskreglerna i `bot/config.py` stoppar order som bryter mot dem.
 
@@ -110,6 +77,7 @@ Order fylls vid nästa tick när marknaden är öppen, med 0,05 % slippage, Avan
 | `CLAUDE.md` | Instruktioner till Claude: regler, kommandon, hur panelen uppdateras |
 | `STRATEGY.md` | Gällande strategi |
 | `FEATURE_REQUESTS.md` | Önskelista |
+| `docs/setup.md` | Uppsättningen som Claude följer |
 | `docs/beslutsrunda.md` | Prompten för den schemalagda beslutsrundan |
 | `lekstugan.html` | Tidig skiss av systemet och budgetnivåerna |
 

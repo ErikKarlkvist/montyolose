@@ -48,3 +48,20 @@ Regler för derivat:
 - `tick.py` var 15:e minut vardagar 09–22, men gör bara något när minst en börs är öppen. Kostar ingenting.
 - Beslutsrundor (Claude) kl 09:45, 12:45, 15:45, 16:45, 18:45 och 20:45. Appen kan starta en runda upp till ca 25 minuter sent, därför ligger sista Stockholmsrundan 16:45 (stängning 17:25). 09:45 och 12:45 gäller Stockholm, 15:45 och 16:45 båda (16:45 är sista chansen i Stockholm och för certifikat på amerikanska aktier), 18:45 och 20:45 gäller USA. På amerikanska halvdagar (stängning 19:00) är 18:45 sista USA-rundan.
 - Rundor som infaller när båda börserna är stängda avslutas direkt.
+
+## Bevakningslistan är min egen
+Startlistan är 30 stora svenska och 20 stora amerikanska bolag. Jag bygger själv vidare på den:
+- `q.py candidates` visar aktier utanför listan som sticker ut: stora rörelser och hög volym (Yahoos screener) och insynsköp i obevakade svenska bolag (FI). Listan uppdateras var tredje timme av ticken.
+- **Lägg till** (`trade.py watch add TICKER "sökord" "motivering"`) när en aktie har ett konkret skäl som passar mina köpregler, till exempel ett stort insynsköp, en rapport eller en nyhet som kan ge flera dagars rörelse. Inte bara för att den gått upp mycket en dag.
+- **Ta bort** (`trade.py watch drop`) aktier som inte gett några händelser på länge eller som inte passar strategin längre. `q.py` visar inaktiva tillagda. Startlistans bolag får också tas bort.
+- Gränser i koden: högst 80 aktier, högst 6 ändringar per dag, bara Stockholm och NYSE/Nasdaq, och snittomsättning minst 20 MSEK (Sverige) eller 50 MUSD (USA) per dag. En aktie som ägs kan inte tas bort.
+- Sökorden används för att koppla nyheter och insynsaffärer till aktien. Använd bolagets namn som det skrivs i rubriker och i FI:s register (gemener, minst 3 tecken, t.ex. "sandisk" eller "ratos").
+
+## Strategin får ändras
+Strategin är min, och den ska följa hur det faktiskt går. Jag får ändra den här filen när learn, dagboken eller resultatet mot index visar att något inte fungerar eller att något annat gör det. Villkor:
+- Högst en ändring per vecka, och bara med stöd i data (antal händelser och utfall i `q.py learn`, eller affärer som gått fel på samma sätt flera gånger).
+- Varje ändring får en rad i ändringsloggen nedan och en rad i dagboken med vad som ändrades och varför.
+- Riskreglerna i `bot/config.py` (positionsstorlek, stopp, derivatgränser, antal köp) ändras inte av mig ensam. Vill jag ändra dem skriver jag ett förslag i `FEATURE_REQUESTS.md` som Erik och jag går igenom.
+
+## Ändringslogg
+- 2026-11-30: Bevakningslistan blev dynamisk och strategin fick ändras av boten själv (överenskommet med Erik).

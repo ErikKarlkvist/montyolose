@@ -17,7 +17,13 @@ FI_SHORT_URL = "https://www.fi.se/sv/vara-register/blankningsregistret/GetBlankn
 
 
 def _fresh(path, hours):
-    return path.exists() and datetime.now().timestamp() - path.stat().st_mtime < hours * 3600
+    """Cachen gäller i `hours` timmar, men inte om bevakningslistan ändrats sedan den skrevs."""
+    if not path.exists():
+        return False
+    mt = path.stat().st_mtime
+    if C.WATCH_FILE.exists() and C.WATCH_FILE.stat().st_mtime > mt:
+        return False
+    return datetime.now().timestamp() - mt < hours * 3600
 
 
 # --- artikeltext -----------------------------------------------------------------------------------

@@ -6,6 +6,7 @@ import sys
 from datetime import datetime
 
 from bot import config as C, data as D, edge as E, rotate, store, extras as X, hours, instruments as I, ledger as L, wake
+from bot import discover
 
 
 
@@ -191,6 +192,10 @@ def main(force=False):
         # missades 22:45-körningen (datorn sov) körs learn.py i bakgrunden vid dagens första tick
         __import__("subprocess").Popen([str(C.ROOT / ".venv/bin/python"), str(C.ROOT / "learn.py")], cwd=C.ROOT,
                                        stdout=open(C.DATA / "cron.log", "a"), stderr=__import__("subprocess").STDOUT)
+    try:
+        disc = discover.run()   # kandidater utanför listan, högst var tredje timme
+    except Exception as ex:
+        log(f"kandidatsökning misslyckades: {ex}")
     if not force:
         woke = wake.maybe_wake([t for t in triggers if t.get("strong")], open_mkts)
         if woke:

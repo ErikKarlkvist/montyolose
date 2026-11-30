@@ -1,0 +1,106 @@
+"""Bevakningslistan som boten själv bygger vidare på. Startlistan står i config (SEED_SE, SEED_US).
+Ändringar görs bara via `trade.py watch add|drop` och sparas i data/watchlist.json."""
+import json
+from datetime import datetime
+
+import yfinance as yf
+
+from . import config as C
+
+
+def load() -> dict:
+    try:
+        d = json.loads(C.WATCH_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    for k in ("added", "removed", "log"):
+        d.setdefault(k, {} if k != "log" else [])
+    return d
+
+
+def _save(d):
+    C.WATCH_FILE.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def current() -> set[str]:
+    d = load()
+    return (set(C.SEED_SE) | set(C.SEED_US) | set(d["added"])) - set(d["removed"])
+
+
+def changes_today(d) -> int:
+    today = datetime.now(C.TZ).date().isoformat()
+    return sum(1 for e in d["log"] if e["ts"][:10] == today)
+
+
+def normalize(t: str) -> str:
+    t = t.upper().strip()
+    if t in C.SEED_SE or t in C.SEED_US or t.endswith(".ST"):
+        return t
+    if t + ".ST" in C.SEED_SE:
+        return t + ".ST"
+    return t
+
+
+def check(t: str) -> dict:
+    """Finns tickern på Yahoo, handlas den i Stockholm eller USA, och är den likvid nog?"""
+    mkt = C.market_of(t)
+    hist = yf.Ticker(t).history(period="1mo", interval="1d", auto_adjust=False)
+    if hist is None or len(hist) < 10:
+        raise ValueError(f"{t}: hittar ingen kurshistorik på Yahoo")
+    turnover = float((hist["Close"] * hist["Volume"]).tail(20).mean())
+    if turnover < C.WATCH_MIN_TURNOVER[mkt]:
+        cur = C.MARKETS[mkt]["currency"]
+        raise ValueError(f"{t}: snittomsättning {turnover / 1e6:.0f} M {cur}/dag, kravet är "
+                         f"{C.WATCH_MIN_TURNOVER[mkt] / 1e6:.0f} M (för illikvid)")
+    try:
+        info = yf.Ticker(t).get_fast_info()
+        exch = (getattr(info, "exchange", None) or "").upper()
+    except Exception:
+        exch = ""
+    if mkt == "US" and exch and exch not in ("NMS", "NYQ", "NGM", "NCM", "ASE", "PCX", "BTS", "NASDAQ", "NYSE"):
+        raise ValueError(f"{t}: handlas på {exch}, bara NYSE/Nasdaq är tillåtet")
+    return {"market": mkt, "turnover": round(turnover), "last": float(hist["Close"].iloc[-1])}
+
+
+def add(t: str, words: list[str], reason: str) -> str:
+    t = normalize(t)
+    d = load()
+    cur = current()
+    if t in cur:
+        raise ValueError(f"{t} bevakas redan")
+    if len(cur) >= C.WATCH_MAX:
+        raise ValueError(f"listan är full ({C.WATCH_MAX}). Ta bort något först med `trade.py watch drop`")
+    if changes_today(d) >= C.WATCH_MAX_CHANGES_PER_DAY:
+        raise ValueError(f"redan {C.WATCH_MAX_CHANGES_PER_DAY} ändringar idag")
+    words = [w.strip().lower() for w in words if w.strip()]
+    if not words or any(len(w) < 3 for w in words):
+        raise ValueError("ange sökord för nyhetsmatchning, minst 3 tecken var (t.ex. \"volvo cars,volvo car\")")
+    info = check(t)
+    now = datetime.now(C.TZ).replace(microsecond=0).isoformat()
+    if t in d["removed"]:
+        d["removed"].pop(t)
+    if t not in C.SEED_SE and t not in C.SEED_US:
+        d["added"][t] = {"words": words, "added": now, "reason": reason, "turnover": info["turnover"]}
+    d["log"].append({"ts": now, "op": "add", "ticker": t, "reason": reason})
+    _save(d)
+    cur_ = C.MARKETS[info["market"]]["currency"]
+    return f"{t} ({C.MARKETS[info['market']]['name']}, {info['turnover'] / 1e6:.0f} M {cur_}/dag)"
+
+
+def drop(t: str, reason: str, held: set[str]) -> str:
+    t = normalize(t)
+    d = load()
+    if t not in current():
+        raise ValueError(f"{t} bevakas inte")
+    if t in held:
+        raise ValueError(f"{t} ägs eller har en väntande order eller ett derivat. Sälj först")
+    if changes_today(d) >= C.WATCH_MAX_CHANGES_PER_DAY:
+        raise ValueError(f"redan {C.WATCH_MAX_CHANGES_PER_DAY} ändringar idag")
+    now = datetime.now(C.TZ).replace(microsecond=0).isoformat()
+    if t in d["added"]:
+        d["added"].pop(t)
+    else:
+        d["removed"][t] = {"date": now, "reason": reason}
+    d["log"].append({"ts": now, "op": "drop", "ticker": t, "reason": reason})
+    _save(d)
+    return t

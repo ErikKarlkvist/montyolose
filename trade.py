@@ -9,6 +9,9 @@
   python trade.py cancel <order-id>
   python trade.py status
   python trade.py note "rad till dagboken"
+  python trade.py watch                                               bevakningslistan och senaste ändringar
+  python trade.py watch add TICKER "sökord,sökord" "motivering"       börja bevaka (likviditet och storlek kontrolleras)
+  python trade.py watch drop TICKER "motivering"                      sluta bevaka (inte om den ägs)
   python trade.py bot "Portföljen 9 978 kr, månad −22 kr" "Plan: behåller BOL" "night|HODL 💎🙌" ...
                                                                       3–5 repliker till panelens maskot: status och strategi,
                                                                       högst ett meme (valfri effekt före |)
@@ -17,7 +20,7 @@ import json
 import sys
 from datetime import datetime
 
-from bot import config as C, hours, instruments as I, ledger as L, rotate
+from bot import config as C, hours, instruments as I, ledger as L, rotate, watchlist as W
 
 JOURNAL = C.DATA / "journal.md"
 
@@ -154,7 +157,9 @@ def bot(lines):
     for raw in lines:
         fx, sep, text = raw.partition("|")
         if not sep or fx.strip() not in BOT_FX:
-            fx, text = "", raw
+            text, sep, fx = raw.rpartition("|")      # tillåt också "text|effekt"
+            if not sep or fx.strip() not in BOT_FX:
+                fx, text = "", raw
         text = " ".join(text.split())
         if not text:
             continue
@@ -219,6 +224,45 @@ def cancel(oid):
     sys.exit("Hittade ingen väntande order med det id:t")
 
 
+def watch(args):
+    if not args:
+        d = W.load()
+        cur = W.current()
+        se = sorted(t for t in cur if C.market_of(t) == "SE")
+        us = sorted(t for t in cur if C.market_of(t) == "US")
+        print(f"Bevakar {len(cur)} av max {C.WATCH_MAX} ({len(se)} Stockholm, {len(us)} USA). "
+              f"Ändringar idag {W.changes_today(d)}/{C.WATCH_MAX_CHANGES_PER_DAY}.")
+        for t, v in d["added"].items():
+            print(f"  + {t} sedan {v['added'][:10]}: {v['reason'][:90]}")
+        for t, v in d["removed"].items():
+            print(f"  - {t} (startlistan) borttagen {v['date'][:10]}: {v['reason'][:80]}")
+        print("Stockholm: " + " ".join(x.removesuffix(".ST") for x in se))
+        print("USA: " + " ".join(us))
+        return
+    op = args[0]
+    try:
+        if op == "add" and len(args) >= 4:
+            r = W.add(args[1], args[2].split(","), args[3])
+            note(f"BEVAKNING + {r}: {args[3]}")
+            print(f"Bevakar nu {r}. Kurser, nyheter och insyn kommer från nästa tick.")
+        elif op == "drop" and len(args) >= 3:
+            _, pos = L.state()
+            reg = I.load()
+            held = set(pos) | {reg[i]["underlying"] for i in pos if i in reg}
+            for o in L.orders():
+                if o["status"] == "väntar":
+                    held.add(o["ticker"])
+                    if o["ticker"] in reg:
+                        held.add(reg[o["ticker"]]["underlying"])
+            t = W.drop(args[1], args[2], held)
+            note(f"BEVAKNING − {t}: {args[2]}")
+            print(f"Slutar bevaka {t}.")
+        else:
+            sys.exit('Använd: trade.py watch add TICKER "sökord,sökord" "motivering" | watch drop TICKER "motivering"')
+    except ValueError as ex:
+        sys.exit(f"Nej: {ex}")
+
+
 def status():
     cash, pos = L.state()
     prices, fx = latest()
@@ -255,5 +299,7 @@ if __name__ == "__main__":
         note(a[1])
     elif cmd == "bot":
         bot(a[1:])
+    elif cmd == "watch":
+        watch(a[1:])
     else:
         status()

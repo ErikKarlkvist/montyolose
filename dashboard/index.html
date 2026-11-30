@@ -314,11 +314,15 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
 [data-skin=rose] .botbox { background: radial-gradient(ellipse at 30% 15%, #3a0d1f 0%, transparent 60%), linear-gradient(160deg, #24070f, #0c0306); }
 .say { position: relative; z-index: 3; margin: 0; font: 500 13px/1.45 var(--font-mono); color: var(--fg); background: var(--bg); border: 1px solid var(--border-strong);
   border-left: 2px solid var(--mc, var(--accent)); padding: 10px 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 0; overflow: hidden; grid-column: 2; grid-row: 1; }
-.say .meme { display: block; overflow: hidden; flex: none; height: calc(4 * 1.35 * 16px * var(--dsize));
+.say .meme { display: block; overflow: hidden; flex: none; max-height: calc(4 * 1.35 * 16px * var(--dsize));
   font-family: var(--font-display); font-weight: 700; font-size: calc(16px * var(--dsize)); line-height: 1.35; color: var(--fg); overflow-wrap: anywhere; }
-[data-skin=pixel] .say .meme { line-height: 1.65; height: calc(4 * 1.65 * 16px * var(--dsize)); font-weight: 400; }
+[data-skin=pixel] .say .meme { line-height: 1.65; max-height: calc(4 * 1.65 * 16px * var(--dsize)); font-weight: 400; }
 [data-skin=rose] .say .meme { color: var(--accent); }
-.say .fact { display: block; flex: 1 1 0; min-height: 0; overflow: hidden; font: 400 12px/1.4 var(--font-mono); color: var(--fg-muted); margin-top: 8px; }
+.say .fact { display: block; flex: none; max-height: calc(2 * 1.4em); overflow: hidden; font: 400 12px/1.4 var(--font-mono); color: var(--fg-muted); margin-top: 6px; }
+.say .pf { display: block; flex: 1 1 0; min-height: 0; overflow: hidden; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-strong);
+  font: 400 11.5px/1.55 var(--font-mono); color: var(--fg-muted); }
+.say .pf span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.say .pf b { color: var(--fg); font-weight: 600; }
 .say .next { display: block; font: 500 11px/1.4 var(--font-mono); color: var(--fg-faint); margin-top: 6px; flex: none; }
 .say .next b { color: var(--accent); font-weight: 500; }
 #bigbot { grid-column: 1; grid-row: 1; position: relative; z-index: 1; display: grid; place-items: end center; padding-top: 26px; cursor: pointer; min-height: 0; }
@@ -328,8 +332,8 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
 @container w (max-width: 460px) {
   .botbox { grid-template-columns: clamp(100px, 38%, 170px) minmax(0, 1fr); gap: 10px; height: 240px; padding: 10px; }
   .say { padding: 8px 10px; }
-  .say .meme { font-size: calc(14px * var(--dsize)); height: calc(4 * 1.35 * 14px * var(--dsize)); }
-  [data-skin=pixel] .say .meme { height: calc(4 * 1.65 * 14px * var(--dsize)); }
+  .say .meme { font-size: calc(14px * var(--dsize)); max-height: calc(4 * 1.35 * 14px * var(--dsize)); }
+  [data-skin=pixel] .say .meme { max-height: calc(4 * 1.65 * 14px * var(--dsize)); }
   .say .fact { font-size: 11.5px; }
   .mood { left: 10px; top: 10px; font-size: calc(10px * var(--dsize)); }
 }
@@ -393,7 +397,7 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
     <div class="botbox" id="botbox">
       <div class="fx" id="fx" aria-hidden="true"></div>
       <div id="bigbot" role="button" tabindex="0" aria-label="Klicka för nästa replik"></div>
-      <p class="say" id="say"><span class="meme" id="meme">Laddar…</span><span class="fact" id="fact"></span><span class="next" id="next"></span></p>
+      <p class="say" id="say"><span class="meme" id="meme">Laddar…</span><span class="fact" id="fact"></span><span class="pf" id="pfmini"></span><span class="next" id="next"></span></p>
       <span class="mood" id="moodtag"></span>
     </div>
   </details>
@@ -991,12 +995,13 @@ function Bot(host, p, cls, sk, opts = {}) {
     const ex = self.lx, ey = self.ly, H = G.eh, eh = st.sleep ? 3 : blink ? 2 : lv.key === "extatisk" ? H * 0.75 : H;
     const eyeY = G.ey + ey + (H - eh) / 2 + (st.sleep ? 6 : 0);
     [[el.eyl, G.ex[0]], [el.eyr, G.ex[1]]].forEach(([e, x]) => setA(e, { x: x + ex, y: eyeY, height: eh, fill: face }));
-    const tilt = s < 0 ? -s * 6 : 0, raise = s > 0 ? -s * 4 : 0, b0 = G.browY + raise + ey * 0.4;
+    const sf = lv.key === "lugn" ? Math.max(s, 0.15) : s;             // lugn ser nöjd ut, inte ledsen
+    const tilt = sf < 0 ? -sf * 6 : 0, raise = sf > 0 ? -sf * 4 : 0, b0 = G.browY + raise + ey * 0.4;
     const L0 = G.ex[0] - 2 + ex, L1 = G.ex[0] + G.ew + 2 + ex, R0 = G.ex[1] - 2 + ex, R1 = G.ex[1] + G.ew + 2 + ex;
     setA(el.bl, { x1: L0, y1: b0 + tilt, x2: L1, y2: b0 - tilt, stroke: face, opacity: st.sleep ? 0 : 1 });
     setA(el.br, { x1: R0, y1: b0 - tilt, x2: R1, y2: b0 + tilt, stroke: face, opacity: st.sleep ? 0 : 1 });
-    const mx = G.mouthX + ex * 0.5, my = G.mouthY + ey * 0.3, w = G.mouthW - Math.abs(s) * 3;
-    setA(el.mouth, { d: `M${mx - w},${my} Q${mx},${my + s * 22} ${mx + w},${my}`, stroke: face });
+    const mx = G.mouthX + ex * 0.5, my = G.mouthY + ey * 0.3, w = G.mouthW - Math.abs(sf) * 3;
+    setA(el.mouth, { d: `M${mx - w},${my} Q${mx},${my + sf * 22} ${mx + w},${my}`, stroke: face });
     const sadOn = !st.sleep && lv.key === "ledsen", tY = (t / 12) % 26;
     setA(el.tear, { transform: `translate(${G.tear[0] + ex},${G.tear[1] + tY})`, opacity: sadOn ? 1 - tY / 26 : 0 });
     setA(el.sweat, { transform: `translate(${G.sweat[0] + bx},${G.sweat[1] + by + Math.sin(t / 400) * 2})`, opacity: !st.sleep && lv.key === "orolig" ? 1 : 0 });
@@ -1122,6 +1127,7 @@ const FX = (() => {
 
 /* ---------- Maskoten: humör från data.json, repliker och nästa koll ---------- */
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const FX_EMOJI = { rocket: "🚀", stonks: "📈", rainUp: "💸", bull: "🐂", crab: "🦀", candles: "🕯️", sweat: "😅", sad: "😢", paper: "🧻", night: "🌙" };
 const FX_NAMES = new Set(["rocket", "stonks", "rainUp", "bull", "crab", "candles", "sweat", "sad", "paper", "night"]);
 const FX_POOL = { extatisk: ["rocket", "stonks", "rainUp"], glad: ["stonks", "rainUp", "bull"], lugn: ["crab", "stonks"], orolig: ["candles", "stonks", "sweat"], ledsen: ["sad", "stonks"], stopp: ["paper", "stonks"], natt: ["night"] };
 const SKIN_KEY = "yolobot-skin", TZS = "Europe/Stockholm";
@@ -1160,14 +1166,31 @@ function factLine(m) {
   }[level(m.score).key] + stop;
 }
 
+function pfMini(d) {
+  const pos = d.positions || [], pend = d.pending || [];
+  const rows = [`<b>${kr(d.equity)}</b> · månad <span class="${(d.month_pnl || 0) >= 0 ? "up" : "down"}" style="display:inline">${krs(Number(d.month_pnl) || 0)}</span>`
+    + ` · kassa ${d.equity ? Math.round(d.cash / d.equity * 100) : 0} %`,
+    `Sedan start: jag ${pct(d.total_return, 2)} · OMXS30 ${pct(d.bench_se, 2)} · S&amp;P ${pct(d.bench_us, 2)}`];
+  pos.forEach(p => rows.push(`${esc(String(p.ticker).replace(".ST", ""))} ${p.qty} st <span class="${p.pnl_pct >= 0 ? "up" : "down"}" style="display:inline">${pct(p.pnl_pct)}</span>`
+    + (p.stop ? ` · stopp ${Number(p.stop).toLocaleString("sv-SE", { maximumFractionDigits: 2 })}` : "")));
+  if (!pos.length) rows.push("Inga innehav, allt i kassan");
+  pend.forEach(o => rows.push(`Väntar: ${esc(String(o.side).toLowerCase())} ${esc(String(o.ticker).replace(".ST", ""))}`));
+  $("pfmini").innerHTML = rows.map(r => `<span>${r}</span>`).join("");
+}
+
 function botBlock(d) {
   const b = d && d.bot;
   if (!b || !Array.isArray(b.lines)) return null;
   const w = Date.parse(b.written), nc = Date.parse(b.next_check);
   // gäller till nästa koll (så att helgens repliker ligger kvar till måndag), annars högst ett dygn
   if (!(Date.now() - w < 864e5 || (nc && Date.now() < nc + 3 * 3600e3))) return null;
-  const lines = b.lines.filter(l => l && typeof l.text === "string" && l.text.trim()).slice(0, 8)
-    .map(l => ({ text: l.text.trim().slice(0, 140), fx: FX_NAMES.has(l.fx) ? l.fx : null }));
+  const lines = b.lines.filter(l => l && typeof l.text === "string" && l.text.trim()).slice(0, 8).map(l => {
+    let text = l.text.trim(), fx = FX_NAMES.has(l.fx) ? l.fx : null;
+    const m = text.match(/^\s*(\w+)\s*\|\s*(.+)$/) || text.match(/^(.+?)\s*\|\s*(\w+)\s*$/);   // "crab|text" eller "text|crab"
+    if (m) { const [a, c] = FX_NAMES.has(m[1]) ? [m[1], m[2]] : [m[2], m[1]]; if (FX_NAMES.has(a)) { fx = fx || a; text = c; } }
+    if (fx && FX_EMOJI[fx] && !/\p{Extended_Pictographic}/u.test(text)) text += " " + FX_EMOJI[fx];
+    return { text: text.slice(0, 140), fx };
+  });
   if (!lines.length) return null;
   const n = Date.parse(b.next_check);
   return { lines, i: 0, written: new Date(w), next: isNaN(n) ? null : new Date(n) };
@@ -1199,7 +1222,10 @@ function fitText(el, min) {
 const fitMeme = () => {                                              // mät alltid med hela repliken, även mitt i skrivmaskinen
   const el = $("meme"), cur = el.textContent;
   if (lastLine && !thinking) el.textContent = lastLine;
-  fitText(el, 9); el.textContent = cur;
+  el.style.height = "";
+  fitText(el, 9);
+  if (el.clientHeight) el.style.height = el.clientHeight + "px";
+  el.textContent = cur;
 };
 const fitFact = () => fitText($("fact"), 9);
 /* Reservrepliker när rundan inte skrivit egna: läget och innehaven i klartext, och högst ett meme per varv. */
@@ -1285,7 +1311,7 @@ function mascot(d) {
   const b = botBlock(d), sameBlock = b && ai.written && +b.written === +ai.written;
   if (!sameBlock) ai = b || { lines: [], i: 0, written: null, next: null };
   if (thinking && !(ai.next && Date.now() >= +ai.next)) { thinking = false; clearInterval(pollTimer); }
-  $("fact").textContent = factLine(mstate); requestAnimationFrame(fitFact);
+  $("fact").textContent = factLine(mstate); pfMini(d); requestAnimationFrame(fitFact);
   pushState();
   const mk = mstate.sleep ? "natt" : (mstate.stop ? "s:" : "") + level(mstate.score).key;
   if ((fresh && !sameBlock) || mk !== lastMood) { lastMood = mk; speak(); }

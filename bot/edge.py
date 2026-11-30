@@ -41,7 +41,9 @@ WIKI = {
 
 
 def _fresh(path, hours):
-    return path.exists() and datetime.now().timestamp() - path.stat().st_mtime < hours * 3600
+    if not path.exists() or (C.WATCH_FILE.exists() and C.WATCH_FILE.stat().st_mtime > path.stat().st_mtime):
+        return False
+    return datetime.now().timestamp() - path.stat().st_mtime < hours * 3600
 
 
 # --- historik ------------------------------------------------------------------------------------------

@@ -7,6 +7,7 @@
   python q.py news [TICKER] [dagar]             nyhetsrubriker med id
   python q.py read ID              brödtexten för en nyhet (max 4 000 tecken)
   python q.py learn                vad varje signaltyp gav hittills
+  python q.py candidates           aktier utanför bevakningslistan som sticker ut (screener + insyn)
   python q.py journal [antal]      senaste dagboksraderna (standard 5)
   python q.py sql "SELECT ..."     egen fråga mot data/yolobot.db (skrivskyddad, max 50 rader)
 
@@ -123,6 +124,15 @@ def brief():
         out.append("Learn (+1d mot index): " + " · ".join(f"{t['type']} {pct(t['1d']['avg'], 2)} n={t['1d']['n']}" for t in good))
     else:
         out.append(f"Learn: för lite data än ({lj.get('n_events', 0)} händelser loggade)")
+    cj = C.DATA / "candidates.json"
+    if cj.exists():
+        cd = json.loads(cj.read_text(encoding="utf-8"))
+        cs = [c for c in cd.get("candidates", []) if c.get("ticker")][:6]
+        if cs:
+            out.append(f"Kandidater utanför listan ({cd['ts'][11:]}, q.py candidates): "
+                       + " · ".join(f"{short(c['ticker'])} {cut(c['why'], 40)}" for c in cs))
+        if cd.get("stale"):
+            out.append("Inaktiva tillagda (överväg watch drop): " + " · ".join(short(c["ticker"]) for c in cd["stale"]))
     out.append("Dagbok (senaste 3):")
     out += [f"  {cut(e, 260)}" for e in journal_entries()[-3:]]
     print("\n".join(out))
@@ -195,6 +205,20 @@ def read(nid):
     print((r["text"] or "(ingen text sparad)")[:MAX_TEXT])
 
 
+def candidates():
+    cj = C.DATA / "candidates.json"
+    if not cj.exists():
+        print("Inga kandidater än. Kör .venv/bin/python -m bot.discover --force")
+        return
+    cd = json.loads(cj.read_text(encoding="utf-8"))
+    print(f"Kandidater {cd['ts']} (bevakar {len(C.WATCHLIST)} av max {C.WATCH_MAX}). Lägg till: trade.py watch add TICKER \"sökord\" \"motivering\"")
+    for c in cd.get("candidates", []):
+        extra = f" {pct(c['chg'])} v{c['vol_ratio']:.1f}x oms {c['turnover_m']} M/dag" if "chg" in c else ""
+        print(f"  {c.get('ticker') or '(ingen ticker)':12} {cut(c['name'], 30):30} {c['why']}{extra}")
+    for c in cd.get("stale", []):
+        print(f"  inaktiv {c['ticker']}: {c['why']}")
+
+
 def learn():
     lj = json.loads((C.DATA / "learn.json").read_text(encoding="utf-8")) if (C.DATA / "learn.json").exists() else {}
     print(f"{lj.get('n_events', 0)} händelser, uppdaterat {lj.get('generated', '–')}")
@@ -238,6 +262,8 @@ if __name__ == "__main__":
         read(a[1])
     elif cmd == "learn":
         learn()
+    elif cmd == "candidates":
+        candidates()
     elif cmd == "journal":
         journal(int(a[1]) if len(a) > 1 else 5)
     elif cmd == "sql":

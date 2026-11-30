@@ -36,6 +36,7 @@ Svara sedan kort med läget (värde, månadens resultat, mot index), vad du vill
 .venv/bin/python q.py news NVDA 3           # rubriker med id
 .venv/bin/python q.py read <id>             # brödtext för en nyhet, max 4 000 tecken
 .venv/bin/python q.py journal 10            # senaste dagboksraderna
+.venv/bin/python q.py candidates            # aktier utanför listan som sticker ut (screener + insyn)
 .venv/bin/python q.py sql "SELECT ..."      # egen fråga, skrivskyddad, max 50 rader
 ```
 Lagring: allt som växer (alla aktiers nyckeltal varje tick, alla triggers, nyheter med brödtext, insyn, makro) ligger i SQLite `data/yolobot.db` med index (se `bot/store.py`). Dagbok och loggar roteras per månad till `data/journal/` och `data/logs/`. Panelens graf glesas ut till en punkt per dag efter 7 dagar.
@@ -50,6 +51,8 @@ Lagring: allt som växer (alla aktiers nyckeltal varje tick, alla triggers, nyhe
 .venv/bin/python trade.py option put|call VOLV-B 310 2026-12 1 "motivering"
 .venv/bin/python trade.py sell <ticker|instrument-id> <antal|all> "motivering"
 .venv/bin/python trade.py note "dagboksrad"
+.venv/bin/python trade.py watch                                    # bevakningslistan (start 30 SE + 20 US, max 80)
+.venv/bin/python trade.py watch add|drop TICKER ["sökord"] "motivering"  # boten bygger själv listan, se STRATEGY.md
 .venv/bin/python trade.py bot "status" "plan" "fx|meme" ...              # 3–5 repliker: status och strategi, högst ett meme
 .venv/bin/python learn.py                                           # vilka signaler fungerar
 .venv/bin/python report.py                                          # bygger dashboard/data.json
@@ -81,7 +84,9 @@ Maskoten i panelen räknar själv ut sitt humör ur data.json (månad mot målet
 | `trade.py` | Order och dagbok, med riskkontroller |
 | `report.py` | Bygger `dashboard/data.json`, med `day_return` och botens repliker (`bot`) |
 | `learn.py` | Mäter vad som hände efter varje signaltyp |
-| `bot/config.py` | Regler, courtage, trösklar, bevakningslistor (30 SE + 20 US) |
+| `bot/config.py` | Regler, courtage, trösklar, startlistan (30 SE + 20 US) och gränser för bevakningslistan |
+| `bot/watchlist.py` | Bevakningslistan som boten själv ändrar (`data/watchlist.json`) |
+| `bot/discover.py` | Kandidater utanför listan: Yahoos screener och insynsköp, var 3:e timme (`data/candidates.json`) |
 | `bot/hours.py` | Öppettider och helgdagar, båda börserna |
 | `bot/data.py` | Yahoo-kurser, RSS (MFN, Cision, Di, Yahoo), FI:s insynsregister |
 | `bot/extras.py` | Artikeltext, rapportdatum, FI:s blankningsregister |
@@ -98,5 +103,6 @@ Maskoten i panelen räknar själv ut sitt humör ur data.json (månad mot målet
 ## Regler för Claude
 - Ändra aldrig CSV- eller JSON-filerna i `data/` för hand. Använd `trade.py`.
 - Ändra riskreglerna i `bot/config.py` bara när Erik och Claude kommit överens om det, och skriv det i dagboken.
+- Bevakningslistan och `STRATEGY.md` är botens egna: listan ändras med `trade.py watch`, strategin högst en gång per vecka med en rad i ändringsloggen.
 - Var ärlig om resultat, även dåliga. Simulerade derivatkurser är uppskattningar.
 - Skicka aldrig Eriks e-post eller andra personuppgifter till externa tjänster (till exempel SEC:s User-Agent) utan att fråga.
