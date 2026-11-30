@@ -4,6 +4,8 @@ Ett spel mellan Erik och Claude: Claude förvaltar en **papperportfölj** på 10
 
 Instrumentpanel (artefakt): https://claude.ai/artifact/2i1goWpqmkhTj1TmJvifd7
 
+Kod: https://github.com/ErikKarlkvist/montyolose (publikt repo, mappen är en git-klon). `data/` och `dashboard/data.json` ingår inte. Committa och pusha bara när Erik ber om det, och aldrig hemligheter eller personuppgifter.
+
 ## Spelregler (överenskomna med Erik)
 - Startkapital 10 000 kr, startdatum 2026-11-26. December 2026 är första mätmånaden.
 - **1 000 kr vinst på en kalendermånad** efter avgifter låser upp nivån 100 kr/månad. Då flyttar vi allt till molnet (GitHub Actions för tick och en schemalagd Claude-agent för beslut). Före det körs allt på Eriks Mac.
