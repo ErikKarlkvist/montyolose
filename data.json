@@ -1,10 +1,10 @@
 {
- "generated": "2026-11-30 10:26",
+ "generated": "2026-11-30 10:30",
  "markets": {
   "SE": {
    "status": "öppen",
    "hours": "09:00–17:25",
-   "bench": 3319.0029296875,
+   "bench": 3319.93798828125,
    "bench_name": "OMXS30"
   },
   "US": {
@@ -15,18 +15,18 @@
   }
  },
  "fx": {
-  "USD": 10.293789863586426
+  "USD": 10.295809745788574
  },
  "start_cash": 10000.0,
  "goal": 1000.0,
  "tier": "0 kr/mån",
  "cash": 7582.26,
- "equity": 10046.26,
- "total_return": 0.0046,
- "day_return": 0.0068,
+ "equity": 10047.76,
+ "total_return": 0.0048,
+ "day_return": 0.007,
  "month": "2026-11",
- "month_pnl": 46.26,
- "bench_se": 0.0217,
+ "month_pnl": 47.76,
+ "bench_se": 0.022,
  "bench_us": 0.0169,
  "fees_paid": 6.03,
  "positions": [
@@ -37,10 +37,10 @@
    "currency": "SEK",
    "qty": 5,
    "avg": 482.34,
-   "last": 492.8,
-   "value": 2464.0,
-   "pnl": 46.26,
-   "pnl_pct": 0.0191,
+   "last": 493.1,
+   "value": 2465.5,
+   "pnl": 47.76,
+   "pnl_pct": 0.0198,
    "opened": "2026-11-27 09:55",
    "stop": 463.05
   }
@@ -468,28 +468,22 @@
    "equity": 10046.26,
    "bench_se": 3319.0,
    "bench_us": 7304.1
+  },
+  {
+   "ts": "2026-11-30 10:30",
+   "equity": 10047.76,
+   "bench_se": 3319.94,
+   "bench_us": 7304.1
   }
  ],
  "triggers": [
   {
-   "ticker": "ESSITY-B.ST",
-   "why": "nyhet (MFN): Återköp av aktier av serie B i Essity under vecka 48, 2026"
-  },
-  {
-   "ticker": "ESSITY-B.ST",
-   "why": "nyhet (MFN): Buyback of Class B shares in Essity during week 48, 2026"
-  },
-  {
-   "ticker": "ESSITY-B.ST",
-   "why": "nyhet (Cision): Återköp av aktier av serie B i Essity under vecka 48, 2026"
-  },
-  {
-   "ticker": "SKF-B.ST",
-   "why": "nyhet (Di): Håll koll: Dags för SKF:s avknoppning att noteras i Stockholm"
+   "ticker": "TSLA",
+   "why": "nyhet (Yahoo): Market Chatter: SpaceX, Tesla Nearing Potential All-Stock Merger Deal"
   },
   {
    "ticker": "NVDA",
-   "why": "nyhet (Yahoo): Nvidia backs British quantum computing start-up as Huang returns"
+   "why": "nyhet (Yahoo): Nebius and CoreWeave Soared After Jensen Huang Was Reinstated as Nvidia CEO. Here’s Why."
   },
   {
    "ticker": "NFLX",
@@ -499,22 +493,22 @@
  "macro": {
   "ES=F": {
    "name": "S&P 500-termin",
-   "last": 7341.25,
-   "chg": 0.0045
+   "last": 7345.0,
+   "chg": 0.005
   },
   "NQ=F": {
    "name": "Nasdaq-termin",
-   "last": 26990.25,
-   "chg": 0.0084
+   "last": 27016.25,
+   "chg": 0.0094
   },
   "^VIX": {
    "name": "VIX (oro i USA)",
-   "last": 23.53,
-   "chg": -0.0118
+   "last": 23.56,
+   "chg": -0.0105
   },
   "^STOXX50E": {
    "name": "Euro Stoxx 50",
-   "last": 6116.07,
+   "last": 6115.84,
    "chg": 0.0044
   },
   "^N225": {
@@ -529,18 +523,18 @@
   },
   "CL=F": {
    "name": "Olja (WTI)",
-   "last": 83.83,
-   "chg": 0.009
+   "last": 83.8,
+   "chg": 0.0087
   },
   "HG=F": {
    "name": "Koppar",
-   "last": 5.595,
-   "chg": 0.0142
+   "last": 5.602,
+   "chg": 0.0154
   },
   "GC=F": {
    "name": "Guld",
-   "last": 3680.4,
-   "chg": 0.0112
+   "last": 3684.0,
+   "chg": 0.0122
   },
   "^TNX": {
    "name": "USA 10 år ränta",
@@ -721,7 +715,7 @@
    "freq": "Var 15:e minut",
    "url": "https://finance.yahoo.com",
    "note": "Gratis, inofficiellt API via yfinance. Upp till 15 min fördröjt.",
-   "last": "2026-11-30 10:26"
+   "last": "2026-11-30 10:30"
   },
   {
    "name": "Yahoo Finance",
@@ -730,7 +724,7 @@
    "freq": "Var 15:e minut",
    "url": "https://finance.yahoo.com",
    "note": "Dagsstängningar, sparas i databasen.",
-   "last": "2026-11-30 10:26"
+   "last": "2026-11-30 10:30"
   },
   {
    "name": "Yahoo Finance",
@@ -757,7 +751,7 @@
    "freq": "Var 15:e minut",
    "url": "https://mfn.se",
    "note": "",
-   "last": "2026-11-30 10:26"
+   "last": "2026-11-30 10:30"
   },
   {
    "name": "Cision",
@@ -766,7 +760,7 @@
    "freq": "Var 15:e minut",
    "url": "https://news.cision.com/se",
    "note": "",
-   "last": "2026-11-30 10:26"
+   "last": "2026-11-30 10:30"
   },
   {
    "name": "Dagens industri",
@@ -775,7 +769,7 @@
    "freq": "Var 15:e minut",
    "url": "https://www.di.se",
    "note": "Artiklar bakom betalvägg ger bara ingress.",
-   "last": "2026-11-30 10:26"
+   "last": "2026-11-30 10:30"
   },
   {
    "name": "Yahoo Finance nyheter",
@@ -784,7 +778,7 @@
    "freq": "Var 15:e minut",
    "url": "https://finance.yahoo.com",
    "note": "",
-   "last": "2026-11-30 10:26"
+   "last": "2026-11-30 10:30"
   },
   {
    "name": "Finansinspektionen",
@@ -902,13 +896,13 @@
    "ticker": "BOL.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 492.8,
-   "chg": 0.0284,
-   "rel": 0.0219,
-   "vwap": 496.09,
-   "vs_vwap": -0.0066,
-   "vol_ratio": 1.56,
-   "trend5": 0.0472,
+   "last": 493.1,
+   "chg": 0.029,
+   "rel": 0.0223,
+   "vwap": 496.08,
+   "vs_vwap": -0.006,
+   "vol_ratio": 1.57,
+   "trend5": 0.0478,
    "high": 498.0,
    "low": 491.9,
    "bar_time": "2026-11-30 10:15"
@@ -919,7 +913,7 @@
    "currency": "SEK",
    "last": 305.2,
    "chg": -0.0107,
-   "rel": -0.0172,
+   "rel": -0.0174,
    "vwap": 306.31,
    "vs_vwap": -0.0036,
    "vol_ratio": 0.85,
@@ -932,13 +926,13 @@
    "ticker": "HM-B.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 181.7,
-   "chg": -0.0101,
-   "rel": -0.0165,
-   "vwap": 182.05,
-   "vs_vwap": -0.0019,
+   "last": 181.65,
+   "chg": -0.0104,
+   "rel": -0.0171,
+   "vwap": 182.04,
+   "vs_vwap": -0.0022,
    "vol_ratio": 0.55,
-   "trend5": -0.0027,
+   "trend5": -0.003,
    "high": 183.55,
    "low": 181.2,
    "bar_time": "2026-11-30 10:15"
@@ -947,60 +941,45 @@
    "ticker": "SCA-B.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 113.6,
-   "chg": -0.0079,
-   "rel": -0.0143,
+   "last": 113.55,
+   "chg": -0.0083,
+   "rel": -0.015,
    "vwap": 113.74,
-   "vs_vwap": -0.0013,
-   "vol_ratio": 1.28,
-   "trend5": 0.0138,
+   "vs_vwap": -0.0017,
+   "vol_ratio": 1.3,
+   "trend5": 0.0134,
    "high": 114.45,
    "low": 113.05,
-   "bar_time": "2026-11-30 10:15"
-  },
-  {
-   "ticker": "ALFA.ST",
-   "market": "SE",
-   "currency": "SEK",
-   "last": 547.0,
-   "chg": 0.0205,
-   "rel": 0.0141,
-   "vwap": 547.47,
-   "vs_vwap": -0.0009,
-   "vol_ratio": 1.06,
-   "trend5": 0.0329,
-   "high": 549.6,
-   "low": 543.6,
    "bar_time": "2026-11-30 10:15"
   },
   {
    "ticker": "ABB.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 824.4,
-   "chg": 0.0198,
-   "rel": 0.0133,
-   "vwap": 824.57,
-   "vs_vwap": -0.0002,
-   "vol_ratio": 0.98,
-   "trend5": -0.0129,
+   "last": 825.2,
+   "chg": 0.0208,
+   "rel": 0.014,
+   "vwap": 824.71,
+   "vs_vwap": 0.0006,
+   "vol_ratio": 1.0,
+   "trend5": -0.012,
    "high": 827.4,
    "low": 820.0,
    "bar_time": "2026-11-30 10:15"
   },
   {
-   "ticker": "ESSITY-B.ST",
+   "ticker": "ALFA.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 292.9,
-   "chg": -0.0041,
-   "rel": -0.0105,
-   "vwap": 293.46,
-   "vs_vwap": -0.0019,
-   "vol_ratio": 0.49,
-   "trend5": 0.0206,
-   "high": 293.9,
-   "low": 291.8,
+   "last": 546.8,
+   "chg": 0.0201,
+   "rel": 0.0134,
+   "vwap": 547.44,
+   "vs_vwap": -0.0012,
+   "vol_ratio": 1.08,
+   "trend5": 0.0325,
+   "high": 549.6,
+   "low": 543.6,
    "bar_time": "2026-11-30 10:15"
   },
   {
@@ -1009,13 +988,28 @@
    "currency": "SEK",
    "last": 162.4,
    "chg": -0.004,
-   "rel": -0.0105,
-   "vwap": 162.72,
-   "vs_vwap": -0.002,
-   "vol_ratio": 1.13,
+   "rel": -0.0107,
+   "vwap": 162.71,
+   "vs_vwap": -0.0019,
+   "vol_ratio": 1.14,
    "trend5": 0.0233,
    "high": 163.35,
    "low": 162.1,
+   "bar_time": "2026-11-30 10:15"
+  },
+  {
+   "ticker": "ESSITY-B.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 293.0,
+   "chg": -0.0037,
+   "rel": -0.0105,
+   "vwap": 293.46,
+   "vs_vwap": -0.0016,
+   "vol_ratio": 0.49,
+   "trend5": 0.0209,
+   "high": 293.9,
+   "low": 291.8,
    "bar_time": "2026-11-30 10:15"
   }
  ],
