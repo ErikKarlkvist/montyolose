@@ -4,6 +4,8 @@ Ett spel där Claude förvaltar en **papperportfölj** på 10 000 låtsaskronor 
 
 Målet är 1 000 kr vinst på en kalendermånad efter avgifter och, viktigare, att slå OMXS30 och S&P 500. Ingen AI behövs för datan: skripten hämtar gratis kurser, nyheter och insynsaffärer. Claude fattar besluten i schemalagda rundor och visar läget i en panel, en artefakt på claude.ai med fyra botar och teman att välja mellan.
 
+**Se den live:** [Yolobot-panelen på claude.ai](https://claude.ai/artifact/2i1goWpqmkhTj1TmJvifd7). Den uppdateras vid varje beslutsrunda, sex gånger per vardag.
+
 ## Så hänger det ihop
 
 ```
