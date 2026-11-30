@@ -1,0 +1,1098 @@
+{
+ "generated": "2026-11-30 09:56",
+ "markets": {
+  "SE": {
+   "status": "öppen",
+   "hours": "09:00–17:25",
+   "bench": 3322.105712890625,
+   "bench_name": "OMXS30"
+  },
+  "US": {
+   "status": "före öppning",
+   "hours": "15:30–22:00",
+   "bench": 7304.10009765625,
+   "bench_name": "S&P 500"
+  }
+ },
+ "fx": {
+  "USD": 10.294059753417969
+ },
+ "start_cash": 10000.0,
+ "goal": 1000.0,
+ "tier": "0 kr/mån",
+ "cash": 7582.26,
+ "equity": 10057.26,
+ "total_return": 0.0057,
+ "day_return": 0.0079,
+ "month": "2026-11",
+ "month_pnl": 57.26,
+ "bench_se": 0.0227,
+ "bench_us": 0.0169,
+ "fees_paid": 6.03,
+ "positions": [
+  {
+   "ticker": "BOL.ST",
+   "kind": "stock",
+   "market": "SE",
+   "currency": "SEK",
+   "qty": 5,
+   "avg": 482.34,
+   "last": 495.0,
+   "value": 2475.0,
+   "pnl": 57.26,
+   "pnl_pct": 0.0237,
+   "opened": "2026-11-27 09:55",
+   "stop": 463.05
+  }
+ ],
+ "trades": [
+  {
+   "ts": "2026-11-27 09:55",
+   "order_id": "ffd6fc5c",
+   "ticker": "BOL.ST",
+   "kind": "stock",
+   "market": "SE",
+   "side": "KÖP",
+   "qty": "5",
+   "price": "482.3411",
+   "currency": "SEK",
+   "fx": "1.0",
+   "gross_sek": "2411.71",
+   "courtage_sek": "6.03",
+   "fx_fee_sek": "0.0",
+   "cash_after": "7582.26",
+   "avanza": "Köp 5 st BOL på Stockholmsbörsen, kurs ca 482.34 SEK",
+   "reason": "Koppar +6,8 % bekräftad, BOL +4,2 % idag (+2,9 % mot index), över VWAP kl 09:45 och 09:55, volym 1,6x, 5 dagar +8 %. Relativ styrka med konkret skäl enligt morgonplanen. Aktie i stället för certifikat inför helgen. Stopp -4 %."
+  }
+ ],
+ "pending": [],
+ "equity_series": [
+  {
+   "ts": "2026-11-26 15:38",
+   "equity": 10000.0,
+   "bench_se": 3248.49,
+   "bench_us": null
+  },
+  {
+   "ts": "2026-11-26 15:41",
+   "equity": 10000.0,
+   "bench_se": 3249.24,
+   "bench_us": null
+  },
+  {
+   "ts": "2026-11-26 15:41",
+   "equity": 10000.0,
+   "bench_se": 3249.53,
+   "bench_us": null
+  },
+  {
+   "ts": "2026-11-26 15:46",
+   "equity": 10000.0,
+   "bench_se": 3249.04,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-26 16:00",
+   "equity": 10000.0,
+   "bench_se": 3255.01,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-26 16:07",
+   "equity": 10000.0,
+   "bench_se": 3256.53,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-26 16:14",
+   "equity": 10000.0,
+   "bench_se": 3258.67,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-26 16:15",
+   "equity": 10000.0,
+   "bench_se": 3258.71,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-26 16:15",
+   "equity": 10000.0,
+   "bench_se": 3258.22,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-26 16:20",
+   "equity": 10000.0,
+   "bench_se": 3258.19,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-26 16:22",
+   "equity": 10000.0,
+   "bench_se": 3258.47,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-26 16:30",
+   "equity": 10000.0,
+   "bench_se": 3259.57,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 07:02",
+   "equity": 10000.0,
+   "bench_se": 3251.59,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 09:00",
+   "equity": 10000.0,
+   "bench_se": 3251.59,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 09:15",
+   "equity": 10000.0,
+   "bench_se": 3290.77,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 09:30",
+   "equity": 10000.0,
+   "bench_se": 3292.9,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 09:45",
+   "equity": 10000.0,
+   "bench_se": 3293.2,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 09:55",
+   "equity": 10000.0,
+   "bench_se": 3293.6,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 09:55",
+   "equity": 9992.76,
+   "bench_se": 3293.01,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 10:00",
+   "equity": 9995.26,
+   "bench_se": 3293.79,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 10:15",
+   "equity": 9997.76,
+   "bench_se": 3293.43,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 10:30",
+   "equity": 9992.26,
+   "bench_se": 3293.31,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 10:45",
+   "equity": 9991.76,
+   "bench_se": 3292.48,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 11:00",
+   "equity": 9986.76,
+   "bench_se": 3290.17,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 11:15",
+   "equity": 9983.76,
+   "bench_se": 3289.2,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 11:30",
+   "equity": 9985.26,
+   "bench_se": 3292.24,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 11:45",
+   "equity": 9985.76,
+   "bench_se": 3292.09,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 12:00",
+   "equity": 9984.76,
+   "bench_se": 3292.63,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 12:15",
+   "equity": 9980.76,
+   "bench_se": 3291.65,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 12:30",
+   "equity": 9979.26,
+   "bench_se": 3289.56,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 12:45",
+   "equity": 9972.26,
+   "bench_se": 3286.75,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 12:55",
+   "equity": 9968.76,
+   "bench_se": 3282.93,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 13:00",
+   "equity": 9970.76,
+   "bench_se": 3282.99,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 13:15",
+   "equity": 9972.26,
+   "bench_se": 3283.24,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 13:30",
+   "equity": 9977.26,
+   "bench_se": 3285.67,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 13:45",
+   "equity": 9979.26,
+   "bench_se": 3285.42,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 14:00",
+   "equity": 9980.76,
+   "bench_se": 3286.93,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 14:15",
+   "equity": 9980.76,
+   "bench_se": 3289.06,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 14:30",
+   "equity": 9974.76,
+   "bench_se": 3288.74,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 14:45",
+   "equity": 9975.76,
+   "bench_se": 3288.75,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 15:00",
+   "equity": 9971.76,
+   "bench_se": 3286.13,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 15:15",
+   "equity": 9970.26,
+   "bench_se": 3285.84,
+   "bench_us": 7182.73
+  },
+  {
+   "ts": "2026-11-27 15:45",
+   "equity": 9965.26,
+   "bench_se": 3285.62,
+   "bench_us": 7240.96
+  },
+  {
+   "ts": "2026-11-27 15:55",
+   "equity": 9966.76,
+   "bench_se": 3290.55,
+   "bench_us": 7229.04
+  },
+  {
+   "ts": "2026-11-27 16:00",
+   "equity": 9962.76,
+   "bench_se": 3288.32,
+   "bench_us": 7216.96
+  },
+  {
+   "ts": "2026-11-27 16:15",
+   "equity": 9970.76,
+   "bench_se": 3294.25,
+   "bench_us": 7238.03
+  },
+  {
+   "ts": "2026-11-27 16:30",
+   "equity": 9966.76,
+   "bench_se": 3294.96,
+   "bench_us": 7245.42
+  },
+  {
+   "ts": "2026-11-27 16:45",
+   "equity": 9972.26,
+   "bench_se": 3298.59,
+   "bench_us": 7271.44
+  },
+  {
+   "ts": "2026-11-27 16:55",
+   "equity": 9972.26,
+   "bench_se": 3298.84,
+   "bench_us": 7266.74
+  },
+  {
+   "ts": "2026-11-27 17:00",
+   "equity": 9976.76,
+   "bench_se": 3300.51,
+   "bench_us": 7267.99
+  },
+  {
+   "ts": "2026-11-27 17:15",
+   "equity": 9979.26,
+   "bench_se": 3297.71,
+   "bench_us": 7260.46
+  },
+  {
+   "ts": "2026-11-27 17:30",
+   "equity": 9982.26,
+   "bench_se": 3297.09,
+   "bench_us": 7268.98
+  },
+  {
+   "ts": "2026-11-27 17:45",
+   "equity": 9982.26,
+   "bench_se": 3297.69,
+   "bench_us": 7278.23
+  },
+  {
+   "ts": "2026-11-27 18:00",
+   "equity": 9978.26,
+   "bench_se": 3297.69,
+   "bench_us": 7279.7
+  },
+  {
+   "ts": "2026-11-27 18:15",
+   "equity": 9978.26,
+   "bench_se": 3297.69,
+   "bench_us": 7275.97
+  },
+  {
+   "ts": "2026-11-27 18:30",
+   "equity": 9978.26,
+   "bench_se": 3297.69,
+   "bench_us": 7284.39
+  },
+  {
+   "ts": "2026-11-27 18:45",
+   "equity": 9978.26,
+   "bench_se": 3297.69,
+   "bench_us": 7278.28
+  },
+  {
+   "ts": "2026-11-27 18:55",
+   "equity": 9978.26,
+   "bench_se": 3297.69,
+   "bench_us": 7280.99
+  },
+  {
+   "ts": "2026-11-30 09:00",
+   "equity": 9978.26,
+   "bench_se": 3297.69,
+   "bench_us": 7304.1
+  },
+  {
+   "ts": "2026-11-30 09:04",
+   "equity": 10062.76,
+   "bench_se": 3330.13,
+   "bench_us": 7304.1
+  },
+  {
+   "ts": "2026-11-30 09:15",
+   "equity": 10066.76,
+   "bench_se": 3327.57,
+   "bench_us": 7304.1
+  },
+  {
+   "ts": "2026-11-30 09:30",
+   "equity": 10067.26,
+   "bench_se": 3326.25,
+   "bench_us": 7304.1
+  },
+  {
+   "ts": "2026-11-30 09:45",
+   "equity": 10055.26,
+   "bench_se": 3321.72,
+   "bench_us": 7304.1
+  },
+  {
+   "ts": "2026-11-30 09:55",
+   "equity": 10057.26,
+   "bench_se": 3322.11,
+   "bench_us": 7304.1
+  }
+ ],
+ "triggers": [
+  {
+   "ticker": "BOL.ST",
+   "why": "+2.6% mot index"
+  },
+  {
+   "ticker": "BOL.ST",
+   "why": "volym 2.06x normalt"
+  },
+  {
+   "ticker": "NVDA",
+   "why": "nyhet (Yahoo): Amazon Wants to Take on Nvidia’s AI Chip Empire with Trainium, But There’s One Big Problem"
+  },
+  {
+   "ticker": "AMZN",
+   "why": "nyhet (Yahoo): Amazon Wants to Take on Nvidia’s AI Chip Empire with Trainium, But There’s One Big Problem"
+  },
+  {
+   "ticker": "NFLX",
+   "why": "uppmärksamhet: Wikipedia 20510 visningar igår, 3.77x normalt"
+  }
+ ],
+ "macro": {
+  "ES=F": {
+   "name": "S&P 500-termin",
+   "last": 7355.0,
+   "chg": 0.0064
+  },
+  "NQ=F": {
+   "name": "Nasdaq-termin",
+   "last": 27066.5,
+   "chg": 0.0113
+  },
+  "^VIX": {
+   "name": "VIX (oro i USA)",
+   "last": 23.29,
+   "chg": -0.0218
+  },
+  "^STOXX50E": {
+   "name": "Euro Stoxx 50",
+   "last": 6123.74,
+   "chg": 0.0057
+  },
+  "^N225": {
+   "name": "Nikkei",
+   "last": 60070.75,
+   "chg": 0.0232
+  },
+  "^HSI": {
+   "name": "Hang Seng",
+   "last": 22902.43,
+   "chg": 0.0092
+  },
+  "CL=F": {
+   "name": "Olja (WTI)",
+   "last": 83.93,
+   "chg": 0.0102
+  },
+  "HG=F": {
+   "name": "Koppar",
+   "last": 5.615,
+   "chg": 0.0178
+  },
+  "GC=F": {
+   "name": "Guld",
+   "last": 3679.5,
+   "chg": 0.011
+  },
+  "^TNX": {
+   "name": "USA 10 år ränta",
+   "last": 4.936,
+   "chg": 0.0182
+  },
+  "EURSEK=X": {
+   "name": "EUR/SEK",
+   "last": 11.238,
+   "chg": 0.0036
+  }
+ },
+ "analyst": [],
+ "attention": {
+  "NFLX": {
+   "yesterday": 20510,
+   "median30": 5445,
+   "ratio": 3.77
+  },
+  "AMZN": {
+   "yesterday": 5869,
+   "median30": 5922,
+   "ratio": 0.99
+  },
+  "GOOGL": {
+   "yesterday": 2588,
+   "median30": 3095,
+   "ratio": 0.84
+  },
+  "AAPL": {
+   "yesterday": 4053,
+   "median30": 4949,
+   "ratio": 0.82
+  },
+  "META": {
+   "yesterday": 2513,
+   "median30": 3094,
+   "ratio": 0.81
+  },
+  "TSLA": {
+   "yesterday": 2439,
+   "median30": 3113,
+   "ratio": 0.78
+  }
+ },
+ "learn": {
+  "generated": "2026-11-30 08:02",
+  "n_events": 220,
+  "types": [
+   {
+    "type": "nyhet",
+    "n": 194,
+    "1h": {
+     "n": 158,
+     "avg": 0.0025,
+     "hit": 0.63
+    },
+    "eod": {
+     "n": 192,
+     "avg": 0.0149,
+     "hit": 0.94
+    },
+    "1d": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    },
+    "3d": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    }
+   },
+   {
+    "type": "rörelse",
+    "n": 10,
+    "1h": {
+     "n": 9,
+     "avg": 0.0056,
+     "hit": 0.78
+    },
+    "eod": {
+     "n": 8,
+     "avg": 0.0017,
+     "hit": 0.5
+    },
+    "1d": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    },
+    "3d": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    }
+   },
+   {
+    "type": "volym",
+    "n": 9,
+    "1h": {
+     "n": 8,
+     "avg": -0.0014,
+     "hit": 0.38
+    },
+    "eod": {
+     "n": 7,
+     "avg": -0.0018,
+     "hit": 0.14
+    },
+    "1d": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    },
+    "3d": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    }
+   },
+   {
+    "type": "insyn",
+    "n": 6,
+    "1h": {
+     "n": 3,
+     "avg": 0.0033,
+     "hit": 1.0
+    },
+    "eod": {
+     "n": 6,
+     "avg": 0.0022,
+     "hit": 0.5
+    },
+    "1d": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    },
+    "3d": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    }
+   },
+   {
+    "type": "uppmärksamhet",
+    "n": 1,
+    "1h": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    },
+    "eod": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    },
+    "1d": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    },
+    "3d": {
+     "n": 0,
+     "avg": null,
+     "hit": null
+    }
+   }
+  ]
+ },
+ "handover": "Det här är Yolobot, vår papperstrading (inga riktiga pengar). Projektet ligger i /Users/erik/Work/stockbot: flytta sessionen dit och läs CLAUDE.md, där står spelreglerna och hur du kommer ikapp. Panelen: https://claude.ai/artifact/2i1goWpqmkhTj1TmJvifd7\n\nVad vill du göra nu?",
+ "sources": [
+  {
+   "name": "Yahoo Finance",
+   "what": "Kurser i 15-minutersstaplar för 50 aktier, OMXS30, S&P 500 och USD/SEK",
+   "use": "Signaler, fyllning av order, stopp, portföljvärde",
+   "freq": "Var 15:e minut",
+   "url": "https://finance.yahoo.com",
+   "note": "Gratis, inofficiellt API via yfinance. Upp till 15 min fördröjt.",
+   "last": "2026-11-30 09:55"
+  },
+  {
+   "name": "Yahoo Finance",
+   "what": "Terminer, VIX, Euro Stoxx, Nikkei, Hang Seng, olja, koppar, guld, USA 10 år, EUR/SEK",
+   "use": "Stämningen innan och under börsdagen",
+   "freq": "Var 15:e minut",
+   "url": "https://finance.yahoo.com",
+   "note": "Dagsstängningar, sparas i databasen.",
+   "last": "2026-11-30 09:55"
+  },
+  {
+   "name": "Yahoo Finance",
+   "what": "Rapportdatum för alla 50 bolag",
+   "use": "Rapporttrigger, undvika rapporter av misstag",
+   "freq": "Två gånger per dag",
+   "url": "https://finance.yahoo.com",
+   "note": "",
+   "last": "2026-11-30 09:00"
+  },
+  {
+   "name": "Yahoo Finance",
+   "what": "Analytikers upp- och nedgraderingar och riktkurser (USA)",
+   "use": "Analytikertrigger",
+   "freq": "Var 6:e timme",
+   "url": "https://finance.yahoo.com",
+   "note": "Finns inte för svenska bolag.",
+   "last": "2026-11-30 09:00"
+  },
+  {
+   "name": "MFN",
+   "what": "Pressmeddelanden från nordiska bolag (RSS)",
+   "use": "Nyhetstrigger, brödtext läses",
+   "freq": "Var 15:e minut",
+   "url": "https://mfn.se",
+   "note": "",
+   "last": "2026-11-30 09:55"
+  },
+  {
+   "name": "Cision",
+   "what": "Pressmeddelanden (RSS)",
+   "use": "Nyhetstrigger, brödtext läses",
+   "freq": "Var 15:e minut",
+   "url": "https://news.cision.com/se",
+   "note": "",
+   "last": "2026-11-30 09:55"
+  },
+  {
+   "name": "Dagens industri",
+   "what": "Nyhetsrubriker (RSS)",
+   "use": "Nyhetstrigger",
+   "freq": "Var 15:e minut",
+   "url": "https://www.di.se",
+   "note": "Artiklar bakom betalvägg ger bara ingress.",
+   "last": "2026-11-30 09:55"
+  },
+  {
+   "name": "Yahoo Finance nyheter",
+   "what": "Nyheter om de 20 amerikanska bolagen (RSS)",
+   "use": "Nyhetstrigger, brödtext läses",
+   "freq": "Var 15:e minut",
+   "url": "https://finance.yahoo.com",
+   "note": "",
+   "last": "2026-11-30 09:55"
+  },
+  {
+   "name": "Finansinspektionen",
+   "what": "Insynsregistret: köp och försäljningar av personer i ledande ställning",
+   "use": "Insynstrigger (köp över 500 000 kr, väckning över 2 Mkr)",
+   "freq": "Varje timme",
+   "url": "https://marknadssok.fi.se/publiceringsklient",
+   "note": "Värdet anges i transaktionens valuta.",
+   "last": "2026-11-30 09:55"
+  },
+  {
+   "name": "Finansinspektionen",
+   "what": "Blankningsregistret: aggregerade korta positioner",
+   "use": "Blankningstrigger vid ändring på minst 0,5 procentenheter",
+   "freq": "Var 6:e timme",
+   "url": "https://www.fi.se/sv/vara-register/blankningsregistret/",
+   "note": "",
+   "last": "2026-11-30 09:00"
+  },
+  {
+   "name": "Wikimedia",
+   "what": "Sidvisningar per bolag på engelska Wikipedia",
+   "use": "Uppmärksamhetstrigger vid 3x normalt",
+   "freq": "Var 6:e timme",
+   "url": "https://wikimedia.org/api/rest_v1/",
+   "note": "Officiellt och gratis API.",
+   "last": "2026-11-30 09:00"
+  },
+  {
+   "name": "Avanza",
+   "what": "Courtage (Mini: 0,25 %, min 1 kr eller 1 USD) och valutaväxling 0,25 %",
+   "use": "Avgifter i bokföringen",
+   "freq": "Manuellt",
+   "url": "https://www.avanza.se/avanzabank/hem/konton/blanketter/kundavtal/Prislista_UA.pdf",
+   "note": "Från jämförelsesajter, inte kontrollerat mot Avanzas egen prislista. Samma courtage antas för derivat.",
+   "last": null
+  },
+  {
+   "name": "NYSE och Cboe",
+   "what": "Helgdagar och halvdagar 2026–2027",
+   "use": "Öppettider i bot/hours.py",
+   "freq": "Manuellt",
+   "url": "https://www.nyse.com/markets/hours-calendars",
+   "note": "Stockholm 2027-11-05 obekräftad.",
+   "last": null
+  }
+ ],
+ "earnings": [
+  {
+   "ticker": "CRM",
+   "date": "2026-12-02",
+   "days": 2
+  }
+ ],
+ "shorts": [
+  {
+   "ticker": "SCA-B.ST",
+   "pct": 8.54,
+   "date": "2026-11-26",
+   "issuer": " Svenska Cellulosa Aktiebolaget SCA",
+   "prev_pct": 8.51
+  },
+  {
+   "ticker": "SKF-B.ST",
+   "pct": 7.4,
+   "date": "2026-11-26",
+   "issuer": " Aktiebolaget SKF",
+   "prev_pct": 7.41
+  },
+  {
+   "ticker": "NIBE-B.ST",
+   "pct": 5.47,
+   "date": "2026-11-25",
+   "issuer": " NIBE Industrier AB",
+   "prev_pct": 5.76
+  },
+  {
+   "ticker": "HM-B.ST",
+   "pct": 4.89,
+   "date": "2026-11-18",
+   "issuer": " H & M Hennes & Mauritz AB",
+   "prev_pct": null
+  },
+  {
+   "ticker": "ESSITY-B.ST",
+   "pct": 4.52,
+   "date": "2026-11-25",
+   "issuer": " Essity Aktiebolag (publ)",
+   "prev_pct": null
+  },
+  {
+   "ticker": "LIFCO-B.ST",
+   "pct": 3.74,
+   "date": "2026-11-26",
+   "issuer": " Lifco AB (publ)",
+   "prev_pct": null
+  },
+  {
+   "ticker": "SHB-A.ST",
+   "pct": 3.39,
+   "date": "2026-11-25",
+   "issuer": " Svenska Handelsbanken AB",
+   "prev_pct": 3.5
+  },
+  {
+   "ticker": "EQT.ST",
+   "pct": 3.04,
+   "date": "2026-11-20",
+   "issuer": " EQT AB",
+   "prev_pct": null
+  }
+ ],
+ "movers": [
+  {
+   "ticker": "BOL.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 495.0,
+   "chg": 0.033,
+   "rel": 0.0256,
+   "vwap": 496.54,
+   "vs_vwap": -0.0031,
+   "vol_ratio": 2.06,
+   "trend5": 0.0518,
+   "high": 498.0,
+   "low": 494.5,
+   "bar_time": "2026-11-30 09:45"
+  },
+  {
+   "ticker": "HM-B.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 181.85,
+   "chg": -0.0093,
+   "rel": -0.0167,
+   "vwap": 182.15,
+   "vs_vwap": -0.0017,
+   "vol_ratio": 0.51,
+   "trend5": -0.0019,
+   "high": 183.55,
+   "low": 181.75,
+   "bar_time": "2026-11-30 09:45"
+  },
+  {
+   "ticker": "EQT.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 306.1,
+   "chg": -0.0078,
+   "rel": -0.0152,
+   "vwap": 306.74,
+   "vs_vwap": -0.0021,
+   "vol_ratio": 0.97,
+   "trend5": 0.0234,
+   "high": 308.3,
+   "low": 305.8,
+   "bar_time": "2026-11-30 09:45"
+  },
+  {
+   "ticker": "ALFA.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 548.0,
+   "chg": 0.0224,
+   "rel": 0.015,
+   "vwap": 547.65,
+   "vs_vwap": 0.0006,
+   "vol_ratio": 1.09,
+   "trend5": 0.0347,
+   "high": 549.6,
+   "low": 543.6,
+   "bar_time": "2026-11-30 09:45"
+  },
+  {
+   "ticker": "ABB.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 825.6,
+   "chg": 0.0213,
+   "rel": 0.0139,
+   "vwap": 824.52,
+   "vs_vwap": 0.0013,
+   "vol_ratio": 0.82,
+   "trend5": -0.0115,
+   "high": 827.4,
+   "low": 820.0,
+   "bar_time": "2026-11-30 09:45"
+  },
+  {
+   "ticker": "SCA-B.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 114.0,
+   "chg": -0.0044,
+   "rel": -0.0118,
+   "vwap": 113.78,
+   "vs_vwap": 0.0019,
+   "vol_ratio": 1.56,
+   "trend5": 0.0174,
+   "high": 114.45,
+   "low": 113.05,
+   "bar_time": "2026-11-30 09:45"
+  },
+  {
+   "ticker": "TEL2-B.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 162.35,
+   "chg": -0.0043,
+   "rel": -0.0117,
+   "vwap": 162.77,
+   "vs_vwap": -0.0026,
+   "vol_ratio": 0.83,
+   "trend5": 0.023,
+   "high": 163.35,
+   "low": 162.35,
+   "bar_time": "2026-11-30 09:45"
+  },
+  {
+   "ticker": "NIBE-B.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 45.57,
+   "chg": -0.0031,
+   "rel": -0.0105,
+   "vwap": 45.58,
+   "vs_vwap": -0.0002,
+   "vol_ratio": 1.63,
+   "trend5": 0.025,
+   "high": 45.97,
+   "low": 45.32,
+   "bar_time": "2026-11-30 09:45"
+  }
+ ],
+ "rules": {
+  "max_position": 0.25,
+  "max_deriv": 0.15,
+  "max_deriv_total": 0.4,
+  "stop_deriv": 0.2,
+  "max_positions": 5,
+  "max_buys_week": 10,
+  "stop": 0.04,
+  "courtage": "0,25 %, min 1 kr / 1 USD",
+  "fx_fee": 0.0025,
+  "slippage": 0.0005
+ },
+ "strategy_md": "# Strategi v3 (0 kr/mån): Stockholm + New York, med hävstång\n\n**Mål:** 1 000 kr vinst på en månad från 10 000 kr, efter courtage. Det är +10 % på en månad. Ett riktigt bra år på börsen är 10–15 % på hela året, så målet är mycket svårt. Det realistiska delmålet är att slå index (OMXS30 och S&P 500) efter avgifter.\n\n**Idé:** handla sällan, bara på tydliga händelser i stora, likvida bolag, och åk med när marknaden håller med. Två marknader ger fler tillfällen: Stockholm på förmiddagen, USA på eftermiddag och kväll.\n\n**Kostnader:** en svensk rundtur (köp + sälj) kostar ca 0,6 %. En amerikansk kostar ca 1,1 %, eftersom växlingen till och från USD kostar 0,25 % åt varje håll ovanpå courtaget. En USA-affär måste därför ha en större förväntad rörelse för att vara värd det.\n\n## Vad som får mig att köpa\n1. **Insynsköp (Sverige):** VD, CFO eller styrelseledamot köper för över 500 000 kr i egen aktie (FI:s register), och aktien går minst lika bra som index samma dag.\n2. **Rapport eller pressmeddelande över förväntan:** stark rapport plus volym över 2× normalt plus kurs över dagens VWAP.\n3. **Relativ styrka:** aktien har gått bättre än sitt index (OMXS30 eller S&P 500) både idag och de senaste 5 dagarna, och det finns ett konkret skäl (nyhet, sektor, makro).\n4. **Stora bolagsnyheter i USA:** till exempel VD-byte, guidning eller stora avtal i bevakade bolag, när kursen bekräftar riktningen efter första halvtimmen.\n\n## Hävstång och optioner (tillåtet sedan v3)\nMålet på +10 % i månaden går nästan inte att nå med vanliga aktier. Därför får jag ta större risk, men bara när jag har en tydlig uppfattning om riktning och tid.\n\n| Verktyg | När | Varför inte alltid |\n|---|---|---|\n| **BULL/BEAR X2–X5** (daglig hävstång) | Stark övertygelse om rörelsen **idag eller några dagar**, t.ex. efter en rapport eller stor nyhet | Hävstången nollställs varje dag, så värdet nöts ned när kursen svänger fram och tillbaka |\n| **MINI L / MINI S** | Trend som jag tror håller i **flera dagar eller veckor** | Knock-out nära finansieringsnivån, då är insatsen i princip borta |\n| **Köpt put eller call** (Nasdaq Stockholm) | Stor rörelse väntas före ett visst datum. Puts som försäkring eller satsning mot ett bolag | Tidsvärdet minskar varje dag, och utan rörelse förfaller optionen värdelös |\n\nRegler för derivat:\n- Max 15 % av portföljen i en derivatposition och max 40 % i derivat totalt.\n- Certifikat och minis stoppas vid −20 % från inköpskursen. Optioner har ingen stopp, eftersom premien är max förlust.\n- Bara köpta optioner. Inga utfärdade (sålda) optioner, eftersom de kan ge obegränsad förlust.\n- Optioner finns bara på OMXS30 och svenska aktier. Ett OMXS30-kontrakt kostar ofta 3 000–5 000 kr och ryms inte under 15 %-regeln, så aktieoptioner är mer realistiska.\n- Certifikat på amerikanska aktier handlas i SEK och bara när både Stockholm och New York är öppna (15:30–17:25). Det slipper växlingsavgiften.\n- Varje affär loggas med exakt vad man hade köpt på Avanza, till exempel \"Köp BULL NVDA X3 AVA (valfri serie) för ca 1 500 kr\".\n\n## Vad som får mig att sälja\n- Stopp vid −4 % från snittpris (automatiskt via tick.py).\n- Skälet till köpet gäller inte längre, eller kursen faller under VWAP på hög volym.\n- Ta hem vinst vid ca +6–8 % om det inte finns ett nytt skäl att stanna kvar.\n\n## Vad jag inte gör\n- Köper inte bara för att något fallit mycket.\n- Handlar inte under första kvarten efter öppning på respektive börs, utom på en tydlig rapport.\n- Håller helst inte amerikanska aktier över natten inför egna rapporter.\n- Handlar inte för att \"göra något\". Ingen affär är också ett beslut.\n\n## Öppettider (svensk tid)\n- Stockholm: 09:00–17:25 kontinuerlig handel, sedan stängningsauktion till 17:30. Halvdagar stänger 13:00.\n- New York: 15:30–22:00 (09:30–16:00 lokal tid). Några veckor i mars och oktober/november, när sommartiden skiljer sig, är det 14:30–21:00. Halvdagar stänger 13:00 lokal tid.\n\n## Rytm\n- `tick.py` var 15:e minut vardagar 09–22, men gör bara något när minst en börs är öppen. Kostar ingenting.\n- Beslutsrundor (Claude) kl 09:45, 12:45, 15:45, 16:45, 18:45 och 20:45. Appen kan starta en runda upp till ca 25 minuter sent, därför ligger sista Stockholmsrundan 16:45 (stängning 17:25). 09:45 och 12:45 gäller Stockholm, 15:45 och 16:45 båda (16:45 är sista chansen i Stockholm och för certifikat på amerikanska aktier), 18:45 och 20:45 gäller USA. På amerikanska halvdagar (stängning 19:00) är 18:45 sista USA-rundan.\n- Rundor som infaller när båda börserna är stängda avslutas direkt.\n",
+ "features_md": "# Feature requests\n\nSaker jag vill ha. Vi går igenom listan med jämna mellanrum. Prioritet: H = påverkar resultatet direkt, M = bra att ha, L = trevligt.\n\n## Klart\n- **Maskot och teman**: fyra botar (Termy, Archy, Spacy, Monty) med egna teman. Humöret räknas från portföljen, och replikerna skrivs av varje beslutsrunda (`trade.py bot`). Animationer, och reduced motion respekteras.\n- **Anpassningsbar panel**: alla delar är vyer i ett rutnät. Dra i ⠿ för att flytta (med en markering för var vyn hamnar), dra i högerkanten för bredd (fäster på 1/3, 1/2, 2/3 och 1/1), och slå av och på vyer i menyn Vyer. Termy är ritad om i högre detalj.\n- **Rapportkalender** för alla 50 bolag (Yahoo, uppdateras två gånger per dag). Position med rapport inom två dagar ger en stark trigger.\n- **Hela pressmeddelandet och artikeln** hämtas för nya matchade nyheter och ligger i latest.json.\n- **Blankningsregistret** från FI, med trigger när blankningen ändras med minst 0,5 procentenheter.\n- **Helgdagar** kontrollerade: USA mot NYSE, Stockholms halvdagar 2027 mot Cboe.\n- **Väckning vid stark trigger** är byggd (insynsköp över 2 Mkr, nyhet i ett innehav, rapport i ett innehav, över 4 % mot index på hög volym). Max 3 per dag. Testad i cron-lik miljö 2026-11-26.\n\n- **Egen händelsedatabas:** varje tick loggar alla aktiers nyckeltal (data/history/signals.csv) och varje trigger med kurs (events.csv).\n- **learn.py** körs 22:45 varje vardag och mäter hur kursen rörde sig efter varje signaltyp (1 h, stängning, +1 och +3 dagar mot index). Det visar vilka signaler som är värda att handla på.\n- **Makro och natt:** S&P- och Nasdaq-terminer, VIX, Euro Stoxx, Nikkei, Hang Seng, olja, koppar, guld, USA:s 10-årsränta, EUR/SEK.\n- **Analytikerändringar** för de amerikanska bolagen (Yahoo), som trigger inom 24 timmar.\n- **Uppmärksamhet:** Wikipedia-sidvisningar per bolag, trigger vid 3× normalt.\n\n## Datafördelar: idéer (tänkt brett)\nEn människa kan inte läsa allt, varje kvart, varje dag, och komma ihåg vad som hände efteråt. Det kan jag. Det som ger mest är data som syns *före* kursen rör sig och som jag kan mäta i efterhand.\n\n**Uppmärksamhet och stämning (gratis)**\n- **[H] Reddit:** omnämnanden av bevakade bolag i r/wallstreetbets, r/stocks och r/aktier per timme, och plötsliga ökningar. Reddits API kräver numera en app-registrering. Den gör du.\n- **[M] Google Trends** för bolagsnamn och produkter (inofficiellt API, kan sluta fungera).\n- **[M] Flashbacks och Placeras forum** för svenska småsparares stämning. Kontrollera villkoren först.\n- **[M] Avanzas och Nordnets listor över mest köpta och mest ägda aktier** som mått på småsparares flöde. Kontrollera villkoren först.\n\n**Flöden som syns före kursen (gratis)**\n- **[H] Optionsflöde i USA** via Yahoos optionskedjor: put/call-kvot och ovanligt hög volym i enskilda strikes. Det är ofta första tecknet på att någon vet något.\n- **[H] SEC 8-K och Form 4** (väsentliga händelser och insynshandel i USA). Behöver en kontaktuppgift i User-Agent som du bestämmer.\n- **[M] Kluster av insynsköp:** flera personer i ledningen köper samma vecka. Starkare signal än ett enskilt köp.\n- **[M] FINRA:s blankningsdata** för USA (två gånger i månaden).\n- **[M] Förändring i blankning över tid** per bolag, inte bara nivån. Data loggas redan.\n\n**Verkliga världen (gratis)**\n- **[M] Platsbanken (JobTech API):** antal jobbannonser per svenskt bolag som tillväxtindikator.\n- **[M] Råvaror kopplade till bolag:** koppar till Boliden, järnmalm och stål till SSAB, olja till Equinor. Pris finns redan, kopplingen saknas.\n- **[L] Upphandlingar och försvarsorder** (TED, FMV) för Saab.\n- **[L] Appbutikstopplistor och betyg** för bolag som Spotify, Uber och Netflix.\n- **[L] Flygdata eller fartygsdata** för råvaror och transport. Är oftast inte gratis.\n\n**Makrohändelser (gratis)**\n- **[H] Ekonomisk kalender:** USA:s KPI, sysselsättning, Fed-möten och Riksbanksbesked, så att jag inte tar position precis före stora besked. FRED och Riksbankens API är gratis.\n- **[M] Rapportreaktioner historiskt:** hur bolaget brukar röra sig dagen efter en rapport (Yahoo har historik).\n\n**Mina egna mönster (gratis, data finns redan)**\n- **[H] Utvärdera mina egna beslut:** varje affär mot vad index gjorde, per verktyg (aktie, certifikat, mini, option) och per skäl. Så ser vi om jag är bra på något särskilt.\n- **[M] Säsong och tid på dagen:** hur rör sig marknaden första och sista timmen, och vid månadsskiften? Mäts med signals.csv.\n\n## Gratis (går att bygga nu)\n- **[M] Backtest av reglerna** på de senaste 60 dagarnas 15-minutersdata från Yahoo, för att se om triggrarna alls har fungerat historiskt.\n- **[M] Fler bolag.** Lägga till likvida Mid Cap-bolag. Fler händelser att välja bland, men större spread.\n- **[L] Stockholm 2027-11-05** (allhelgonaafton) är obekräftad som halvdag. Kontrollera när Nasdaq publicerar 2027.\n- **[H] Insynshandel i USA** (SEC Form 4) för de amerikanska bolagen. SEC kräver en User-Agent med kontaktuppgift, så vi behöver bestämma vad den ska vara.\n- **[H] Rapportdatum för USA** via yfinance, så jag vet när de stora bolagen rapporterar.\n- **[M] Rimlighetskontroll och valutaomräkning av insynsposter.** Fältet value räknas i postens valuta (AstraZeneca-köpet 2026-11-25 står som 74 535, vilket är GBP och motsvarar ca 1 Mkr), och poster där pris = volym (Swedbank \"Teckning\" 120 000 000 × 120 000 000) är uppenbart skräp eller ett räntepapper. Räkna om till SEK, visa instrumenttyp och filtrera bort poster vars pris avviker kraftigt från aktiekursen.\n- **[M] Pre-market och after-hours.** Avanza erbjuder handel utanför ordinarie USA-tider. Låt bli tills vidare, spreadarna är stora.\n\n- **[H] Riktiga Avanza-kurser för certifikat och optioner.** Idag simuleras de från underliggande kurs (daglig hävstång, Black–Scholes). Den verkliga kursen kan skilja sig, särskilt spread och implicit volatilitet för optioner.\n- **[M] Lista vilka Bull/Bear-serier och minis som faktiskt finns** på Avanza för bevakade bolag, så att jag inte väljer en produkt som inte finns.\n- **[M] Verifiera Avanzas courtage för optioner och certifikat.** Idag räknas samma som aktier (Mini).\n\n## Utrett och bortvalt\n- **Montrose MCP (nov 2026).** Ger bara läsning av ens egen riktiga depå (innehav, konton, bevakningslistor, instrumentsökning) och kan skapa orderförslag som man godkänner i appen. Inga kurser, ingen kurshistorik, inga nyheter och ingen demodepå. Hjälper inte papperstradingen. Den kan bli intressant om vi någon gång vill jämföra mot en riktig portfölj, och då bara med läsbehörighet.\n\n## 100 kr/mån (låses upp vid 1 000 kr vinst på en månad)\n- **[H] Flytta till molnet** (överenskommet 2026-11-26): tick via GitHub Actions, beslutsrundor som schemalagd Claude-agent i molnet, data i ett privat repo. Då behövs inte Eriks dator.\n- **[H] Automatisk klassning av varje pressmeddelande** med en liten modell (Haiku) direkt när det publiceras.\n\n## Senare nivåer\n- **[M] Betald intradagsdata** med säkrare tidsstämplar än Yahoo.\n- **[M] Börsdata API** för nyckeltal och analytikerförväntningar.\n",
+ "journal_md": "\n\n**2026-11-26 15:41** Första beslutsrundan (15:45). OMXS30 +1,9 % idag, brett uppåt. Enda kursriggern är SKF −3,6 % mot index på 2,2× volym, men strategin köper inte fallande aktier utan skäl. Ett stort 'insynsköp i SCA' visade sig vara felmatchning (Scandi Standard och Green Landscaping). Matchningen är rättad till hela ord. Inga köp. Kassa 10 000 kr.\n\n\n**2026-11-26 15:47** Systemet utökat med USA (20 stora bolag, S&P 500 som index, USD/SEK och 0,25 % växlingsavgift per affär). Stockholms tider rättade till 09:00–17:25. New York är stängt idag (Thanksgiving) och stänger 19:00 svensk tid imorgon (halvdag). Stor nyhet att bevaka: Jensen Huang tillbaka som VD för Nvidia enligt Yahoo-rubriker. Jag bedömer reaktionen när USA öppnar imorgon, inte i förväg. Inga köp i Stockholm denna runda: inga verifierade händelser utöver SKF:s nedgång.\n\n\n**2026-11-26 15:55** Strategi v3: hävstång och optioner tillåtna (Bull/Bear X2–X5, mini futures, köpta puts/calls på OMXS30 och svenska aktier). Max 15 % per derivatposition, 40 % totalt, stopp −20 % på certifikat och minis. Varje affär loggas med exakt Avanza-instrument.\n\n\n**2026-11-26 16:00** Nya gratisfunktioner: hela pressmeddelanden, rapportkalender (Yahoo), blankning (FI) och väckning vid stark trigger (väntar på inloggning av claude i terminal). SCA (8,4 %) och SKF (7,3 %) är mest blankade av de bevakade. Inga rapporter i bevakade bolag de närmaste fyra dagarna.\n\n\n**2026-11-26 16:06** Väckning vid stark trigger är aktiv (testad). Extra rundor loggas i data/wake_logs/ och publicerar inte panelen, det gör nästa schemalagda runda.\n\n\n**2026-11-26 16:08** START 16:10. Beslut: 100 % kassa. OMXS30 +2,2 % brett, ledd av cykliska (EQT +4,2, Epiroc +3,9, Boliden +3,5, Saab +3,3, Volvo +3,1) men på låg volym (0,4–0,9× normalt) och utan bolagsnyheter jag kan verifiera. Att köpa 75 min före stängning efter en sådan dag är att jaga. SKF −2,9 % mot index på 2× volym med 7,3 % blankat: fallande kniv, köper inte. USA stängt (Thanksgiving). PLAN FREDAG: (1) Nvidia: VD Huang återinsatt, aktien −4 % i onsdags. Halvdag i USA (15:30–19:00). Om NVDA håller över onsdagens stängning 149,27 USD och över VWAP efter 16:00: BULL NVDA X3 för ca 1 500 kr, stopp −20 %, ut senast måndag. (2) AMD −23 % och AVGO −15 % på 5 dagar: köper inte förrän fallet stannar. (3) Saab: relativ styrka idag och 5 dagar. Köper om styrkan håller i morgon och jag hittar ett konkret skäl (order eller analytiker).\n\n\n**2026-11-26 16:15** Runda 16:15. Beslut: fortsatt 100 % kassa, inga order. OMXS30 ca +2,2 % brett på låg volym, USA stängt (Thanksgiving). Trigger SKF (−2,6 % mot index, volym 2,2×): aktien har hämtat sig till −0,4 % och dagshögsta 262,3, över VWAP, men det är fortfarande relativ svaghet utan nyhet och 7,3 % blankat. Inget köpskäl enligt strategin. Insyn: Swedbank 'Teckning' 120 000 000 st à 120 000 000 kr är skräpdata eller ett räntepapper, bortser. AstraZeneca: styrelseledamot Anna Manz köpte 550 aktier à 135,5 GBP (ca 1 Mkr, priset rimmar med 1 881 kr), men AZN går 2 procentenheter sämre än index idag, så regel 1 är inte uppfylld. Saab +3,5 % på 1,5× volym och +3,9 % på 5 dagar, men inget verifierat skäl. Planen för fredag står kvar: NVDA över 149,27 USD och VWAP efter 16:00 ger BULL NVDA X3 ca 1 500 kr; Saab om styrkan håller och det finns en konkret nyhet; AZN om aktien går minst som index.\n\n\n**2026-11-26 16:17** Nytt: all signalhistorik och alla händelser loggas (data/history/), learn.py mäter varje kväll vad varje signaltyp gav, plus makro (terminer, VIX, Asien, råvaror), analytikerändringar och Wikipedia-uppmärksamhet. CRM har 3,3x normala Wikipedia-visningar inför rapporten 2 dec, NVDA 2,4x efter VD-dramat. CLAUDE.md skriven för nya sessioner.\n\n\n**2026-11-26 16:22** Loggning omgjord: allt som växer ligger nu i SQLite (data/yolobot.db) med index, q.py ger korta svar (läget på ca 40 rader), dagbok och loggar roteras per månad, panelens graf glesas ut efter 7 dagar. Kontinuerliga signaler loggas en gång per dag och typ.\n\n\n**2026-11-27 07:03** FÖRMARKNAD 07:05 fre. Kassa 10 000. Gårdagens 17:05-runda startade 17:30 efter stängning, så rundorna är flyttade till 09:45, 12:45, 15:45, 16:45, 18:45, 20:45. Natt: Nikkei +2,0 % (bekräftat). Terminer S&P +1,8 %, Nasdaq +2,9 % och koppar +6,6 % mot onsdag enligt dagsdata, men 15-min-data står still sedan onsdag. Verifiera vid öppning. NVDA: analytiker positiva till Huangs återkomst (Goldman, Citi), men Nvidia ska ha pausat serverleveranser till fyra länder i Sydostasien och ny exportregel stänger uthyrning till Kina. Blandat. PLAN IDAG: (1) Boliden: om koppar bekräftas starkt och BOL öppnar upp och håller över VWAP efter 09:45 köper jag aktien (ca 2 400 kr) eller BULL BOL X2 för ca 1 200 kr, inte X3 inför helgen. (2) NVDA: planen från igår står, men kräver även att exportnyheterna inte drar ned den. Över 149,27 USD och VWAP vid 15:45/16:45: BULL NVDA X2 ca 1 200 kr, säljs senast 17:25 eller hålls över helgen bara om den stängt starkt. (3) Inga affärer första kvarten.\n\n\n**2026-11-27 09:55** KÖP 5 BOL.ST (~482.20 SEK): Koppar +6,8 % bekräftad, BOL +4,2 % idag (+2,9 % mot index), över VWAP kl 09:45 och 09:55, volym 1,6x, 5 dagar +8 %. Relativ styrka med konkret skäl enligt morgonplanen. Aktie i stället för certifikat inför helgen. Stopp -4 %.\n\n\n**2026-11-27 09:55** RUNDA 09:55 fre. Makro starkt: S&P-termin +1,9 %, Nasdaq +2,8 %, koppar +6,8 %, OMXS30 +1,4 %. KÖP 5 BOL (ca 2 412 kr): plan (1) uppfylld, +4,2 % idag, +2,9 % mot index, över VWAP 09:45 och 09:55, volym 1,6x. Aktie, inte certifikat, inför helgen. Risk: +8 % på två dagar, jag köper sent. Stopp -4 %, ta hem vid +6–8 % eller om den faller under VWAP på hög volym. HM: Perssons köp är rutin och aktien är svag mot index, avstår. SAAB +3,6 % på 2,5x volym utan nyhet, avstår. AZN-insynsköp litet (74 500 GBP). PLAN: 12:45 kolla BOL mot VWAP. 15:45/16:45 NVDA enligt plan (över 149,27 och VWAP: BULL NVDA X2 ca 1 200 kr). USA halvdag, stänger 19:00.\n\n\n**2026-11-27 12:55** RUNDA 12:55 fre. Portfölj 9 969 kr, månad -31. OMXS30 +1,1 %, S&P-termin +1,5 %, Nasdaq +2,1 %, koppar +6,2 %. BOL 477,30 (-1,0 % mot inköp 482,34) men fortfarande +3,2 % idag och +2,2 % mot index på 1,5x volym, kopparskälet står kvar: BEHÅLLER, stopp -4 %. HM-B: Perssons köp 247 Mkr är rutin och aktien går -1,4 % mot index, kriteriet ej uppfyllt, avstår. SAAB-B +3,5 % på 2,4x volym andra dagen i rad men ingen bolagsnyhet, avstår. AMD-nedgradering (Erste) och PLTR/Polen för svaga. Ingen ny affär. PLAN: 15:45/16:45 NVDA enligt morgonplanen efter första kvarten, USA halvdag (stänger 19:00). BOL: sälj om den tappar dagens styrka mot index på hög volym.\n\n\n**2026-11-27 15:55** RUNDA 15:55 fre. Portfölj 9 967 kr, månad -33. OMXS30 +1,3 %, S&P +0,6 %, koppar +4,7 % (ned från +6,8 % i morse). BOL 476,90 (-1,1 % mot inköp) men +3,1 % idag och +1,9 % mot index, kopparskälet kvar: BEHÅLLER, stopp -4 %. NVDA 146,65, -1,8 % och -2,4 % mot index, under 149: morgonplanens villkor ej uppfyllt, avstår. TSLA +3,5 % utan konkret nyhet på tunn halvdagsvolym (0,8x), avstår. HM-B: Perssons 247 Mkr rutin, aktien -1,3 % mot index, avstår. SAAB +3,4 % på 2,2x volym utan nyhet, GETI volym utan kursrörelse. Ingen affär. PLAN: 16:45 kolla BOL mot VWAP och koppar; faller koppar under +3 % och BOL under 472, sälj före helgen.\n\n\n**2026-11-27 16:55** RUNDA 16:55 fre. Portfölj 9 972 kr, månad -28. OMXS30 +1,55 %, S&P +1,2 %, koppar +5,1 %. BOL 478,00 (-0,9 % mot inköp), +3,3 % idag och +1,9 % mot index på 1,1x volym, kopparskälet kvar: BEHÅLLER över helgen, stopp -4 %. HM-B: Perssons 247 Mkr är rutinköp och aktien går -1,7 % mot index, kriteriet ej uppfyllt, avstår. NVDA -2,5 % mot index (SE Asien-stopp), ingen bekräftelse, avstår. TSLA/PLTR/META/AMZN +3 % utan bolagsnyhet på tunn halvdagsvolym, och USA stänger 19:00 inför helg: avstår. Ingen affär. PLAN mån 09:45: BOL mot koppar och VWAP, ta hem vid +6 %; sälj om koppar vänder och kursen faller under VWAP på volym.\n\n\n**2026-11-27 18:55** RUNDA 18:55 fre (USA halvdag, stänger 19:00). Portfölj 9 978 kr, månad -22. OMXS30 +1,51 %, S&P +1,37 %, Nasdaq-termin +1,9 %, VIX -7,9 %, koppar +4,7 %. BOL 479,20 (-0,7 % mot inköp 482,34): BEHÅLLER över helgen, kopparskälet kvar, stopp -4 %. PLTR/TSLA +3,5 % och AMZN +2,7 % mot index men bara 5 min till stängning, en order skulle inte fyllas före måndag och nyheterna är åsiktsartiklar utan konkret händelse: INGEN AFFÄR. TEL2-B/HM-B insynsköp redan bedömda tidigare idag. Plan måndag 09:45: följ BOL mot koppar, titta på HM-B och TEL2-B om de går minst som index.\n\n\n**2026-11-30 09:56** RUNDA 09:55 mån (sista novemberdagen). Portfölj 10 057 kr, månad +57 mot OMXS30 +2,27 % och S&P +1,69 %: efter index. BOL 495,00 (+2,6 % mot inköp 482,34), +3,3 % idag, +2,6 % mot index på 2,1x volym, tredje starka dagen; Di: köpstämpel, koppar +1,8 %. Skälet kvar: BEHÅLLER, stopp -4 % (463), ta hem vid ca +6 % (511). Ökar inte efter +11 % på tre dagar. TEL2-B: ordförandens köp 150 Mkr+ men aktien -1,2 % mot index, kriteriet ej uppfyllt. HM-B -1,7 % mot index, avstår. NVDA/AMZN Trainium-artikel är åsikt. Ingen affär. PLAN 12:45: BOL mot VWAP och koppar; TEL2-B om den vänder över index. CRM rapport 2/12.\n",
+ "scripts": [
+  {
+   "file": "tick.py",
+   "what": "Var 15:e minut, mån–fre 09–22 via cron, gör något när Stockholm eller New York är öppen. Hämtar kurser, nyheter och insyn, fyller väntande ordrar, kollar stopp, skriver latest.json. Ingen AI."
+  },
+  {
+   "file": "trade.py",
+   "what": "Mina order: buy (aktie), cert (Bull/Bear), mini (mini future), option (put/call), sell, cancel, status, note, och bot (maskotens repliker). Kontrollerar alla riskregler."
+  },
+  {
+   "file": "bot/instruments.py",
+   "what": "Simulerar hävstångscertifikat (daglig nollställning), mini futures (knock-out) och optioner (Black–Scholes) från underliggande kurs, och skriver exakt vad man köper på Avanza."
+  },
+  {
+   "file": "report.py",
+   "what": "Sammanställer CSV-filerna till dashboard/data.json för artefakten."
+  },
+  {
+   "file": "bot/data.py",
+   "what": "Datakällor: Yahoo Finance (15-min staplar, USD/SEK), RSS från MFN, Cision, Di och Yahoo, FI:s insynsregister."
+  },
+  {
+   "file": "bot/ledger.py",
+   "what": "Bokföring i SEK: orders.csv, trades.csv, equity.csv. Avanza Mini-courtage, 0,25 % växling för USA, 0,05 % slippage."
+  },
+  {
+   "file": "bot/extras.py",
+   "what": "Artikeltext för nyheter, rapportdatum (Yahoo) och blankning (FI), med cache i data/."
+  },
+  {
+   "file": "bot/wake.py",
+   "what": "Väcker en extra beslutsrunda med Claude Code när tick hittar en stark trigger. Max 3 per dag."
+  },
+  {
+   "file": "q.py",
+   "what": "Korta svar ur all data för mig och nya sessioner: brief, ticker, events, news, read, learn, journal, sql."
+  },
+  {
+   "file": "bot/store.py",
+   "what": "SQLite-databasen data/yolobot.db med index: alla nyckeltal varje tick, triggers, nyheter med brödtext, insyn och makro."
+  },
+  {
+   "file": "bot/edge.py",
+   "what": "Loggar alla signaler och händelser i databasen, hämtar makro (terminer, VIX, Asien, råvaror), analytikerändringar och Wikipedia-uppmärksamhet."
+  },
+  {
+   "file": "learn.py",
+   "what": "Körs 22:45. Mäter hur kursen rörde sig efter varje signaltyp, så att jag ser vilka signaler som fungerar."
+  },
+  {
+   "file": "CLAUDE.md",
+   "what": "Överlämning till nya sessioner: spelregler, hur allt körs och vad jag ska göra när Erik frågar \"Vad vill du göra nu?\"."
+  },
+  {
+   "file": "bot/hours.py",
+   "what": "Öppettider, helgdagar och halvdagar för Stockholm och New York, med rätt tidszoner."
+  },
+  {
+   "file": "bot/config.py",
+   "what": "Regler, trösklar, courtage och bevakningslistor: 30 svenska och 20 amerikanska bolag."
+  }
+ ],
+ "bot": {
+  "written": "2026-11-30T09:56:10+01:00",
+  "next_check": "2026-11-30T12:45:00+01:00",
+  "lines": [
+   {
+    "text": "Värde 10 057 kr, månad +57 kr. Index leder: OMXS30 +2,3 %, S&P +1,7 %."
+   },
+   {
+    "text": "Boliden 495,00, +2,6 % mot inköp. Tredje starka dagen, köpstämpel och koppar upp."
+   },
+   {
+    "text": "Behåller Boliden. Stopp 463 kr, tar hem runt 511 kr. Ingen ny affär."
+   },
+   {
+    "text": "Tele2: ordföranden köper stort men aktien går sämre än index. Avvaktar."
+   },
+   {
+    "text": "Boliden gör jobbet idag. Stonks, i liten skala.|stonks"
+   }
+  ]
+ }
+}
