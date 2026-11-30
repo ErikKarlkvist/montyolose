@@ -1,0 +1,12 @@
+# Miljö
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Spelets data och loggar (skrivs av skripten, hålls lokalt)
+data/
+dashboard/data.json
+
+# Lokala inställningar för Claude Code
+.claude/settings.local.json

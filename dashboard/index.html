@@ -1,0 +1,1315 @@
+<title>Yolobot</title>
+<!-- Till Claude i en ny session: det här är panelen för Yolobot, en papperstrading utan riktiga pengar.
+     Projektet ligger i /Users/erik/Work/stockbot. Flytta sessionen dit och läs CLAUDE.md innan du svarar.
+     Senaste data finns i den publicerade filen data.json (läs med Artifact read och path "data.json"). -->
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Press+Start+2P&family=Archivo:wdth,wght@125,500;125,600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Tema: Ink (från yart-stilguiden). Bara mörkt, raka hörn, hårda skuggor, limegrön accent med mörk text.
+   Layout: terminalpanel. Statusrad överst, siffror i ett rutnät, graf, innehav och affärer, sist flikar. */
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0a; --bg-panel: #121212; --bg-hover: #1b1b1b; --grid: #161616;
+  --border: #262626; --border-strong: #383838;
+  --fg: #f2f2f2; --fg-body: #cbcbcb; --fg-muted: #8f8f8f; --fg-faint: #6b6b6b;
+  --accent: oklch(0.79 0.24 135.61); --on-accent: #0a0a0a;
+  --selection: color-mix(in oklch, var(--accent) 25%, transparent);
+  --ok: var(--accent); --warn: oklch(0.86 0.16 90); --danger: oklch(0.68 0.21 25);
+  --danger-bg: color-mix(in oklch, var(--danger) 12%, transparent);
+  --plan: oklch(0.76 0.16 320); --added: oklch(0.74 0.14 232);
+  --radius: 0;
+  --shadow: 4px 4px 0 rgb(0 0 0 / 50%);
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--font-mono); --dsize: 1; --radius-chip: 0; --pos: var(--accent);
+}
+/* Fyra botar, fyra teman. Samma variabelnamn som Ink, så allt i panelen följer med. */
+[data-skin=pixel] {
+  --bg: #0b0a1f; --bg-panel: #141233; --bg-hover: #1d1a45; --grid: #0f0d29; --border: #2a2660; --border-strong: #3d3885;
+  --fg: #f3f1ff; --fg-body: #d6d2f5; --fg-muted: #a39dd6; --fg-faint: #7770ab;
+  --accent: oklch(0.88 0.17 95); --on-accent: #0b0a1f; --warn: oklch(0.76 0.17 55); --danger: oklch(0.68 0.22 25);
+  --plan: oklch(0.74 0.2 320); --added: oklch(0.8 0.12 215);
+  --font-display: "Press Start 2P", var(--font-mono); --dsize: 0.8; --radius: 0; --radius-chip: 0;
+}
+[data-skin=klot] {
+  --bg: #050b18; --bg-panel: #0b1529; --bg-hover: #13213c; --grid: #081120; --border: #1b2c4b; --border-strong: #2b4169;
+  --fg: #eef5ff; --fg-body: #c6d4ea; --fg-muted: #8ba1c4; --fg-faint: #6a80a6;
+  --accent: oklch(0.84 0.13 205); --on-accent: #050b18; --warn: oklch(0.86 0.15 90); --danger: oklch(0.7 0.19 20);
+  --plan: oklch(0.8 0.13 330); --added: oklch(0.78 0.13 285);
+  --font-display: "Space Grotesk", var(--font-sans); --dsize: 1.05; --radius: 12px; --radius-chip: 8px;
+  --shadow: 0 6px 18px rgb(0 0 0 / 45%);
+}
+[data-skin=rose] {
+  --bg: #110508; --bg-panel: #2a0914; --bg-hover: #35101d; --grid: #1d060e; --border: #43172a; --border-strong: #5e2439;
+  --fg: #fff1f3; --fg-body: #f0d9de; --fg-muted: #c99fab; --fg-faint: #9a6d7a;
+  --accent: oklch(0.79 0.13 10); --on-accent: #1a0710; --warn: oklch(0.86 0.12 85); --danger: oklch(0.72 0.13 235);
+  --plan: oklch(0.8 0.1 300); --added: oklch(0.82 0.1 165); --pos: oklch(0.6 0.2 2); --wine: #4a0e24;
+  --font-display: "Archivo", var(--font-sans); --dsize: 1.05; --radius: 16px; --radius-chip: 999px;
+  --shadow: none;
+}
+* { box-sizing: border-box; }
+::selection { background: var(--selection); }
+body {
+  background: var(--bg); color: var(--fg-body); font-family: var(--font-sans); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 56px;
+}
+.wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 28px; }
+h1, h2 { margin: 0; color: var(--fg); font-family: var(--font-mono); text-wrap: balance; }
+h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.02em; }
+h2 { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-muted); display: flex; align-items: center; gap: 8px; }
+h2::before { content: "›"; color: var(--accent); font-size: 13px; }
+p { margin: 0; }
+.mono { font-family: var(--font-mono); }
+.label { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-muted); }
+.up { color: var(--ok); } .down { color: var(--danger); } .muted { color: var(--fg-muted); }
+
+/* Statusrad */
+.bar-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 26px;
+  padding: 0 0 6px; border-bottom: 1px solid var(--border); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.updated { font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg-muted);
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
+  border: 1px solid var(--border-strong); padding: 4px 8px; display: inline-flex; align-items: center; gap: 6px; color: var(--fg-body); }
+.chip.tier { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fg-faint); }
+.dot.open { background: var(--ok); }
+
+/* Siffror */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border: 1px solid var(--border); background: var(--bg-panel); gap: 0; overflow: hidden; }
+.stat { background: var(--bg-panel); padding: 14px 16px; display: grid; gap: 6px; align-content: start; min-width: 0; box-shadow: 1px 0 0 var(--border), 0 1px 0 var(--border); }
+.stat .v { font-family: var(--font-mono); font-size: 22px; font-weight: 500; color: var(--fg); font-variant-numeric: tabular-nums; line-height: 1.15; }
+.stat .s { font-size: 12px; color: var(--fg-muted); }
+.goal { grid-column: 1 / -1; }
+.goal-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.meter { height: 8px; background: var(--grid); border: 1px solid var(--border-strong); position: relative; overflow: hidden; }
+.meter i { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+.meter i.neg { background: var(--danger); }
+.ticks { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; color: var(--fg-faint); }
+
+/* Paneler */
+section { display: grid; gap: 10px; min-width: 0; }
+.panel { background: var(--bg-panel); border: 1px solid var(--border); min-width: 0; }
+.two { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 920px) { .two { grid-template-columns: 1fr; } }
+.col { display: grid; gap: 20px; align-content: start; min-width: 0; }
+
+/* Graf */
+.chart { padding: 12px 12px 6px; background: var(--grid); border: 1px solid var(--border); }
+.chart svg { width: 100%; height: auto; display: block; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-muted); padding: 0 2px 8px; }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+
+/* Tabeller */
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+th { font-family: var(--font-mono); font-weight: 500; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-faint); background: var(--bg); }
+td { color: var(--fg-body); }
+td.n, th.n { text-align: right; }
+td.n { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12px; }
+td.id { font-family: var(--font-mono); font-size: 12px; color: var(--fg); }
+td.wrap { white-space: normal; min-width: 260px; color: var(--fg-muted); font-size: 12.5px; }
+td.av { white-space: normal; min-width: 300px; font-family: var(--font-mono); font-size: 11.5px; color: var(--fg); }
+tbody tr:hover { background: var(--bg-hover); box-shadow: inset 2px 0 0 var(--accent); }
+tbody tr:last-child td { border-bottom: 0; }
+.empty { padding: 16px; font-family: var(--font-mono); font-size: 12px; color: var(--fg-faint); }
+.empty::before { content: "— "; }
+
+/* Taggar */
+.tag { font-family: var(--font-mono); font-size: 9px; font-weight: 700; letter-spacing: 0.04em; padding: 1px 5px; border: 1px solid currentColor; text-transform: uppercase; display: inline-block; }
+.tag.fill-ok { background: var(--ok); color: var(--bg); border-color: var(--ok); }
+.tag.fill-danger { background: var(--danger); color: var(--bg); border-color: var(--danger); }
+.k-stock { color: var(--fg-muted); } .k-cert { color: var(--warn); } .k-mini { color: var(--plan); } .k-option { color: var(--added); }
+
+/* Händelselista */
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; }
+.feed li:last-child { border-bottom: 0; }
+.feed .tk { font-family: var(--font-mono); font-size: 12px; color: var(--accent); }
+
+/* Flikar */
+.tabs { display: flex; border: 1px solid var(--border-strong); width: max-content; max-width: 100%; overflow-x: auto; }
+.tab { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 14px; height: 30px;
+  background: transparent; color: var(--fg-muted); border: 0; border-right: 1px solid var(--border-strong); cursor: pointer; white-space: nowrap; transition: color 200ms; }
+.tab:last-child { border-right: 0; }
+.tab:hover { color: var(--fg); }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.tab::before { content: "[ "; } .tab::after { content: " ]"; }
+
+/* Markdown och dagbok */
+.md { padding: 16px 20px; font-size: 14px; max-width: 82ch; }
+.md h1 { font-size: 14px; margin: 0 0 10px; } .md h2 { margin: 18px 0 8px; } .md h3 { font-family: var(--font-mono); font-size: 12px; color: var(--fg); margin: 14px 0 6px; }
+.md p { margin: 8px 0; } .md ul, .md ol { margin: 6px 0; padding-left: 20px; } .md li { margin: 3px 0; }
+.md strong { color: var(--fg); font-weight: 600; }
+.md code { font-family: var(--font-mono); font-size: 12px; background: var(--bg); border: 1px solid var(--border); padding: 0 4px; }
+.md table { margin: 10px 0; } .md td { white-space: normal; }
+.journal { max-height: 460px; overflow-y: auto; }
+.entry { border-left: 2px solid var(--accent); background: var(--bg); padding: 8px 12px; margin: 0 0 8px; }
+.entry time { display: block; font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); margin-bottom: 2px; }
+
+.scripts { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); }
+.script { background: var(--bg-panel); padding: 12px 14px; display: grid; gap: 4px; }
+.script b { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--accent); }
+.script span { font-size: 12.5px; color: var(--fg-muted); }
+.macro { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); }
+.macro div { background: var(--bg-panel); padding: 8px 12px; display: grid; gap: 2px; min-width: 0; }
+.macro .n { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.macro .x { font-family: var(--font-mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; }
+.handover { font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; background: var(--bg); border: 1px solid var(--border); border-left: 2px solid var(--accent); padding: 12px; margin: 12px 0; color: var(--fg); }
+.copy { font-family: var(--font-mono); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; height: 30px; padding: 0 14px; background: var(--accent); color: var(--on-accent); border: 0; cursor: pointer; margin-right: 10px; }
+.copy:hover { opacity: 0.9; }
+#sources a { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in oklch, var(--accent) 40%, transparent); }
+#sources a:hover { border-bottom-color: var(--accent); }
+/* Hopfällbara sektioner */
+.fold { display: grid; gap: 10px; min-width: 0; }
+.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px;
+  padding: 4px 0; user-select: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary:hover h2 { color: var(--fg); }
+.fold > summary h2::before { transition: transform 200ms; display: inline-block; }
+.fold[open] > summary h2::before { transform: rotate(90deg); }
+.fold:not([open]) { border-bottom: 1px solid var(--border); padding-bottom: 6px; gap: 0; }
+.fold-tools { display: flex; gap: 16px; justify-content: flex-end; }
+.text-button { font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.text-button:hover { color: var(--fg); }
+
+/* Mobil: ingen sidscroll, tabeller staplas som kort */
+html, body { max-width: 100%; overflow-x: clip; }
+.wrap, .wrap > *, .two, .col, .panel, .fold { min-width: 0; max-width: 100%; }
+.entry, .md, .feed li span, td { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  body { padding-block: 16px 40px; }
+  .wrap, .col { gap: 18px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { padding: 12px; }
+  .stat .v { font-size: 18px; }
+  .goal { grid-column: 1 / -1; }
+  .macro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tabs { flex-wrap: wrap; width: auto; border: 0; gap: 1px; background: var(--border-strong); padding: 1px; }
+  .tab { border-right: 0; flex: 1 1 auto; background: var(--bg-panel); }
+  .md { padding: 12px 14px; }
+  .feed li { grid-template-columns: 72px minmax(0, 1fr); }
+  .tbl:not(.md) > table, .tbl:not(.md) > table tbody, .tbl:not(.md) > table tr, .tbl:not(.md) > table td { display: block; width: 100%; }
+  .tbl:not(.md) > table thead { display: none; }
+  .tbl:not(.md) > table tr { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .tbl:not(.md) > table tbody tr:last-child { border-bottom: 0; }
+  .tbl:not(.md) > table td { display: grid; grid-template-columns: 38% minmax(0, 1fr); gap: 10px; padding: 3px 0; border: 0;
+    white-space: normal; min-width: 0; text-align: left; }
+  .tbl:not(.md) > table td::before { content: attr(data-label); font-family: var(--font-mono); font-size: 10px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--fg-faint); padding-top: 2px; }
+  .tbl:not(.md) > table td[data-label=""] { grid-template-columns: 1fr; }
+  .tbl:not(.md) > table td[data-label=""]::before { display: none; }
+  .tbl:not(.md) > table td.n { text-align: left; }
+  .tbl:not(.md) > table td:first-child { grid-template-columns: 1fr; font-family: var(--font-mono); color: var(--fg); padding-bottom: 6px; }
+  .tbl:not(.md) > table td:first-child::before { display: none; }
+  .tbl:not(.md) > table td .cell { min-width: 0; }
+  tbody tr:hover { box-shadow: none; }
+}
+.foot { font-size: 12px; color: var(--fg-faint); max-width: 100ch; }
+:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+
+/* Hörn per tema */
+.stats, .panel, .chart, .macro, .scripts, .botbox, .say, .handover, .copy, .tabs, .md code, .pick { border-radius: var(--radius); }
+.chip, .mood, .meter, .meter i { border-radius: var(--radius-chip); }
+.tag { border-radius: calc(var(--radius) / 3); }
+.macro, .scripts, .tabs { overflow: hidden; }
+.tabs { overflow-x: auto; }
+body { transition: background-color 300ms; }
+
+/* Botväljare */
+.pick { display: flex; gap: 1px; background: var(--border-strong); border: 1px solid var(--border-strong); overflow: hidden; }
+.pick button { font-family: var(--font-display); font-size: calc(11px * var(--dsize)); height: 28px; padding: 0 10px; border: 0; background: var(--bg-panel);
+  color: var(--fg-muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pick button:hover { color: var(--fg); background: var(--bg-hover); }
+.pick button[aria-pressed="true"] { color: var(--fg); background: var(--bg-hover); box-shadow: inset 0 -2px 0 var(--accent); }
+.pick button i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; }
+h1 { font-family: var(--font-display); font-size: calc(18px * var(--dsize)); }
+
+/* Rutnät: varje del är en vy. Dra i ⠿ (eller rubriken med mus) för att flytta, i högerkanten för att ändra bredd. */
+.board { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px 20px; align-items: start; position: relative; }
+.w { grid-column: span var(--span, 12); container-type: inline-size; container-name: w; position: relative; }
+@media (max-width: 920px) { .w { grid-column: 1 / -1; } }
+.board-tools { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: flex-end; align-items: center; margin-bottom: -12px; }
+.grip { margin-left: auto; flex: none; width: 30px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none;
+  color: var(--fg-faint); cursor: grab; touch-action: none; font: 15px/1 var(--font-mono); opacity: 0.45; transition: opacity 150ms, color 150ms; border-radius: var(--radius-chip); }
+.w > summary:hover .grip, .grip:focus-visible { opacity: 1; color: var(--fg); background: var(--bg-hover); }
+@media (hover: none) { .grip { opacity: 0.8; } }
+.w.dragging { opacity: 0.3; }
+.w.dragging > *:not(summary) { pointer-events: none; }
+body.moving, body.moving * { cursor: grabbing !important; user-select: none !important; }
+body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !important; }
+.ghost { position: fixed; z-index: 100; pointer-events: none; padding: 10px 14px; background: color-mix(in oklch, var(--bg-panel) 92%, transparent);
+  border: 1px solid var(--accent); box-shadow: var(--shadow), 0 12px 30px rgb(0 0 0 / 40%); font: 500 11px var(--font-mono); text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--fg); border-radius: var(--radius); transform: rotate(-1.5deg); }
+.drop-line { position: absolute; z-index: 50; pointer-events: none; background: var(--accent); border-radius: 3px; box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 25%, transparent); }
+.rz { position: absolute; top: 30px; bottom: 0; right: -14px; width: 16px; cursor: ew-resize; touch-action: none; z-index: 5; }
+.rz::after { content: ""; position: absolute; top: 50%; left: 6px; width: 4px; height: min(56px, 60%); transform: translateY(-50%); border-radius: 2px;
+  background: var(--border-strong); opacity: 0; transition: opacity 150ms, background 150ms; }
+.w:hover > .rz::after { opacity: 1; }
+.rz:hover::after, .rz.active::after { opacity: 1; background: var(--accent); }
+@media (max-width: 920px) { .rz { display: none; } }
+.snap { position: absolute; z-index: 40; pointer-events: none; border: 2px dashed var(--accent); background: color-mix(in oklch, var(--accent) 7%, transparent); border-radius: var(--radius); }
+.guide { position: absolute; z-index: 41; pointer-events: none; width: 0; border-left: 1px dashed var(--border-strong); }
+.guide.on { border-left: 2px solid var(--accent); }
+.guide b { position: absolute; top: -24px; left: 0; transform: translateX(-50%); font: 700 11px var(--font-mono); padding: 2px 7px; white-space: nowrap;
+  background: var(--bg-panel); color: var(--fg-muted); border: 1px solid var(--border-strong); border-radius: var(--radius-chip); }
+.guide.on b { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+/* Menyn i statusraden: börser, bot och tema, vyer */
+.msec { padding: 8px 8px 10px; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.msec:last-child { border-bottom: 0; padding-bottom: 0; }
+.msec h3 { margin: 0; font: 500 10px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-faint); }
+.msec .pick { width: 100%; }
+.msec .pick button { flex: 1 1 0; justify-content: center; min-width: 0; padding: 0 4px; }
+.msec #views-list .vrow { padding: 5px 0; }
+/* Vyer-menyn i statusraden */
+.bar-top { position: relative; }
+.views { position: relative; }
+.views-btn { font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; height: 24px; padding: 0 6px; margin-left: -6px; display: inline-flex; align-items: center; gap: 6px;
+  border: 0; background: none; color: var(--fg); cursor: pointer; border-radius: var(--radius-chip); }
+.views-btn:hover, .views-btn[aria-expanded="true"] { background: var(--bg-hover); color: var(--accent); }
+.views-btn .cnt { color: var(--fg-muted); }
+.views-btn .cnt.some-hidden { color: var(--warn); }
+.views-menu { position: absolute; left: 0; top: calc(100% + 8px); z-index: 60; width: 400px; max-width: calc(100vw - 32px); max-height: min(75vh, 640px); overflow-y: auto; overflow-x: hidden;
+  background: var(--bg-panel); border: 1px solid var(--border-strong); box-shadow: var(--shadow), 0 16px 40px rgb(0 0 0 / 45%); border-radius: var(--radius); padding: 6px; }
+.views-menu .vrow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: calc(var(--radius) / 2); }
+.views-menu .vrow:hover { background: var(--bg-hover); }
+.views-menu label { flex: 1; display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; color: var(--fg); min-width: 0; }
+.views-menu label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.views-menu input { accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.views-menu .vrow.off label { color: var(--fg-faint); }
+.seg { display: inline-flex; gap: 1px; background: var(--border-strong); border: 1px solid var(--border-strong); flex: none; border-radius: var(--radius-chip); overflow: hidden; }
+.seg button { font: 500 10px var(--font-mono); height: 22px; min-width: 30px; padding: 0 5px; border: 0; background: var(--bg-panel); color: var(--fg-muted); cursor: pointer; }
+.seg button:hover { color: var(--fg); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.vrow.off .seg { opacity: 0.4; }
+.views-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-top: 1px solid var(--border); margin-top: 6px; padding: 8px 8px 4px; font: 11px/1.4 var(--font-mono); color: var(--fg-faint); }
+.views-foot p { flex: 1 1 100%; }
+.views-foot button { font: 500 11px var(--font-mono); height: 26px; padding: 0 10px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--fg); cursor: pointer; border-radius: var(--radius-chip); }
+@media (max-width: 920px) { .views-menu .seg { display: none; } }
+@media (max-width: 640px) { .views { position: static; } .views-menu { left: 12px; right: 12px; width: auto; max-width: none; top: auto; margin-top: 8px; } }
+
+/* Siffror: 3 + 2 + mål på bred yta, 2 kolumner på smal */
+.stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.stat { grid-column: span 2; }
+.stat:nth-child(4), .stat:nth-child(5) { grid-column: span 3; }
+.stat.goal { grid-column: 1 / -1; }
+@container w (max-width: 560px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat, .stat:nth-child(4) { grid-column: auto; padding: 12px; }
+  .stats > .stat:nth-child(5) { grid-column: 1 / -1; }
+  .stat .v { font-size: 18px; }
+}
+
+/* Boten: fast höjd, bot till vänster och repliken bredvid, så att rutan aldrig hoppar */
+.botbox { position: relative; overflow: hidden; border: 1px solid var(--border); background-color: var(--grid); height: 248px;
+  display: grid; grid-template-columns: clamp(110px, 40%, 180px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; padding: 12px;
+  background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 32px 32px; background-position: -1px -1px; }
+[data-skin=klot] .botbox { background-image: radial-gradient(circle at 20% 30%, #fff3 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, #fff2 1px, transparent 1.5px), radial-gradient(circle at 40% 80%, #fff2 1px, transparent 1.5px); background-size: 90px 90px, 130px 130px, 70px 70px; }
+[data-skin=rose] .botbox { background: radial-gradient(ellipse at 30% 15%, #3a0d1f 0%, transparent 60%), linear-gradient(160deg, #24070f, #0c0306); }
+.say { position: relative; z-index: 3; margin: 0; font: 500 13px/1.45 var(--font-mono); color: var(--fg); background: var(--bg); border: 1px solid var(--border-strong);
+  border-left: 2px solid var(--mc, var(--accent)); padding: 10px 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 0; overflow: hidden; grid-column: 2; grid-row: 1; }
+.say .meme { display: block; overflow: hidden; flex: none; height: calc(4 * 1.35 * 16px * var(--dsize));
+  font-family: var(--font-display); font-weight: 700; font-size: calc(16px * var(--dsize)); line-height: 1.35; color: var(--fg); overflow-wrap: anywhere; }
+[data-skin=pixel] .say .meme { line-height: 1.65; height: calc(4 * 1.65 * 16px * var(--dsize)); font-weight: 400; }
+[data-skin=rose] .say .meme { color: var(--accent); }
+.say .fact { display: block; flex: 1 1 0; min-height: 0; overflow: hidden; font: 400 12px/1.4 var(--font-mono); color: var(--fg-muted); margin-top: 8px; }
+.say .next { display: block; font: 500 11px/1.4 var(--font-mono); color: var(--fg-faint); margin-top: 6px; flex: none; }
+.say .next b { color: var(--accent); font-weight: 500; }
+#bigbot { grid-column: 1; grid-row: 1; position: relative; z-index: 1; display: grid; place-items: end center; padding-top: 26px; cursor: pointer; min-height: 0; }
+#bigbot svg { width: 100%; height: auto; overflow: visible; display: block; }   /* kolumnen är max 180 px bred, så boten får alltid plats på höjden */
+.mood { position: absolute; z-index: 3; top: 10px; left: 12px; font: 700 11px var(--font-display); font-size: calc(11px * var(--dsize)); text-transform: uppercase;
+  letter-spacing: 0.06em; padding: 3px 8px; background: var(--mc, var(--accent)); color: var(--on-accent); }
+@container w (max-width: 460px) {
+  .botbox { grid-template-columns: clamp(100px, 38%, 170px) minmax(0, 1fr); gap: 10px; height: 240px; padding: 10px; }
+  .say { padding: 8px 10px; }
+  .say .meme { font-size: calc(14px * var(--dsize)); height: calc(4 * 1.35 * 14px * var(--dsize)); }
+  [data-skin=pixel] .say .meme { height: calc(4 * 1.65 * 14px * var(--dsize)); }
+  .say .fact { font-size: 11.5px; }
+  .mood { left: 10px; top: 10px; font-size: calc(10px * var(--dsize)); }
+}
+.fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.fx .e { position: absolute; left: 0; top: 0; line-height: 1; will-change: transform, opacity; }
+.fx .stonks { font: 800 clamp(28px, 6vw, 44px) var(--font-mono); display: flex; align-items: center; gap: 6px; text-shadow: 3px 3px 0 #000; }
+.fx .candle { width: 12px; background: var(--danger); box-shadow: 3px 3px 0 #000; }
+.fx .candle::before { content: ""; position: absolute; left: 5px; width: 2px; top: -14px; bottom: -14px; background: var(--danger); }
+
+/* Rosé: Archivo bred, pillerknappar och vinröd nivåchip */
+[data-skin=rose] h1, [data-skin=rose] .say .meme, [data-skin=rose] .mood, [data-skin=rose] .pick button { font-stretch: 125%; font-weight: 500; letter-spacing: -0.01em; }
+[data-skin=rose] .chip.tier, [data-skin=rose] .copy { background: var(--wine); color: #fff; border-color: var(--wine); }
+[data-skin=rose] .say { border-left-width: 1px; }
+[data-skin=klot] h1 { font-weight: 700; }
+
+@media (max-width: 640px) {
+  .pick { width: 100%; }
+  .pick button { flex: 1 1 0; min-width: 0; padding: 0 4px; gap: 5px; justify-content: center; height: 32px; }
+  .board { gap: 18px; }
+}
+/* Smala widgets: tabeller staplas som kort i stället för att klippas */
+@container w (max-width: 520px) {
+  .tbl:not(.md) > table, .tbl:not(.md) > table tbody, .tbl:not(.md) > table tr, .tbl:not(.md) > table td { display: block; width: 100%; }
+  .tbl:not(.md) > table thead { display: none; }
+  .tbl:not(.md) > table tr { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .tbl:not(.md) > table tbody tr:last-child { border-bottom: 0; }
+  .tbl:not(.md) > table td { display: grid; grid-template-columns: 38% minmax(0, 1fr); gap: 10px; padding: 3px 0; border: 0; white-space: normal; min-width: 0; text-align: left; }
+  .tbl:not(.md) > table td::before { content: attr(data-label); font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-faint); padding-top: 2px; }
+  .tbl:not(.md) > table td[data-label=""] { grid-template-columns: 1fr; }
+  .tbl:not(.md) > table td[data-label=""]::before { display: none; }
+  .tbl:not(.md) > table td:first-child { grid-template-columns: 1fr; font-family: var(--font-mono); color: var(--fg); padding-bottom: 6px; }
+  .tbl:not(.md) > table td:first-child::before { display: none; }
+  .tbl:not(.md) > table td .cell { min-width: 0; }
+  .feed li { grid-template-columns: 72px minmax(0, 1fr); }
+  .md { padding: 12px 14px; }
+  .tabs { flex-wrap: wrap; width: auto; border: 0; gap: 1px; background: var(--border-strong); padding: 1px; }
+  .tab { border-right: 0; flex: 1 1 auto; background: var(--bg-panel); }
+  tbody tr:hover { box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<main class="wrap">
+  <header class="bar-top">
+    <h1 class="sr-only">Yolobot – papperstrading, inga riktiga pengar</h1>
+      <div class="views"><button type="button" class="views-btn" id="views-btn" aria-expanded="false" aria-controls="views-menu">Inställningar <span class="cnt" id="views-count"></span> ▾</button>
+        <div class="views-menu" id="views-menu" role="dialog" aria-label="Inställningar" hidden>
+          <section class="msec"><h3>Börser</h3><div class="chips" id="chips"><span class="chip tier">Nivå 0 kr/mån</span></div></section>
+          <section class="msec"><h3>Bot och tema</h3><div class="pick" id="pick" role="group" aria-label="Välj bot och tema"></div></section>
+          <section class="msec"><h3>Vyer</h3><div id="views-list"></div></section>
+        </div></div>
+    <span class="updated" id="updated"><span class="dot"></span>Laddar…</span>
+  </header>
+
+  <div class="board-tools">
+    <button type="button" class="text-button" id="fold-all">Fäll ihop allt</button><button type="button" class="text-button" id="open-all">Fäll ut allt</button>
+  </div>
+
+  <div class="board" id="board">
+  <details class="fold w" id="f-bot" open><summary><h2>Boten</h2></summary>
+    <div class="botbox" id="botbox">
+      <div class="fx" id="fx" aria-hidden="true"></div>
+      <div id="bigbot" role="button" tabindex="0" aria-label="Klicka för nästa replik"></div>
+      <p class="say" id="say"><span class="meme" id="meme">Laddar…</span><span class="fact" id="fact"></span><span class="next" id="next"></span></p>
+      <span class="mood" id="moodtag"></span>
+    </div>
+  </details>
+  <details class="fold w" id="f-stats" open><summary><h2>Läget</h2></summary><div class="stats" id="stats"></div></details>
+
+  <details class="fold w" id="f-macro" open>
+    <summary><h2>Marknaden runt om</h2></summary>
+    <div class="macro" id="macro"></div>
+  </details>
+
+  <details class="fold w" id="f-chart" open>
+    <summary><h2>Portföljvärde mot index</h2></summary>
+    <div class="chart">
+      <div class="legend"><span style="--c:var(--accent)">Portfölj</span><span style="--c:var(--fg-muted)">OMXS30</span><span style="--c:var(--added)">S&amp;P 500</span><span style="--c:var(--fg-faint)">Index omräknade till 10 000 kr</span></div>
+      <div id="chart"></div>
+    </div>
+  </details>
+
+      <details class="fold w" id="f-positions" open><summary><h2>Innehav</h2></summary><div class="panel tbl" id="positions"></div></details>
+      <details class="fold w" id="f-pending" open><summary><h2>Väntande order</h2></summary><div class="panel tbl" id="pending"></div></details>
+      <details class="fold w" id="f-triggers" open><summary><h2>Triggers vid senaste tick</h2></summary><div class="panel"><ul class="feed" id="triggers"></ul></div></details>
+      <details class="fold w" id="f-movers" open><summary><h2>Störst rörelse mot index</h2></summary><div class="panel tbl" id="movers"></div></details>
+      <details class="fold w" id="f-earnings" open><summary><h2>Rapporter närmaste dagarna</h2></summary><div class="panel"><ul class="feed" id="earnings"></ul></div></details>
+      <details class="fold w" id="f-shorts"><summary><h2>Mest blankade (FI)</h2></summary><div class="panel tbl" id="shorts"></div></details>
+
+  <details class="fold w" id="f-learn"><summary><h2>Vad signalerna gav · learn.py</h2></summary>
+    <div class="panel tbl" id="learn"></div>
+  </details>
+
+  <details class="fold w" id="f-trades" open><summary><h2>Affärer · exakt vad man hade lagt på Avanza</h2></summary>
+    <div class="panel tbl" id="trades"></div>
+  </details>
+
+  <details class="fold w" id="f-more" open><summary><h2>Dagbok, strategi och mer</h2></summary>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-tab="journal" id="tab-journal">Dagbok</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="strategy" id="tab-strategy">Strategi</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="features" id="tab-features">Önskelista</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="scripts" id="tab-scripts">Skript och regler</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="sources" id="tab-sources">Datakällor</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="handover" id="tab-handover">Ny session</button>
+    </div>
+    <div class="panel md journal" data-panel="journal" id="journal"></div>
+    <div class="panel md" data-panel="strategy" id="strategy" hidden></div>
+    <div class="panel md" data-panel="features" id="features" hidden></div>
+    <div data-panel="scripts" id="scripts" hidden></div>
+    <div class="panel tbl" data-panel="sources" id="sources" hidden></div>
+    <div class="panel md" data-panel="handover" id="handover" hidden>
+      <p>Starta en ny Claude Code-session och klistra in texten nedan. Projektets <code>CLAUDE.md</code> innehåller resten.</p>
+      <pre class="handover" id="handover-text"></pre>
+      <button class="copy" id="copy-handover" type="button">Kopiera</button>
+      <span class="label" id="copy-status" aria-live="polite"></span>
+    </div>
+  </details>
+
+  </div>
+
+  <p class="foot">Kurser från Yahoo Finance, upp till 15 minuter fördröjda. Allt bokförs i SEK. Ordrar fylls vid nästa tick när marknaden är öppen. Aktier: 0,05 % slippage, Avanza Mini-courtage (0,25 %, min 1 kr eller 1 USD) och 0,25 % växling för USA. Certifikat, mini futures och optioner simuleras från underliggande kurs och är uppskattningar, inte emittentens riktiga kurs. Inget här är investeringsråd.</p>
+</main>
+
+<script>
+const kr = (v, d = 0) => v == null ? "–" : Number(v).toLocaleString("sv-SE", { minimumFractionDigits: d, maximumFractionDigits: d }) + " kr";
+const pct = (v, d = 1) => v == null ? "–" : (v = Math.abs(v) < 0.5 * 10 ** -(d + 2) ? 0 : v, (v >= 0 ? "+" : "") + (v * 100).toLocaleString("sv-SE", { minimumFractionDigits: d, maximumFractionDigits: d }) + " %");
+const num = (v, d = 2) => Number(v).toLocaleString("sv-SE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const sign = v => v > 0 ? "up" : v < 0 ? "down" : "";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const $ = id => document.getElementById(id);
+const KIND = { stock: "Aktie", cert: "Cert", mini: "Mini", option: "Option" };
+const kindTag = k => `<span class="tag k-${esc(k || "stock")}">${KIND[k || "stock"] || esc(k)}</span>`;
+const name = t => esc(String(t).replace(".ST", "").replace("^OMX", "OMXS30"));
+
+function md(src) {
+  if (!src.trim()) return '<p class="muted">Tomt än.</p>';
+  let out = "", list = null, table = null;
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/(^|\s)\*(\S.*?)\*/g, "$1<em>$2</em>");
+  const close = () => { if (list) { out += `</${list}>`; list = null; } if (table) { out += "</tbody></table></div>"; table = null; } };
+  for (const raw of src.split("\n")) {
+    const l = raw.trimEnd(); let m;
+    if (/^\|/.test(l)) {
+      const cells = l.split("|").slice(1, -1).map(c => c.trim());
+      if (cells.every(c => /^-+$/.test(c))) continue;
+      if (!table) { close(); table = true; out += '<div class="tbl"><table><thead><tr>' + cells.map(c => `<th>${inline(c)}</th>`).join("") + "</tr></thead><tbody>"; }
+      else out += "<tr>" + cells.map(c => `<td>${inline(c)}</td>`).join("") + "</tr>";
+    } else if ((m = l.match(/^(#{1,3})\s+(.*)/))) { close(); out += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; }
+    else if ((m = l.match(/^\s*[-*]\s+(.*)/))) { if (list !== "ul") { close(); list = "ul"; out += "<ul>"; } out += `<li>${inline(m[1])}</li>`; }
+    else if ((m = l.match(/^\s*\d+\.\s+(.*)/))) { if (list !== "ol") { close(); list = "ol"; out += "<ol>"; } out += `<li>${inline(m[1])}</li>`; }
+    else if (!l.trim() || /^```/.test(l)) close();
+    else { close(); out += `<p>${inline(l)}</p>`; }
+  }
+  close(); return out;
+}
+
+function journal(src) {
+  const entries = src.split(/\n(?=\*\*\d{4}-\d\d-\d\d \d\d:\d\d\*\*)/).map(s => s.trim()).filter(Boolean).reverse();
+  if (!entries.length) return '<p class="muted">Tomt än.</p>';
+  return entries.map(e => { const m = e.match(/^\*\*(.+?)\*\*\s*([\s\S]*)/); return m ? `<div class="entry"><time>${esc(m[1])}</time>${esc(m[2])}</div>` : `<div class="entry">${esc(e)}</div>`; }).join("");
+}
+
+function chart(series, start) {
+  const pts = series.filter(p => p.equity != null);
+  if (pts.length < 2) return '<p class="empty">Grafen fylls på när tick har kört några gånger.</p>';
+  const norm = k => { const b0 = pts.find(p => p[k])?.[k]; return pts.map(p => p[k] && b0 ? start * p[k] / b0 : null); };
+  const eq = pts.map(p => p.equity), bn = norm("bench_se"), bu = norm("bench_us");
+  const all = eq.concat(bn.filter(v => v != null), bu.filter(v => v != null), [start]);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = Math.max((hi - lo) * 0.12, 20); lo -= pad; hi += pad;
+  const W = 1000, H = 280, L = 66, R = 14, T = 10, B = 26;
+  const x = i => L + (W - L - R) * i / (pts.length - 1), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const path = arr => arr.map((v, i) => v == null ? "" : `${i && arr[i - 1] != null ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const grid = [];
+  for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--fg-faint)" font-family="var(--font-mono)">${Math.round(v).toLocaleString("sv-SE")}</text>`); }
+  const lab = [0, pts.length - 1].map(i => `<text x="${x(i)}" y="${H - 6}" text-anchor="${i ? "end" : "start"}" font-size="11" fill="var(--fg-faint)" font-family="var(--font-mono)">${esc(pts[i].ts)}</text>`).join("");
+  const area = `M${x(0)},${y(eq[0])}` + eq.map((v, i) => `L${x(i)},${y(v)}`).join("") + `L${x(eq.length - 1)},${H - B}L${x(0)},${H - B}Z`;
+  const last = eq.length - 1;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Portföljvärde över tid">${grid.join("")}
+    <line x1="${L}" x2="${W - R}" y1="${y(start)}" y2="${y(start)}" stroke="var(--border-strong)" stroke-dasharray="6 4"/>
+    <path d="${area}" fill="var(--accent)" opacity="0.07"/>
+    <path d="${path(bn)}" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    <path d="${path(bu)}" fill="none" stroke="var(--added)" stroke-width="1.5"/>
+    <path d="${path(eq)}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="${x(last) - 4}" y="${y(eq[last]) - 4}" width="8" height="8" fill="var(--accent)"/>${lab}</svg>`;
+}
+
+function table(cols, rows, empty) {
+  if (!rows.length) return `<p class="empty">${empty}</p>`;
+  return `<table><thead><tr>${cols.map(c => `<th class="${c.n ? "n" : ""}">${c.h}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map(r => `<tr>${cols.map(c => `<td data-label="${esc(String(c.h).replace(/<[^>]+>/g, ""))}" class="${c.n ? "n" : ""} ${c.cls ? c.cls(r) : ""}"><span class="cell">${c.f(r)}</span></td>`).join("")}</tr>`).join("") + "</tbody></table>";
+}
+
+function render(d) {
+  const names = { SE: "Stockholm", US: "New York" };
+  $("chips").innerHTML = `<span class="chip tier">Nivå ${esc(d.tier)}</span>` +
+    Object.entries(d.markets || {}).map(([k, m]) => `<span class="chip"><span class="dot${m.status === "öppen" ? " open" : ""}"></span>${names[k] || k} · ${m.status === "öppen" ? esc(m.hours) : esc(m.status)}</span>`).join("") +
+    (d.fx?.USD ? `<span class="chip">USD/SEK ${num(d.fx.USD, 3)}</span>` : "");
+  const openNow = Object.entries(d.markets || {}).filter(([, m]) => m.status === "öppen").map(([k]) => names[k] || k);
+  $("updated").innerHTML = `<span class="dot${openNow.length ? " open" : ""}"></span>Uppdaterad ${esc(d.generated)}`;
+  $("updated").title = openNow.length ? "Öppet: " + openNow.join(", ") : "Börserna är stängda";
+  const prog = Math.max(-1, Math.min(1, d.month_pnl / d.goal));
+  const vs = b => b == null ? "Ingen data än" : (d.total_return - b >= 0 ? "Leder med " : "Efter med ") + pct(Math.abs(d.total_return - b), 2).replace("+", "");
+  $("stats").innerHTML = `
+    <div class="stat"><span class="label">Portföljvärde</span><span class="v">${kr(d.equity)}</span><span class="s ${sign(d.total_return)}">${pct(d.total_return, 2)} sedan start</span></div>
+    <div class="stat"><span class="label">OMXS30 samma period</span><span class="v ${sign(d.bench_se)}">${pct(d.bench_se, 2)}</span><span class="s">${vs(d.bench_se)}</span></div>
+    <div class="stat"><span class="label">S&amp;P 500 samma period</span><span class="v ${sign(d.bench_us)}">${pct(d.bench_us, 2)}</span><span class="s">${vs(d.bench_us)}</span></div>
+    <div class="stat"><span class="label">Kassa</span><span class="v">${kr(d.cash)}</span><span class="s">${d.positions.length} av ${d.rules.max_positions} innehav</span></div>
+    <div class="stat"><span class="label">Betalda avgifter</span><span class="v down">${kr(d.fees_paid, 2)}</span><span class="s">${d.trades.length} affärer</span></div>
+    <div class="stat goal"><span class="label">Månadsmål ${esc(d.month)} · ${kr(d.goal)} vinst låser upp 100 kr/mån</span>
+      <div class="goal-row"><span class="v ${sign(d.month_pnl)}">${(d.month_pnl > 0 ? "+" : "") + kr(d.month_pnl, 2)}</span><span class="s">av ${kr(d.goal)} · ${Math.round(Math.max(0, prog) * 100)} %</span></div>
+      <div class="meter" aria-label="Framsteg mot månadsmålet"><i class="${prog < 0 ? "neg" : ""}" style="width:${Math.abs(prog) * 100}%"></i></div>
+      <div class="ticks"><span>0</span><span>250</span><span>500</span><span>750</span><span>1 000 kr</span></div></div>`;
+  $("chart").innerHTML = chart(d.equity_series, d.start_cash);
+  $("positions").innerHTML = table([
+    { h: "Instrument", cls: () => "id", f: r => `${kindTag(r.kind)} ${name(r.ticker)}` },
+    { h: "Antal", n: 1, f: r => r.qty }, { h: "Inköp", n: 1, f: r => num(r.avg) + " " + esc(r.currency) }, { h: "Senast", n: 1, f: r => num(r.last) },
+    { h: "Värde", n: 1, f: r => kr(r.value) }, { h: "Resultat", n: 1, cls: r => sign(r.pnl), f: r => kr(r.pnl, 2) + " · " + pct(r.pnl_pct) },
+    { h: "Stopp", n: 1, f: r => r.stop == null ? "–" : num(r.stop) }], d.positions, "Inga innehav. Allt ligger i kassan.");
+  $("pending").innerHTML = table([
+    { h: "Lagd", cls: () => "id", f: r => esc(r.created) },
+    { h: "", f: r => `<span class="tag ${r.side === "KÖP" ? "fill-ok" : "fill-danger"}">${esc(r.side)}</span>` },
+    { h: "Instrument", cls: () => "id", f: r => name(r.ticker) },
+    { h: "Antal / belopp", n: 1, f: r => r.amount ? kr(r.amount) : esc(r.qty) },
+    { h: "Varför", cls: () => "wrap", f: r => esc(r.reason) + (r.note ? ` <span class="muted">(${esc(r.note)})</span>` : "") }],
+    d.pending, "Inga väntande order.");
+  $("triggers").innerHTML = d.triggers.length ? d.triggers.map(t => `<li><span class="tk">${name(t.ticker)}</span><span>${esc(t.why)}</span></li>`).join("") : '<li><span class="tk">–</span><span class="muted">Inget stack ut vid senaste körningen.</span></li>';
+  $("movers").innerHTML = table([
+    { h: "Aktie", cls: () => "id", f: r => name(r.ticker) }, { h: "Senast", n: 1, f: r => num(r.last) + " " + esc(r.currency) },
+    { h: "Idag", n: 1, cls: r => sign(r.chg), f: r => pct(r.chg) }, { h: "Mot index", n: 1, cls: r => sign(r.rel), f: r => pct(r.rel) },
+    { h: "Volym", n: 1, f: r => r.vol_ratio == null ? "–" : num(r.vol_ratio, 1) + "×" }], d.movers, "Ingen data än.");
+  $("earnings").innerHTML = (d.earnings || []).length ? d.earnings.map(e => `<li><span class="tk">${name(e.ticker)}</span><span>${esc(e.date)} · ${e.days === 0 ? "idag" : e.days === 1 ? "imorgon" : "om " + e.days + " dagar"}</span></li>`).join("") : '<li><span class="tk">–</span><span class="muted">Inga rapporter de närmaste fyra dagarna.</span></li>';
+  $("shorts").innerHTML = table([
+    { h: "Aktie", cls: () => "id", f: r => name(r.ticker) }, { h: "Blankat", n: 1, f: r => num(r.pct) + " %" },
+    { h: "Förändring", n: 1, cls: r => r.prev_pct == null ? "" : sign(r.prev_pct - r.pct), f: r => r.prev_pct == null ? "–" : (r.pct - r.prev_pct >= 0 ? "+" : "") + num(r.pct - r.prev_pct) },
+    { h: "Datum", n: 1, f: r => esc(r.date) }], d.shorts || [], "Ingen blankningsdata än.");
+  $("macro").innerHTML = Object.values(d.macro || {}).map(m => `<div><span class="n">${esc(m.name)}</span><span class="x">${num(m.last, m.last > 100 ? 0 : 2)} <span class="${sign(m.chg)}">${pct(m.chg)}</span></span></div>`).join("") || '<div><span class="n">Ingen data än</span></div>';
+  const L = d.learn || {}, cell = c => !c || c.avg == null ? "–" : `<span class="${sign(c.avg)}">${pct(c.avg, 2)}</span> <span class="muted">${c.n} st · ${Math.round(c.hit * 100)} % upp</span>`;
+  $("learn").innerHTML = table([
+    { h: "Signaltyp", cls: () => "id", f: r => esc(r.type) }, { h: "Händelser", n: 1, f: r => r.n },
+    { h: "1 timme", n: 1, f: r => cell(r["1h"]) }, { h: "Till stängning", n: 1, f: r => cell(r.eod) },
+    { h: "+1 dag mot index", n: 1, f: r => cell(r["1d"]) }, { h: "+3 dagar mot index", n: 1, f: r => cell(r["3d"]) }],
+    L.types || [], "Inga mätningar än. learn.py körs 22:45 varje vardag och blir bättre ju mer som loggats.");
+  $("handover-text").textContent = d.handover || "";
+  $("sources").innerHTML = table([
+    { h: "Källa", cls: () => "id", f: r => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` },
+    { h: "Vad", cls: () => "wrap", f: r => esc(r.what) },
+    { h: "Används till", cls: () => "wrap", f: r => esc(r.use) },
+    { h: "Hur ofta", f: r => esc(r.freq) },
+    { h: "Senast hämtad", cls: () => "id", f: r => r.last ? esc(r.last) : '<span class="muted">–</span>' },
+    { h: "Notering", cls: () => "wrap", f: r => esc(r.note) || '<span class="muted">–</span>' }],
+    d.sources || [], "Ingen lista än.");
+  $("trades").innerHTML = table([
+    { h: "Tid", cls: () => "id", f: r => esc(r.ts) },
+    { h: "", f: r => `<span class="tag ${r.side === "KÖP" ? "fill-ok" : "fill-danger"}">${esc(r.side)}</span> ${kindTag(r.kind)}` },
+    { h: "På Avanza", cls: () => "av", f: r => esc(r.avanza || `${r.side} ${r.qty} ${r.ticker}`) },
+    { h: "Belopp", n: 1, f: r => kr(r.gross_sek, 2) }, { h: "Avgifter", n: 1, f: r => num(Number(r.courtage_sek || 0) + Number(r.fx_fee_sek || 0)) },
+    { h: "Kassa efter", n: 1, f: r => kr(r.cash_after, 2) }, { h: "Varför", cls: () => "wrap", f: r => esc(r.reason) }],
+    d.trades, "Inga affärer än.");
+  $("journal").innerHTML = journal(d.journal_md);
+  $("strategy").innerHTML = md(d.strategy_md);
+  $("features").innerHTML = md(d.features_md);
+  const r = d.rules, p = v => Math.round(v * 100) + " %";
+  $("scripts").innerHTML = `<div class="scripts">${d.scripts.map(s => `<div class="script"><b>${esc(s.file)}</b><span>${esc(s.what)}</span></div>`).join("")}
+    <div class="script"><b>Riskregler</b><span>Aktier max ${p(r.max_position)} per bolag, stopp −${p(r.stop)}. Derivat max ${p(r.max_deriv)} per position och ${p(r.max_deriv_total)} totalt, stopp −${p(r.stop_deriv)} (inte optioner). Max ${r.max_positions} innehav och ${r.max_buys_week} köp per vecka. Courtage ${esc(r.courtage)}, växling ${num(r.fx_fee * 100)} % i USD, slippage ${num(r.slippage * 100)} % på aktier.</span></div></div>`;
+  mascot(d);
+}
+
+document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("[data-panel]").forEach(el => el.hidden = el.dataset.panel !== b.dataset.tab);
+}));
+
+const FOLD_KEY = "yolobot-folds";
+let folds = {};
+try { folds = JSON.parse(localStorage.getItem(FOLD_KEY) || "{}"); } catch (e) {}
+const saveFolds = () => { try { localStorage.setItem(FOLD_KEY, JSON.stringify(folds)); } catch (e) {} };
+document.querySelectorAll("details.fold").forEach(el => {
+  if (el.id in folds) el.open = folds[el.id];
+  el.addEventListener("toggle", () => { folds[el.id] = el.open; saveFolds(); });
+});
+const setAll = open => document.querySelectorAll("details.fold").forEach(el => { el.open = open; folds[el.id] = open; saveFolds(); });
+$("fold-all").addEventListener("click", () => setAll(false));
+$("open-all").addEventListener("click", () => setAll(true));
+
+$("copy-handover").addEventListener("click", () => {
+  const t = $("handover-text").textContent, st = $("copy-status");
+  const pick = () => { const r = document.createRange(); r.selectNodeContents($("handover-text")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); st.textContent = "Markerad, kopiera med ⌘C"; };
+  try { navigator.clipboard.writeText(t).then(() => { st.textContent = "Kopierad"; }, pick); } catch (e) { pick(); }
+});
+
+/* ---------- Layout: vyer i ett 12-kolumnsrutnät. Ordning, bredd och dolda vyer sparas per webbläsare. ---------- */
+const LAYOUT_KEY = "yolobot-layout";
+const W_DEF = { "f-bot": 4, "f-stats": 8, "f-macro": 12, "f-chart": 12, "f-positions": 6, "f-pending": 6, "f-triggers": 6, "f-movers": 6,
+  "f-earnings": 6, "f-shorts": 6, "f-learn": 12, "f-trades": 12, "f-more": 12 };
+const W_ORDER = ["f-bot", "f-stats", "f-macro", "f-chart", "f-positions", "f-pending", "f-triggers", "f-movers", "f-earnings", "f-shorts", "f-learn", "f-trades", "f-more"];
+const SIZES = [[4, "1/3"], [6, "1/2"], [8, "2/3"], [12, "1/1"]];
+const board = $("board"), widgets = Object.fromEntries([...board.querySelectorAll(":scope > .w")].map(el => [el.id, el]));
+const wTitle = id => widgets[id].querySelector("summary h2").textContent;
+const narrow = () => innerWidth <= 920;
+let lay = { order: [...W_ORDER], span: { ...W_DEF }, hidden: [] };
+try {
+  const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null");
+  if (saved && Array.isArray(saved.order)) {
+    const known = saved.order.filter(id => id in widgets);
+    lay.order = known.concat(W_ORDER.filter(id => !known.includes(id)));            // nya vyer hamnar sist, inget försvinner
+    for (const [id, n] of Object.entries(saved.span || {})) if (id in widgets && SIZES.some(s => s[0] === n)) lay.span[id] = n;
+    lay.hidden = (saved.hidden || []).filter(id => id in widgets);
+  }
+} catch (e) {}
+const saveLayout = () => { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(lay)); } catch (e) {} };
+const setSpan = (id, n) => { lay.span[id] = n; saveLayout(); applyLayout(); };
+const setShown = (id, on) => { lay.hidden = lay.hidden.filter(x => x !== id).concat(on ? [] : [id]); saveLayout(); applyLayout(); };
+
+function applyLayout() {
+  lay.order.forEach(id => {
+    const el = widgets[id];
+    board.appendChild(el);
+    el.style.setProperty("--span", lay.span[id] || 12);
+    el.hidden = lay.hidden.includes(id);
+  });
+  const total = W_ORDER.length, shown = total - lay.hidden.length, cnt = $("views-count");
+  cnt.textContent = shown < total ? `· ${shown}/${total} vyer` : ""; cnt.classList.toggle("some-hidden", shown < total);
+  $("views-btn").title = lay.hidden.length ? "Dolda: " + lay.hidden.map(wTitle).join(", ") : "Alla vyer visas";
+  if (!$("views-menu").hidden) buildMenu();
+}
+
+/* Vyer-menyn */
+function buildMenu() {
+  const menu = $("views-menu"), rows = lay.order.map(id => {
+    const row = document.createElement("div"), lab = document.createElement("label"), cb = document.createElement("input"), t = document.createElement("span");
+    row.className = "vrow" + (lay.hidden.includes(id) ? " off" : "");
+    cb.type = "checkbox"; cb.checked = !lay.hidden.includes(id); cb.addEventListener("change", () => setShown(id, cb.checked));
+    t.textContent = wTitle(id); lab.append(cb, t);
+    const seg = document.createElement("span"); seg.className = "seg"; seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Bredd för " + wTitle(id));
+    SIZES.forEach(([n, txt]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = txt; b.setAttribute("aria-pressed", (lay.span[id] || 12) === n);
+      b.addEventListener("click", () => setSpan(id, n)); seg.append(b); });
+    row.append(lab, seg); return row;
+  });
+  const foot = document.createElement("div"); foot.className = "views-foot";
+  const tip = document.createElement("p"); tip.textContent = "Dra i ⠿ för att flytta en vy och i dess högerkant för att ändra bredd. Sparas i den här webbläsaren.";
+  const all = document.createElement("button"); all.type = "button"; all.textContent = "Visa alla";
+  all.addEventListener("click", () => { lay.hidden = []; saveLayout(); applyLayout(); });
+  const reset = document.createElement("button"); reset.type = "button"; reset.textContent = "Återställ layout";
+  reset.addEventListener("click", () => { lay = { order: [...W_ORDER], span: { ...W_DEF }, hidden: [] }; saveLayout(); applyLayout(); });
+  foot.append(tip, all, reset);
+  $("views-list").replaceChildren(...rows, foot);
+}
+function openMenu(on) {
+  $("views-menu").hidden = !on; $("views-btn").setAttribute("aria-expanded", on);
+  if (on) { buildMenu(); $("views-menu").querySelector("button, input")?.focus(); }
+}
+$("views-btn").addEventListener("click", e => { e.stopPropagation(); openMenu($("views-menu").hidden); });
+document.addEventListener("pointerdown", e => { if (!$("views-menu").hidden && !e.target.closest(".views")) openMenu(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("views-menu").hidden) { openMenu(false); $("views-btn").focus(); } });
+
+/* Greppet ⠿ och kanten för bredd på varje vy */
+Object.keys(widgets).forEach(id => {
+  const g = document.createElement("button"); g.type = "button"; g.className = "grip"; g.textContent = "⠿";
+  g.title = "Dra för att flytta. Piltangenter flyttar också."; g.setAttribute("aria-label", "Flytta " + wTitle(id));
+  g.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); });
+  g.addEventListener("keydown", e => {
+    const d = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key]; if (!d) return;
+    e.preventDefault(); const vis = lay.order.filter(x => !lay.hidden.includes(x)), i = vis.indexOf(id), j = i + d;
+    if (j < 0 || j >= vis.length) return;
+    lay.order = lay.order.filter(x => x !== id); lay.order.splice(lay.order.indexOf(vis[j]) + (d > 0 ? 1 : 0), 0, id);
+    saveLayout(); applyLayout(); g.focus();
+  });
+  widgets[id].querySelector("summary").appendChild(g);
+  const rz = document.createElement("div"); rz.className = "rz"; rz.title = "Dra för att ändra bredd (1/3, 1/2, 2/3, 1/1). Dubbelklicka för nästa bredd.";
+  rz.addEventListener("dblclick", () => { const i = SIZES.findIndex(s => s[0] === (lay.span[id] || 12)); setSpan(id, SIZES[(i + 1) % SIZES.length][0]); });
+  widgets[id].appendChild(rz);
+});
+
+/* Flytta: dra i greppet (mus och touch) eller i rubriken med mus. Linjen visar var vyn hamnar. */
+let mv = null, suppressClick = false;
+board.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  const s = e.target.closest(".w > summary"), grip = e.target.closest(".grip");
+  if (!s || e.target.closest(".rz")) return;
+  if (!grip && e.pointerType !== "mouse") return;                                  // på touch flyttar bara greppet, så att sidan går att scrolla
+  mv = { id: s.parentElement.id, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, grip: !!grip };
+  if (grip) e.preventDefault();
+});
+const line = document.createElement("div"); line.className = "drop-line"; line.hidden = true; board.appendChild(line);
+let ghost = null, autoScroll = 0;
+function dropTarget(x, y) {
+  const el = document.elementFromPoint(x, y), w = el && el.closest && el.closest("#board > .w");
+  const vis = lay.order.filter(id => !lay.hidden.includes(id) && id !== mv.id);
+  if (!w || w.id === mv.id) {
+    const last = widgets[vis[vis.length - 1]], r = last && last.getBoundingClientRect();
+    return r && y > r.bottom ? { id: last.id, after: true, vertical: true } : null;
+  }
+  const r = w.getBoundingClientRect(), vertical = narrow() || (lay.span[w.id] || 12) >= 12;
+  return { id: w.id, after: vertical ? y > r.top + r.height / 2 : x > r.left + r.width / 2, vertical };
+}
+function showLine(t) {
+  if (!t) { line.hidden = true; return; }
+  const b = board.getBoundingClientRect(), r = widgets[t.id].getBoundingClientRect();
+  Object.assign(line.style, t.vertical
+    ? { left: r.left - b.left + "px", width: r.width + "px", height: "4px", top: (t.after ? r.bottom + 10 : r.top - 14) - b.top + "px" }
+    : { top: r.top - b.top + "px", height: r.height + "px", width: "4px", left: (t.after ? r.right + 8 : r.left - 12) - b.left + "px" });
+  line.hidden = false;
+}
+window.addEventListener("pointermove", e => {
+  if (!mv || e.pointerId !== mv.pid) return;
+  if (!mv.on) {
+    if (Math.hypot(e.clientX - mv.x0, e.clientY - mv.y0) < 6) return;
+    mv.on = true; suppressClick = true;
+    widgets[mv.id].classList.add("dragging"); document.body.classList.add("moving");
+    ghost = document.createElement("div"); ghost.className = "ghost"; ghost.textContent = "⠿ " + wTitle(mv.id); document.body.appendChild(ghost);
+    const tick = () => { if (!mv) return; if (autoScroll) scrollBy(0, autoScroll); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  }
+  e.preventDefault();
+  ghost.style.left = e.clientX + 14 + "px"; ghost.style.top = e.clientY + 10 + "px";
+  autoScroll = e.clientY < 70 ? -14 : e.clientY > innerHeight - 70 ? 14 : 0;
+  mv.t = dropTarget(e.clientX, e.clientY); showLine(mv.t);
+}, { passive: false });
+function endMove(commit) {
+  if (!mv) return;
+  if (mv.on) {
+    if (commit && mv.t) {
+      lay.order = lay.order.filter(x => x !== mv.id);
+      lay.order.splice(lay.order.indexOf(mv.t.id) + (mv.t.after ? 1 : 0), 0, mv.id);
+      saveLayout(); applyLayout();
+    }
+    widgets[mv.id].classList.remove("dragging"); document.body.classList.remove("moving");
+    ghost && ghost.remove(); ghost = null; line.hidden = true; autoScroll = 0;
+    setTimeout(() => { suppressClick = false; }, 0);
+  }
+  mv = null;
+}
+window.addEventListener("pointerup", e => { if (mv && e.pointerId === mv.pid) endMove(true); });
+window.addEventListener("pointercancel", () => endMove(false));
+document.addEventListener("keydown", e => { if (e.key === "Escape") { endMove(false); endSize(false); } });
+board.addEventListener("click", e => { if (suppressClick && e.target.closest("summary")) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+/* Bredd: dra i högerkanten. Streckade linjer visar 1/3, 1/2, 2/3 och 1/1, den närmaste lyser. */
+let sz = null;
+const snapBox = document.createElement("div"); snapBox.className = "snap"; snapBox.hidden = true; board.appendChild(snapBox);
+board.addEventListener("pointerdown", e => {
+  const rz = e.target.closest(".rz"); if (!rz || e.button !== 0 || narrow()) return;
+  e.preventDefault(); e.stopPropagation();
+  const w = rz.parentElement, b = board.getBoundingClientRect(), r = w.getBoundingClientRect();
+  const gap = parseFloat(getComputedStyle(board).columnGap) || 20, col = (b.width - 11 * gap) / 12;
+  const left = r.left - b.left, widthOf = n => n * col + (n - 1) * gap;
+  const guides = SIZES.map(([n, t]) => {
+    const g = document.createElement("div"); g.className = "guide"; const lab = document.createElement("b"); lab.textContent = t; g.append(lab);
+    const x = Math.min(left + widthOf(n), b.width);                                // når den inte på raden hamnar vyn på en ny rad
+    Object.assign(g.style, { left: x + "px", top: r.top - b.top + "px", height: Math.max(r.height, 80) + "px" });
+    board.appendChild(g); return { n, x, g };
+  });
+  // flera bredder kan sluta i högerkanten (vyn hamnar då på en ny rad): sprid ut dem precis innanför kanten så att alla går att nå
+  const atEdge = guides.filter(g => g.x >= b.width - 1);
+  atEdge.forEach((g, i) => { g.x = b.width - (atEdge.length - 1 - i) * 46; g.g.style.left = g.x + "px"; });
+  sz = { id: w.id, pid: e.pointerId, b, r, left, widthOf, guides, n: lay.span[w.id] || 12 };
+  rz.classList.add("active"); document.body.classList.add("sizing");
+  sizeTo(e.clientX);
+});
+function sizeTo(x) {
+  const rel = x - sz.b.left;
+  let best = sz.guides[0];
+  sz.guides.forEach(g => { if (Math.abs(g.x - rel) < Math.abs(best.x - rel)) best = g; });
+  sz.n = best.n;
+  sz.guides.forEach(g => g.g.classList.toggle("on", g === best));
+  const wpx = Math.min(sz.widthOf(best.n), sz.b.width), fits = sz.left + sz.widthOf(best.n) <= sz.b.width + 1;
+  Object.assign(snapBox.style, { left: (fits ? sz.left : 0) + "px", top: sz.r.top - sz.b.top + "px", width: wpx + "px", height: sz.r.height + "px" });
+  snapBox.hidden = false;
+}
+window.addEventListener("pointermove", e => { if (sz && e.pointerId === sz.pid) { e.preventDefault(); sizeTo(e.clientX); } }, { passive: false });
+function endSize(commit) {
+  if (!sz) return;
+  sz.guides.forEach(g => g.g.remove()); snapBox.hidden = true;
+  board.querySelectorAll(".rz.active").forEach(x => x.classList.remove("active")); document.body.classList.remove("sizing");
+  const { id, n } = sz; sz = null;
+  if (commit) setSpan(id, n);
+}
+window.addEventListener("pointerup", e => { if (sz && e.pointerId === sz.pid) endSize(true); });
+window.addEventListener("pointercancel", () => endSize(false));
+applyLayout();
+
+/* ---------- Maskoten: botar, teman och animationer (från maskotskissen) ---------- */
+const LEVELS = [
+  { min: 0.55, key: "extatisk", c: "var(--accent)" },
+  { min: 0.18, key: "glad", c: "var(--accent)" },
+  { min: -0.18, key: "lugn", c: "var(--fg)" },
+  { min: -0.55, key: "orolig", c: "var(--warn)" },
+  { min: -9, key: "ledsen", c: "var(--danger)" }
+];
+const level = s => LEVELS.find(l => s >= l.min);
+
+const SKINS = [
+  { id: "terminal", bot: "Termy", name: "Terminal", desc: "Originalet. En CRT-terminal på larvfötter, limegrön skärm med scanlines, ledade armar med gripklor.",
+    g: { ex: [72, 110], ey: 82, ew: 18, eh: 18, erx: 3, browY: 74, mouthX: 100, mouthY: 116, mouthW: 22, sw: 4, cap: "round", tear: [80, 102], sweat: [166, 50], shRx: 50, look: 0.9,
+      arms: { L: [52, 170], R: [148, 170] }, base: 12 },
+    defs: p => `<radialGradient id="${p}scr" cx=".5" cy=".45" r=".7"><stop offset="0" style="stop-color:color-mix(in oklch, var(--accent) 16%, #050605)"/><stop offset="1" style="stop-color:#020302"/></radialGradient>
+      <pattern id="${p}scan" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" opacity=".45"/></pattern>
+      <linearGradient id="${p}case" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in oklch, var(--bg-hover) 80%, #fff)"/><stop offset="1" style="stop-color:var(--bg-hover)"/></linearGradient>`,
+    back: p => { const S = `stroke="var(--border-strong)"`, K = "var(--border-strong)", H = "var(--bg-hover)";
+      const arm = (id, x, peace) => `<g id="${p}${id}">
+        <rect x="${x - 4}" y="172" width="8" height="17" rx="3" fill="${K}"/>
+        <circle cx="${x}" cy="190" r="5" fill="${H}" ${S} stroke-width="2.5"/>
+        <rect x="${x - 4}" y="193" width="8" height="11" rx="3" fill="${K}"/>
+        ${peace ? `<g id="${p}peace" opacity="0"><rect x="${x - 7}" y="213" width="5" height="14" rx="2" fill="var(--accent)"/><rect x="${x + 2}" y="213" width="5" height="14" rx="2" fill="var(--accent)"/></g>` : ""}
+        <path d="M${x - 8},206 L${x - 10},215 L${x - 5},216 L${x - 3},208Z M${x + 8},206 L${x + 10},215 L${x + 5},216 L${x + 3},208Z" fill="${H}" ${S} stroke-width="2" stroke-linejoin="round"/>
+        <rect x="${x - 8}" y="202" width="16" height="6" rx="2" fill="${H}" ${S} stroke-width="2.5"/>
+        <circle cx="${x}" cy="170" r="7" fill="${H}" ${S} stroke-width="3"/><circle cx="${x}" cy="170" r="2" fill="${K}"/></g>`;
+      return `${arm("armL", 52, false)}${arm("armR", 148, true)}
+    <line x1="100" y1="44" x2="100" y2="22" stroke="${K}" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="100" cy="31" rx="6" ry="2.5" fill="none" stroke="${K}" stroke-width="2"/>
+    <circle cx="100" cy="16" r="7" class="lamp" data-mc="fill" stroke="#000" stroke-opacity=".5" stroke-width="2"/>
+    <circle cx="98" cy="14" r="2" fill="#fff" opacity=".5"/>
+    <rect x="40" y="50" width="132" height="108" rx="10" fill="#000" opacity=".5"/>
+    <rect x="22" y="82" width="14" height="34" rx="4" fill="${H}" ${S} stroke-width="3"/><circle cx="29" cy="99" r="3" fill="${K}"/>
+    <rect x="164" y="82" width="14" height="34" rx="4" fill="${H}" ${S} stroke-width="3"/><circle cx="171" cy="99" r="3" fill="${K}"/>
+    <rect x="34" y="44" width="132" height="108" rx="10" fill="url(#${p}case)" ${S} stroke-width="3"/>
+    <rect x="38" y="47" width="124" height="3" rx="1.5" fill="#fff" opacity=".08"/>
+    ${[0, 1, 2].map(i => `<rect x="${130 + i * 8}" y="146" width="5" height="2" fill="${K}"/>`).join("")}
+    <text x="48" y="149" font-family="var(--font-mono)" font-size="6" font-weight="700" letter-spacing="1.5" fill="var(--fg-faint)">TERMY</text>
+    <rect x="44" y="54" width="112" height="88" rx="7" fill="#060606" stroke="var(--border)" stroke-width="2"/>
+    <rect x="50" y="60" width="100" height="76" rx="5" fill="url(#${p}scr)"/>
+    <rect x="50" y="60" width="100" height="76" rx="5" data-mc="fill" opacity=".06"/>
+    <rect x="88" y="152" width="24" height="13" fill="${K}"/><line x1="88" y1="156" x2="112" y2="156" stroke="#000" stroke-opacity=".4" stroke-width="1.5"/><line x1="88" y1="160" x2="112" y2="160" stroke="#000" stroke-opacity=".4" stroke-width="1.5"/>
+    <rect x="64" y="170" width="84" height="36" rx="6" fill="#000" opacity=".5"/>
+    <rect x="62" y="198" width="76" height="13" rx="6.5" fill="${K}" stroke="#000" stroke-opacity=".5" stroke-width="1.5"/>
+    ${[72, 86, 100, 114, 128].map(x => `<circle cx="${x}" cy="204.5" r="3.5" fill="${H}"/>`).join("")}
+    <rect x="58" y="164" width="84" height="36" rx="6" fill="url(#${p}case)" ${S} stroke-width="3"/>
+    <rect x="65" y="171" width="48" height="22" rx="3" fill="var(--bg)" stroke="var(--border)" stroke-width="1.5"/>
+    <rect x="70" y="178" width="9" height="8" rx="1.5" id="${p}led1"/><rect x="85" y="178" width="9" height="8" rx="1.5" id="${p}led2"/><rect x="100" y="178" width="9" height="8" rx="1.5" id="${p}led3"/>
+    ${[174, 179, 184, 189].map(y => `<line x1="120" y1="${y}" x2="135" y2="${y}" stroke="${K}" stroke-width="2" stroke-linecap="round"/>`).join("")}`; },
+    front: p => `<rect x="50" y="60" width="100" height="76" rx="5" fill="url(#${p}scan)" pointer-events="none"/>
+    <path d="M54,64 H90 Q62,70 56,96 Z" fill="#fff" opacity=".07"/>
+    <text x="55" y="132" font-family="var(--font-mono)" font-size="7" fill="var(--accent)" opacity=".55">&gt;_</text>` },
+
+  { id: "rose", bot: "Monty", name: "Rosé", desc: "Inspirerad av Montrose. Retrorobot i stål och hallon på mörkt aubergine, med laxrosa text och vinröda pillerknappar.",
+    g: { ex: [70, 112], ey: 54, ew: 18, eh: 20, erx: 9, browY: 49, mouthX: 100, mouthY: 84, mouthW: 15, sw: 3.5, cap: "round", tear: [79, 74], sweat: [172, 26], shRx: 50, look: 0.8,
+      arms: { L: [62, 120], R: [138, 120] }, base: 20 },
+    back: p => { const O = `stroke="#2a0f1a" stroke-width="3" stroke-linejoin="round"`, M = "#a7b4c6", D = "#76849a", Rr = "oklch(0.56 0.2 2)";
+      const arm = (id, x, peace) => `<g id="${p}${id}">${[0, 1, 2, 3].map(i => `<rect x="${x - 7}" y="${122 + i * 9}" width="14" height="11" rx="4" fill="${D}" ${O}/>`).join("")}
+        <rect x="${x - 11}" y="156" width="22" height="7" rx="3" fill="${Rr}" ${O}/>
+        ${peace ? `<g id="${p}peace" opacity="0"><rect x="${x - 9}" y="168" width="7" height="22" rx="3.5" fill="${M}" ${O} transform="rotate(10 ${x - 5} 170)"/><rect x="${x + 2}" y="168" width="7" height="22" rx="3.5" fill="${M}" ${O} transform="rotate(-10 ${x + 5} 170)"/></g>` : ""}
+        <circle cx="${x}" cy="170" r="12" fill="${M}" ${O}/><path d="M${x - 6},166 q6,5 12,0" fill="none" stroke="#2a0f1a" stroke-width="2" opacity=".5"/></g>`;
+      return `${arm("armL", 62, false)}${arm("armR", 138, true)}
+    <rect x="82" y="168" width="11" height="22" rx="4" fill="${D}" ${O}/><rect x="107" y="168" width="11" height="22" rx="4" fill="${D}" ${O}/>
+    <path d="M60,206 Q58,190 74,188 L92,188 Q98,188 98,196 L98,206Z" fill="${Rr}" ${O}/><path d="M60,206 L98,206 L98,200 L60,200Z" fill="${M}" ${O}/>
+    <path d="M140,206 Q142,190 126,188 L108,188 Q102,188 102,196 L102,206Z" fill="${Rr}" ${O}/><path d="M140,206 L102,206 L102,200 L140,200Z" fill="${M}" ${O}/>
+    <rect x="74" y="160" width="52" height="14" rx="5" fill="${Rr}" ${O}/>
+    <rect x="62" y="110" width="76" height="56" rx="10" fill="${M}" ${O}/>
+    <rect x="66" y="112" width="68" height="6" rx="3" fill="#fff" opacity=".25"/>
+    ${[[68, 116], [132, 116], [68, 160], [132, 160]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="${D}"/>`).join("")}
+    <circle cx="80" cy="136" r="7" data-mc="fill" ${O}/>
+    <rect x="92" y="127" width="36" height="18" rx="3" fill="#1a0710" ${O}/>
+    <circle cx="102" cy="136" r="3" id="${p}led1"/><circle cx="110" cy="136" r="3" id="${p}led2"/><circle cx="118" cy="136" r="3" id="${p}led3"/>
+    <rect x="91" y="100" width="18" height="12" fill="${D}" ${O}/>
+    <line x1="64" y1="34" x2="58" y2="14" stroke="${D}" stroke-width="4"/><line x1="136" y1="34" x2="142" y2="14" stroke="${D}" stroke-width="4"/>
+    <circle cx="57" cy="11" r="6" fill="${Rr}" ${O}/><circle cx="143" cy="11" r="6" class="lamp" data-mc="fill" ${O}/>
+    <circle cx="41" cy="69" r="11" fill="${Rr}" ${O}/><circle cx="41" cy="69" r="5" fill="${M}"/>
+    <circle cx="159" cy="69" r="11" fill="${Rr}" ${O}/><circle cx="159" cy="69" r="5" fill="${M}"/>
+    <rect x="42" y="32" width="116" height="72" rx="12" fill="${M}" ${O}/>
+    <rect x="46" y="96" width="108" height="5" rx="2.5" fill="${D}" opacity=".6"/>
+    <rect x="54" y="42" width="92" height="52" rx="9" fill="#1a0710" ${O}/>
+    <rect x="60" y="46" width="22" height="4" rx="2" fill="#fff" opacity=".12"/>`; } },
+  { id: "pixel", bot: "Archy", name: "Arkad", desc: "8-bitars spelfigur med pixelarmar som rör sig i hack. Mörk indigo, lila och myntgul accent.",
+    g: { ex: [70, 110], ey: 86, ew: 20, eh: 20, erx: 0, browY: 78, mouthX: 100, mouthY: 122, mouthW: 22, sw: 6, cap: "square", tear: [78, 110], sweat: [168, 52], shRx: 0, arms: { L: [50, 172], R: [150, 172] }, base: 10, step: 22.5 }, crisp: true,
+    back: p => { const m = "oklch(0.62 0.19 295)", d = "oklch(0.34 0.12 285)";
+      const arm = (id, x, peace) => `<g id="${p}${id}"><rect x="${x - 5}" y="170" width="10" height="20" fill="${d}"/><rect x="${x - 5}" y="190" width="10" height="10" fill="${m}"/>
+        ${peace ? `<g id="${p}peace" opacity="0"><rect x="${x - 10}" y="210" width="5" height="10" fill="${m}"/><rect x="${x + 5}" y="210" width="5" height="10" fill="${m}"/></g>` : ""}
+        <rect x="${x - 10}" y="200" width="20" height="10" fill="${m}"/><rect x="${x - 10}" y="200" width="5" height="5" fill="#fff" opacity=".35"/></g>`;
+      return `${arm("armL", 50, false)}${arm("armR", 150, true)}<rect x="95" y="30" width="10" height="20" fill="${d}"/><rect x="90" y="18" width="20" height="12" class="lamp" data-mc="fill"/>
+    <rect x="30" y="80" width="10" height="40" fill="${d}"/><rect x="160" y="80" width="10" height="40" fill="${d}"/>
+    <rect x="50" y="50" width="100" height="100" fill="${m}"/><rect x="40" y="60" width="120" height="80" fill="${m}"/>
+    <rect x="50" y="60" width="10" height="10" fill="#fff" opacity=".4"/>
+    <rect x="60" y="65" width="80" height="70" fill="#0c0a20"/><rect x="55" y="70" width="90" height="60" fill="#0c0a20"/>
+    <rect x="80" y="150" width="40" height="10" fill="${d}"/>
+    <rect x="60" y="160" width="80" height="40" fill="${m}"/><rect x="50" y="170" width="100" height="20" fill="${m}"/>
+        <rect x="70" y="174" width="10" height="10" id="${p}led1"/><rect x="95" y="174" width="10" height="10" id="${p}led2"/><rect x="120" y="174" width="10" height="10" id="${p}led3"/>`; } },
+
+  { id: "klot", bot: "Spacy", name: "Rymd", desc: "Rund vit astronautrobot med mörkblått visir. Gestikulerar fritt med båda armarna. Djupblått, cyan och rundade hörn.",
+    g: { ex: [73, 111], ey: 78, ew: 16, eh: 17, erx: 8, browY: 71, mouthX: 100, mouthY: 104, mouthW: 12, sw: 3.5, cap: "round", tear: [81, 98], sweat: [170, 40], shRx: 50, look: 0.8, arms: { L: [66, 164], R: [134, 164] }, base: 0 },
+    defs: p => `<linearGradient id="${p}vis" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1250"/><stop offset="1" stop-color="#2a44c9"/></linearGradient>`,
+    back: p => { const O = `stroke="#16205c" stroke-width="4" stroke-linejoin="round"`, W = "#f5f7ff", S = "#c6cbef";
+      return `<g id="${p}armL"><ellipse cx="64" cy="184" rx="10" ry="23" fill="${W}" ${O}/></g>
+    <g id="${p}armR"><ellipse cx="136" cy="184" rx="10" ry="23" fill="${W}" ${O}/></g>
+    <ellipse cx="100" cy="172" rx="40" ry="33" fill="${W}" ${O}/>
+    <path d="M66,184 Q100,212 134,184 Q130,203 100,205 Q70,203 66,184Z" fill="${S}"/>
+    <path d="M80,156 H120 Q123,156 122,160 Q117,186 100,188 Q83,186 78,160 Q77,156 80,156Z" data-mc="fill" ${O}/>
+    <path d="M86,176 Q100,186 114,176" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="3"/>
+    <path d="M33,82 L38,44 Q40,38 44,44 L46,82Z" fill="oklch(0.72 0.16 230)" ${O}/>
+    <path d="M167,82 L162,44 Q160,38 156,44 L154,82Z" fill="oklch(0.72 0.16 230)" ${O}/>
+    <rect x="28" y="70" width="20" height="44" rx="10" fill="${W}" ${O}/><rect x="152" y="70" width="20" height="44" rx="10" fill="${W}" ${O}/>
+    <rect x="80" y="20" width="40" height="16" rx="8" fill="${W}" ${O}/>
+    <rect x="92" y="25" width="16" height="6" rx="3" class="lamp" data-mc="fill"/>
+    <rect x="40" y="30" width="120" height="112" rx="56" fill="${W}" ${O}/>
+    <path d="M46,104 Q100,152 154,104 Q150,138 100,140 Q50,138 46,104Z" fill="${S}"/>
+    <rect x="54" y="52" width="92" height="66" rx="31" fill="url(#${p}vis)" stroke="#16205c" stroke-width="3"/>
+    <ellipse cx="74" cy="62" rx="12" ry="4" fill="#fff" opacity=".18"/>`; } },
+];
+const ORDER = ["terminal", "pixel", "klot", "rose"];
+SKINS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+const skinById = id => SKINS.find(s => s.id === id) || SKINS[0];
+
+function botSVG(p, cls, sk) {
+  const g = sk.g;
+  return `<svg class="${cls}" viewBox="0 0 200 220" role="img" aria-label="${sk.bot}, Yolobots maskot"${sk.crisp ? ' shape-rendering="crispEdges"' : ""}>
+  <defs>${sk.defs ? sk.defs(p) : ""}</defs>
+  <rect x="50" y="204" width="100" height="7" rx="${g.shRx}" fill="#000" opacity=".55" id="${p}sh"/>
+  <g id="${p}body">${sk.back(p)}
+    <g><line id="${p}bl" stroke-width="4" stroke-linecap="${g.cap}"/><line id="${p}br" stroke-width="4" stroke-linecap="${g.cap}"/>
+    <rect id="${p}el" width="${g.ew}" rx="${g.erx}"/><rect id="${p}er" width="${g.ew}" rx="${g.erx}"/>
+    <path id="${p}mouth" fill="none" stroke-width="${g.sw}" stroke-linecap="${g.cap}"/></g>
+    ${sk.front ? sk.front(p) : ""}
+    <path id="${p}tear" d="M0,0 C-4,6 -5,9 0,11 C5,9 4,6 0,0Z" fill="var(--added)"/>
+  </g>
+  <path id="${p}sweat" d="M0,0 C-5,8 -6,12 0,14 C6,12 5,8 0,0Z" fill="var(--added)"/>
+  <g id="${p}zzz" font-family="var(--font-mono)" font-weight="700" fill="var(--fg-muted)"><text x="150" y="40" font-size="14">z</text><text x="162" y="24" font-size="18">z</text><text x="178" y="6" font-size="22">Z</text></g>
+  <g id="${p}spark" fill="var(--accent)"><rect x="18" y="40" width="4" height="14"/><rect x="13" y="45" width="14" height="4"/><rect x="178" y="60" width="4" height="12"/><rect x="174" y="64" width="12" height="4"/><rect x="30" y="150" width="3" height="10"/><rect x="26.5" y="153.5" width="10" height="3"/></g>
+</svg>`;
+}
+
+const setA = (e, o) => { if (e) for (const k in o) e.setAttribute(k, o[k]); };
+
+function Bot(host, p, cls, sk, opts = {}) {
+  host.innerHTML = botSVG(p, cls, sk);
+  const g = id => host.querySelector("#" + p + id), G = sk.g;
+  const el = { body: g("body"), sh: g("sh"), bl: g("bl"), br: g("br"), eyl: g("el"), eyr: g("er"), mouth: g("mouth"), tear: g("tear"), sweat: g("sweat"),
+    zzz: g("zzz"), spark: g("spark"), l1: g("led1"), l2: g("led2"), l3: g("led3"), needle: g("needle"), flame: g("flame"), armL: g("armL"), armR: g("armR"), peace: g("peace"),
+    mc: host.querySelectorAll("[data-mc]"), lamps: host.querySelectorAll(".lamp") };
+  const self = { aL: 30, aR: 30, gest: "idle", gestUntil: 0, lastGest: "", ph: Math.random() * 6, st: null, lx: 0, ly: 0, tx: 0, ty: 0, na: 0, nextLook: 0, blinkUntil: 0, nextBlink: 1500 + Math.random() * 3000, svg: host.querySelector("svg") };
+  self.set = st => { self.st = st; };
+  self.frame = (t, mouse) => {
+    const st = self.st; if (!st) return;
+    const s = st.score, lv = level(s), mood = st.sleep ? "var(--fg-faint)" : lv.c, face = G.ink || mood, K = G.look || 1;
+    if (st.thinking) { self.tx = Math.sin(t / 260) * 6 * K; self.ty = -5 * K; }
+    else if (!st.sleep && mouse && t - mouse.t < 2200) {
+      const r = self.svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * 0.45;
+      const dx = mouse.x - cx, dy = mouse.y - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 260);
+      self.tx = dx / d * 7 * k * K; self.ty = dy / d * 6 * k * K;
+    } else if (t > self.nextLook) {
+      self.tx = st.sleep ? 0 : (Math.random() * 2 - 1) * 7 * K; self.ty = st.sleep ? 0 : ((Math.random() * 2 - 1) * 5 + (s < -0.55 ? 3 : 0)) * K;
+      self.nextLook = t + (700 + Math.random() * 2200) * (lv.key === "orolig" ? 0.5 : 1);
+    }
+    const ease = lv.key === "orolig" ? 0.25 : 0.12;
+    self.lx += (self.tx - self.lx) * ease; self.ly += (self.ty - self.ly) * ease;
+    if (t > self.nextBlink) { self.blinkUntil = t + 130; self.nextBlink = t + 2000 + Math.random() * 3500; }
+    const blink = t < self.blinkUntil;
+    let bx = 0, by = 0;
+    if (st.sleep) by = Math.sin(t / 900) * 1.5 + 2;
+    else if (lv.key === "extatisk") by = -Math.abs(Math.sin(t / 160)) * 7;
+    else if (lv.key === "glad") by = Math.sin(t / 500) * 2;
+    else if (lv.key === "orolig") { bx = Math.sin(t / 37) * 0.8; by = Math.sin(t / 53) * 0.6; }
+    else if (lv.key === "ledsen") by = 5 + Math.sin(t / 1400);
+    if (G.float) by += Math.sin(t / 700) * 4 - 4;
+    setA(el.body, { transform: `translate(${bx.toFixed(2)},${by.toFixed(2)})` });
+    const shw = 100 + by * (G.float ? 3 : 2);
+    setA(el.sh, { width: shw, x: 100 - shw / 2, opacity: G.float ? 0.35 : 0.55 });
+    el.mc.forEach(e => e.setAttribute(e.dataset.mc, mood));
+    const lampOp = st.thinking ? (Math.sin(t / 90) > 0 ? 1 : 0.25) : st.sleep ? 0.35 : lv.key === "ledsen" ? 0.5 + 0.5 * Math.abs(Math.sin(t / 300)) : 1;
+    el.lamps.forEach(e => e.setAttribute("opacity", lampOp));
+    if (el.flame) setA(el.flame, { transform: `translate(100 188) scale(1 ${st.sleep ? 0.3 : 0.7 + 0.3 * Math.sin(t / 60) + (s > 0.55 ? 0.4 : 0)}) translate(-100 -188)` });
+    const ex = self.lx, ey = self.ly, H = G.eh, eh = st.sleep ? 3 : blink ? 2 : lv.key === "extatisk" ? H * 0.75 : H;
+    const eyeY = G.ey + ey + (H - eh) / 2 + (st.sleep ? 6 : 0);
+    [[el.eyl, G.ex[0]], [el.eyr, G.ex[1]]].forEach(([e, x]) => setA(e, { x: x + ex, y: eyeY, height: eh, fill: face }));
+    const tilt = s < 0 ? -s * 6 : 0, raise = s > 0 ? -s * 4 : 0, b0 = G.browY + raise + ey * 0.4;
+    const L0 = G.ex[0] - 2 + ex, L1 = G.ex[0] + G.ew + 2 + ex, R0 = G.ex[1] - 2 + ex, R1 = G.ex[1] + G.ew + 2 + ex;
+    setA(el.bl, { x1: L0, y1: b0 + tilt, x2: L1, y2: b0 - tilt, stroke: face, opacity: st.sleep ? 0 : 1 });
+    setA(el.br, { x1: R0, y1: b0 - tilt, x2: R1, y2: b0 + tilt, stroke: face, opacity: st.sleep ? 0 : 1 });
+    const mx = G.mouthX + ex * 0.5, my = G.mouthY + ey * 0.3, w = G.mouthW - Math.abs(s) * 3;
+    setA(el.mouth, { d: `M${mx - w},${my} Q${mx},${my + s * 22} ${mx + w},${my}`, stroke: face });
+    const sadOn = !st.sleep && lv.key === "ledsen", tY = (t / 12) % 26;
+    setA(el.tear, { transform: `translate(${G.tear[0] + ex},${G.tear[1] + tY})`, opacity: sadOn ? 1 - tY / 26 : 0 });
+    setA(el.sweat, { transform: `translate(${G.sweat[0] + bx},${G.sweat[1] + by + Math.sin(t / 400) * 2})`, opacity: !st.sleep && lv.key === "orolig" ? 1 : 0 });
+    setA(el.zzz, { opacity: st.sleep ? 0.6 + 0.4 * Math.sin(t / 600) : 0, transform: `translate(0,${st.sleep ? Math.sin(t / 900) * 3 : 0})` });
+    setA(el.spark, { opacity: !st.sleep && lv.key === "extatisk" ? (Math.sin(t / 140) > 0 ? 1 : 0.2) : 0 });
+    if (el.needle) {
+      const target = s * 120 + (lv.key === "orolig" ? Math.sin(t / 45) * 4 : 0);
+      self.na += (target - self.na) * 0.08;
+      setA(el.needle, { transform: `rotate(${self.na.toFixed(2)} 100 100)` });
+    }
+    if (el.armL) {
+      // gester: lyft i grader utåt från kroppen per arm. Byter gest slumpvis, med vila emellan.
+      const k = st.sleep ? "sover" : st.thinking ? "tanker" : lv.key;
+      const POOL = { extatisk: ["cheer", "flap", "waveL", "waveR", "pump", "peace"], glad: ["waveR", "waveL", "cheer", "pump", "peace"], lugn: ["shrug", "scratchR", "scratchL", "swing"],
+        orolig: ["fidget", "scratchR", "shrug", "fidget"], ledsen: ["droop", "scratchL"], sover: ["droop"], tanker: ["scratchR"] };
+      if (t > self.gestUntil || (k === "tanker" && self.gest !== "scratchR")) {
+        const rest = self.gest !== "idle" && k !== "tanker" && k !== "sover";
+        const pool = POOL[k].filter(x => x !== self.lastGest && (x !== "peace" || el.peace));
+        self.gest = rest ? "idle" : pool[Math.floor(Math.random() * pool.length)] || POOL[k][0];
+        if (self.gest !== "idle") self.lastGest = self.gest;
+        self.gestUntil = t + (self.gest === "idle" ? 1200 + Math.random() * 3200 : 1600 + Math.random() * 1400);
+      }
+      const base = { extatisk: 40, glad: 32, lugn: 26, orolig: 20, ledsen: 10, sover: 8, tanker: 26 }[k] + (G.base || 0) - (k === "ledsen" || k === "sover" ? (G.base || 0) * 0.6 : 0);
+      const sway = a => Math.sin(t / 900 + self.ph + a) * 5;
+      let L = base + sway(0), R = base + sway(2);
+      switch (self.gest) {
+        case "waveR": R = 118 + Math.sin(t / 110) * 18; break;
+        case "waveL": L = 118 + Math.sin(t / 110) * 18; break;
+        case "cheer": L = R = 125 + Math.sin(t / 90) * 8; break;
+        case "pump": L = 70 + Math.sin(t / 120) * 50; R = 70 - Math.sin(t / 120) * 50; break;
+        case "flap": L = R = 55 + Math.sin(t / 70) * 30; break;
+        case "shrug": L = R = 72; break;
+        case "swing": L = base + Math.sin(t / 300) * 20; R = base - Math.sin(t / 300) * 20; break;
+        case "scratchR": R = 128 + Math.sin(t / 60) * 4; break;
+        case "scratchL": L = 128 + Math.sin(t / 60) * 4; break;
+        case "fidget": L = 24 + Math.sin(t / 45) * 8; R = 24 + Math.sin(t / 52 + 1) * 8; break;
+        case "droop": L = R = base; break;
+        case "peace": R = 140 + Math.sin(t / 200) * 4; break;
+      }
+      self.aL += (L - self.aL) * 0.14; self.aR += (R - self.aR) * 0.14;
+      const A = G.arms, q = a => G.step ? Math.round(a / G.step) * G.step : a;
+      setA(el.armL, { transform: `rotate(${q(self.aL).toFixed(1)} ${A.L[0]} ${A.L[1]})` });
+      setA(el.armR, { transform: `rotate(${(-q(self.aR)).toFixed(1)} ${A.R[0]} ${A.R[1]})` });
+      setA(el.peace, { opacity: self.gest === "peace" && self.aR > 100 ? 1 : 0 });
+    }
+    const mk = st.market;
+    setA(el.l1, { fill: mk === "se" || mk === "both" ? "var(--accent)" : "#00000066" });
+    setA(el.l2, { fill: mk === "us" || mk === "both" ? "var(--accent)" : "#00000066" });
+    setA(el.l3, { fill: st.stop ? "var(--danger)" : "#00000066" });
+  };
+  return self;
+}
+
+const MEMES = {
+  extatisk: ["TO THE MOON 🚀🚀🚀", "Diamanthänder lönar sig 💎🙌", "Wen lambo? Snart. 🏎️", "Stonks 📈 bara uppåt", "Apes together strong 🦍", "Vi har lyftoff 🚀", "Solglasögonen på, framtiden är ljus 😎"],
+  glad: ["Stonks 📈", "HODL 💎🙌", "Number go up 📈", "Gröna candles idag 🕯️💚", "Bullish 🐂", "Köp högt, sälj högre 😎"],
+  lugn: ["HODL 💎🙌", "Sidledes. Spännande. 🦀", "Krabbmarknad 🦀🦀", "Inga nyheter, bara vibbar", "Theta gang 🧘", "Väntar på katalysatorn ⏳"],
+  orolig: ["Buy the dip? 🤔📉", "Det är bara en rekyl… väl? 😅", "💎🙌 eller 🧻🙌?", "Svettiga handflator 💦", "Bear trap? 🐻"],
+  ledsen: ["Stonks 📉", "Loss porn 😭", "Det här är fine 🔥 allt är fine", "Bagholder 🎒", "Jag är långsiktig nu 😢", "Björnarna vinner idag 🐻"],
+  stopp: ["Paper hands aktiverade 🧻🙌", "Stoppen löste ut. Vi handlar en dag till ⚰️", "Sålde botten, klassiker 🤡", "Riskhantering är också HODL 🧻"],
+  natt: ["Zzz… drömmer om lambos 🏎️", "gm imorgon ☕", "Marknaden sover, jag med 😴", "HODL även i sömnen 💎"]
+};
+const FX = (() => {
+  const box = $("fx");
+  const add = (html, cls, x, y, size) => { const e = document.createElement("div"); e.className = "e " + (cls || ""); e.innerHTML = html; if (size !== 0) e.style.fontSize = (size || 28) + "px"; e.style.transform = `translate(${x}px,${y}px)`; box.appendChild(e); return e; };
+  const go = (e, frames, opt) => { const a = e.animate(frames, { fill: "forwards", ...opt }); a.onfinish = () => e.remove(); return a; };
+  const W = () => box.clientWidth, H = () => box.clientHeight, R = (a, b) => a + Math.random() * (b - a);
+  const rain = (chars, n, dur = 2600) => { for (let i = 0; i < n; i++) { const x = R(10, W() - 40), e = add(chars[i % chars.length], "", x, -50, R(22, 38)), r = R(-180, 180);
+    go(e, [{ transform: `translate(${x}px,-50px) rotate(0)` }, { transform: `translate(${x + R(-40, 40)}px,${H() + 40}px) rotate(${r}deg)` }], { duration: R(dur * 0.7, dur * 1.2), delay: i * 110, easing: "ease-in" }); } };
+  return {
+    rocket() {
+      const w = W(), h = H(), e = add("🚀", "", -60, h - 40, 52);
+      go(e, [{ transform: `translate(-60px,${h - 40}px)` }, { transform: `translate(${w + 60}px,-80px)` }], { duration: 1700, easing: "cubic-bezier(.5,0,.8,.6)" });
+      for (let i = 1; i < 9; i++) { const t = i / 9, x = -60 + (w + 120) * t, y = h - 40 - (h + 40) * (t ** 1.3), sp = add("✨", "", x, y + 30, 18);
+        go(sp, [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 0, transform: `translate(${x - 20}px,${y + 60}px) scale(.4)` }], { duration: 900, delay: 1700 * t }); }
+      const m = add("🌕", "", w - 90, 70, 56); go(m, [{ opacity: 0, transform: `translate(${w - 90}px,90px) scale(.6)` }, { opacity: 1, transform: `translate(${w - 90}px,70px) scale(1)`, offset: .3 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 2600 });
+      rain(["🚀", "💎", "🙌", "🌕"], 12, 2800);
+    },
+    stonks(r) {
+      const sc = r ? r.score : 0.5, dir = sc > 0.18 ? "up" : sc < -0.18 ? "down" : "flat";
+      const col = dir === "up" ? "var(--pos,var(--accent))" : dir === "down" ? "var(--danger)" : "var(--fg-muted)";
+      const arrow = {
+        up: `<polyline points="2,42 18,28 28,34 50,8" fill="none" stroke="${col}" stroke-width="6" stroke-dasharray="80" stroke-dashoffset="80"/><polygon points="42,4 58,2 56,18" fill="${col}"/>`,
+        down: `<polyline points="2,6 18,20 28,14 50,38" fill="none" stroke="${col}" stroke-width="6" stroke-dasharray="80" stroke-dashoffset="80"/><polygon points="42,42 58,44 56,28" fill="${col}"/>`,
+        flat: `<polyline points="2,24 48,24" fill="none" stroke="${col}" stroke-width="6" stroke-dasharray="80" stroke-dashoffset="80"/><polygon points="46,14 58,24 46,34" fill="${col}"/>`
+      }[dir];
+      const e = add(`STONKS<svg width="60" height="46" viewBox="0 0 60 46">${arrow}</svg>`, "stonks", 0, 0, 0);
+      e.style.color = col;
+      const x = (W() - e.offsetWidth) / 2, y = H() * 0.62, rot = dir === "up" ? -4 : dir === "down" ? 5 : 0, endY = dir === "down" ? y + 70 : y - 30;
+      go(e, [{ opacity: 0, transform: `translate(${x}px,${y}px) scale(.3) rotate(${rot * 2}deg)` }, { opacity: 1, transform: `translate(${x}px,${y}px) scale(1.12) rotate(${rot}deg)`, offset: .15 }, { opacity: 1, transform: `translate(${x}px,${y}px) scale(1) rotate(${rot}deg)`, offset: .78 }, { opacity: 0, transform: `translate(${x}px,${endY}px) scale(1) rotate(${rot * (dir === "down" ? 3 : 1)}deg)` }], { duration: 2600, easing: dir === "down" ? "ease-in" : "ease-out" });
+      e.querySelector("polyline").animate([{ strokeDashoffset: 80 }, { strokeDashoffset: 0 }], { duration: 700, delay: 300, fill: "forwards" });
+    },
+    rainUp() { rain(["💚", "📈", "💰"], 10, 3000); },
+    sweat() { rain(["💦", "😬", "💦"], 8, 2600); },
+    bull() {
+      const y = H() - 56, e = add("🐂", "", W() + 60, y, 44), fr = [];
+      for (let k = 0; k <= 10; k++) fr.push({ transform: `translate(${W() + 60 - (W() + 160) * k / 10}px,${y - (k % 2) * 10}px)` });
+      go(e, fr, { duration: 2200, easing: "linear" }); rain(["💨"], 3, 1500);
+    },
+    crab() {
+      const w = W(), y = H() - 46;
+      ["🦀", "🦀"].forEach((c, i) => { const e = add(c, "", -60, y, 34), fr = [];
+        for (let k = 0; k <= 12; k++) fr.push({ transform: `translate(${-60 - i * 50 + (w + 120 + i * 50) * k / 12}px,${y - (k % 2) * 8}px)` });
+        go(e, fr, { duration: 4200, delay: i * 350 }); });
+    },
+    candles(n = 7) {
+      for (let i = 0; i < n; i++) { const x = R(20, W() - 40), h = R(30, 80), e = add("", "candle", x, -100); e.style.height = h + "px";
+        go(e, [{ transform: `translate(${x}px,-100px)` }, { transform: `translate(${x}px,${H() + 20}px)` }], { duration: R(1400, 2400), delay: i * 140, easing: "ease-in" }); }
+    },
+    sad() {
+      rain(["📉"], 9, 2800);
+      for (let i = 0; i < 4; i++) { const x = W() * (0.15 + i * 0.22), e = add("🔥", "", x, H() - 50, 34);
+        go(e, [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ opacity: k === 7 ? 0 : 1, transform: `translate(${x}px,${H() - 50 - (k % 2) * 6}px) scale(${1 + (k % 2) * .15})` })), { duration: 2600, delay: i * 120 }); }
+    },
+    paper() { rain(["🧻", "🙌", "🧻"], 12, 2600); this.candles(4); },
+    night() {
+      const w = W(), m = add("🌙", "", w - 80, 100, 44); go(m, [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 3500 });
+      for (let i = 0; i < 9; i++) { const x = R(10, w - 30), y = R(90, H() - 60), e = add(i % 2 ? "✨" : "⭐", "", x, y, R(12, 22));
+        go(e, [{ opacity: 0 }, { opacity: 1 }, { opacity: .2 }, { opacity: 1 }, { opacity: 0 }], { duration: 3200, delay: i * 150 }); }
+    }
+  };
+})();
+
+/* ---------- Maskoten: humör från data.json, repliker och nästa koll ---------- */
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const FX_NAMES = new Set(["rocket", "stonks", "rainUp", "bull", "crab", "candles", "sweat", "sad", "paper", "night"]);
+const FX_POOL = { extatisk: ["rocket", "stonks", "rainUp"], glad: ["stonks", "rainUp", "bull"], lugn: ["crab", "stonks"], orolig: ["candles", "stonks", "sweat"], ledsen: ["sad", "stonks"], stopp: ["paper", "stonks"], natt: ["night"] };
+const SKIN_KEY = "yolobot-skin", TZS = "Europe/Stockholm";
+let skinId = "terminal";
+try { skinId = localStorage.getItem(SKIN_KEY) || skinId; } catch (e) {}
+let big, D = null, thinking = false, typer = 0, lastLine = "", lastMood = "", lastFx = "", pollTimer = 0;
+let mstate = { score: 0, sleep: false, stop: false, market: "closed", month: 0, alpha: 0, day: 0, goal: 1000 };
+let ai = { lines: [], i: 0, written: null, next: null };
+
+function moodFrom(d) {
+  const goal = d.goal || 1000, month = Number(d.month_pnl) || 0, day = (Number(d.day_return) || 0) * 100;
+  const b = [d.bench_se, d.bench_us].filter(v => v != null);
+  const alpha = b.length ? ((Number(d.total_return) || 0) - b.reduce((a, v) => a + v, 0) / b.length) * 100 : 0;
+  const today = String(d.generated || "").slice(0, 10);
+  const stop = (d.trades || []).some(t => String(t.ts || "").startsWith(today) && t.side !== "KÖP" && /^(stopp|knock-out)/i.test(t.reason || ""));
+  const open = Object.entries(d.markets || {}).filter(([, m]) => m && m.status === "öppen").map(([k]) => k);
+  const market = open.length > 1 ? "both" : open.includes("SE") ? "se" : open.includes("US") ? "us" : "closed";
+  let score = 0.40 * Math.tanh(month / goal * 1.5) + 0.35 * Math.tanh(alpha / 2) + 0.25 * Math.tanh(day / 1.5) - (stop ? 0.3 : 0);
+  score = Math.max(-1, Math.min(1, score));
+  return { score, sleep: market === "closed", stop, market, month, alpha, day, goal };
+}
+
+const krs = v => (v > 0 ? "+" : "") + Math.round(v).toLocaleString("sv-SE") + " kr";
+const pf = v => { v = Math.round(v * 10) / 10 || 0; return (v > 0 ? "+" : "") + v.toLocaleString("sv-SE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %"; };
+function factLine(m) {
+  const prog = Math.round(Math.max(0, m.month) / m.goal * 100);
+  const vs = m.alpha >= 0 ? `före index med ${pf(m.alpha).replace("+", "")}` : `efter index med ${pf(-m.alpha).replace("+", "")}`;
+  if (m.sleep) return `Börserna är stängda. Jag sover på ${krs(m.month)} den här månaden och ${pf(m.day)} idag.`;
+  const stop = m.stop ? " Ett stopp löste ut idag, det svider." : "";
+  return {
+    extatisk: `Månadsmålet är ${prog} % klart och vi ligger ${vs}. Jag dansar!`,
+    glad: `${krs(m.month)} i månaden och ${vs}. Det rullar på.`,
+    lugn: `Lugnt läge. ${krs(m.month)} i månaden, ${pf(m.day)} idag, ${vs}.`,
+    orolig: `Hmm, ${pf(m.day)} idag och ${vs}. Jag håller ett öga på stoppen.`,
+    ledsen: `Aj. ${krs(m.month)} i månaden och ${vs}.`
+  }[level(m.score).key] + stop;
+}
+
+function botBlock(d) {
+  const b = d && d.bot;
+  if (!b || !Array.isArray(b.lines)) return null;
+  const w = Date.parse(b.written), nc = Date.parse(b.next_check);
+  // gäller till nästa koll (så att helgens repliker ligger kvar till måndag), annars högst ett dygn
+  if (!(Date.now() - w < 864e5 || (nc && Date.now() < nc + 3 * 3600e3))) return null;
+  const lines = b.lines.filter(l => l && typeof l.text === "string" && l.text.trim()).slice(0, 8)
+    .map(l => ({ text: l.text.trim().slice(0, 140), fx: FX_NAMES.has(l.fx) ? l.fx : null }));
+  if (!lines.length) return null;
+  const n = Date.parse(b.next_check);
+  return { lines, i: 0, written: new Date(w), next: isNaN(n) ? null : new Date(n) };
+}
+
+function runFx(name, key) {
+  if (reduce) return;
+  if (!name) { const pool = FX_POOL[key].filter(f => f !== lastFx); name = pool[Math.floor(Math.random() * pool.length)] || FX_POOL[key][0]; }
+  lastFx = name;
+  try { FX[name](mstate); } catch (e) {}
+}
+
+function say(text) {
+  clearInterval(typer);
+  const el = $("meme");
+  el.textContent = text; fitMeme();                                  // hela repliken ska få plats: krymp texten vid behov
+  if (reduce) return;
+  const seg = typeof Intl.Segmenter === "function" ? [...new Intl.Segmenter("sv", { granularity: "grapheme" }).segment(text)].map(x => x.segment) : Array.from(text);
+  let i = 0; el.textContent = "";
+  typer = setInterval(() => { el.textContent = seg.slice(0, ++i).join(""); if (i >= seg.length) clearInterval(typer); }, 38);
+}
+
+function fitText(el, min) {
+  if (!el.clientHeight) return;                                     // dold eller hopfälld: passas in när den syns igen
+  el.style.fontSize = "";
+  let px = parseFloat(getComputedStyle(el).fontSize);
+  while (el.scrollHeight > el.clientHeight + 1 && px > min) { px -= 0.5; el.style.fontSize = px + "px"; }
+}
+const fitMeme = () => {                                              // mät alltid med hela repliken, även mitt i skrivmaskinen
+  const el = $("meme"), cur = el.textContent;
+  if (lastLine && !thinking) el.textContent = lastLine;
+  fitText(el, 9); el.textContent = cur;
+};
+const fitFact = () => fitText($("fact"), 9);
+/* Reservrepliker när rundan inte skrivit egna: läget och innehaven i klartext, och högst ett meme per varv. */
+let fbI = 0;
+function fallbackLines(key) {
+  const d = D || {}, m = mstate, out = [];
+  if (D) {
+    const vs = m.alpha >= 0 ? `före index med ${pf(m.alpha).replace("+", "")}` : `efter index med ${pf(-m.alpha).replace("+", "")}`;
+    out.push({ text: `Portföljen ${kr(d.equity)}, månaden ${krs(m.month)} av ${kr(m.goal)}, ${vs}.` });
+    const pos = d.positions || [];
+    out.push({ text: pos.length ? "Innehav: " + pos.map(p => `${String(p.ticker).replace(".ST", "")} ${pct(p.pnl_pct)}`).join(", ") + `. Kassa ${Math.round(d.cash / d.equity * 100)} %.` : "Inga innehav, allt ligger i kassan." });
+    if ((d.pending || []).length) out.push({ text: `${d.pending.length} väntande order: ` + d.pending.map(o => `${o.side.toLowerCase()} ${String(o.ticker).replace(".ST", "")}`).join(", ") + "." });
+  }
+  const pool = MEMES[key].filter(x => x !== lastLine);
+  out.push({ text: pool[Math.floor(Math.random() * pool.length)] || MEMES[key][0], fx: "auto" });
+  return out;
+}
+function speak() {
+  if (thinking) return;
+  const lv = level(mstate.score).key, key = mstate.sleep ? "natt" : mstate.stop ? "stopp" : lv;
+  const L = ai.lines.length ? ai.lines[ai.i++ % ai.lines.length] : (lines => lines[fbI++ % lines.length])(fallbackLines(key));
+  lastLine = L.text;
+  say(L.text);
+  if (L.fx) runFx(L.fx === "auto" ? null : L.fx, key);              // effekter bara på repliker som har en
+}
+
+function still() { for (let k = 0; k < 90; k++) { big.frame(0, null); } }
+function pushState() {
+  const s = { ...mstate, thinking };
+  big.set(s);
+  const lv = level(mstate.score), col = thinking ? "var(--added)" : mstate.sleep ? "var(--fg-faint)" : lv.c;
+  $("botbox").style.setProperty("--mc", col);
+  $("moodtag").textContent = skinById(skinId).bot + " · " + (thinking ? "kollar" : mstate.sleep ? "sover" : lv.key);
+  if (reduce) still();
+}
+
+function buildBots() {
+  const sk = skinById(skinId);
+  big = Bot($("bigbot"), "b", "big", sk);
+  $("bigbot").setAttribute("aria-label", `${sk.bot}, Yolobots maskot. Klicka för nästa replik.`);
+}
+function choose(id) {
+  skinId = skinById(id).id;
+  document.documentElement.dataset.skin = skinId;
+  try { localStorage.setItem(SKIN_KEY, skinId); } catch (e) {}
+  document.querySelectorAll("#pick button").forEach(b => b.setAttribute("aria-pressed", b.dataset.pick === skinId));
+  buildBots(); pushState();
+}
+SKINS.forEach(sk => {
+  const b = document.createElement("button"), dot = document.createElement("i");
+  b.type = "button"; b.dataset.pick = sk.id; b.title = `${sk.bot}: tema ${sk.name}`;
+  dot.dataset.skin = sk.id;
+  b.append(dot, document.createTextNode(sk.bot));
+  b.addEventListener("click", () => choose(sk.id));
+  $("pick").appendChild(b);
+});
+
+const hm = t => t.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit", timeZone: TZS });
+const dayOf = t => t.toLocaleDateString("sv-SE", { timeZone: TZS });
+const when = t => dayOf(t) === dayOf(new Date()) ? hm(t) : t.toLocaleDateString("sv-SE", { weekday: "short", timeZone: TZS }) + " " + hm(t);
+const left = ms => { if (ms < 60000) return Math.max(0, Math.round(ms / 1000)) + " s"; const m = Math.round(ms / 60000); if (m < 90) return m + " min"; const h = Math.round(m / 60); return h < 48 ? h + " h" : Math.round(h / 24) + " dagar"; };
+
+function clock() {
+  const next = ai.next;
+  if (next && Date.now() >= +next) {
+    if (!thinking) {
+      thinking = true; clearInterval(typer);
+      const t = "Kollar marknaden… 🔍"; $("meme").textContent = t; fitMeme();
+      pushState(); clearInterval(pollTimer); pollTimer = setInterval(load, 60000);
+    }
+    $("next").textContent = `Väntar på nästa synk · senaste data ${D ? String(D.generated).slice(11) : "–"}`;
+    return;
+  }
+  if (!ai.lines.length) { $("next").textContent = `Skriptade repliker · data från ${D ? esc(String(D.generated).slice(11)) : "–"}`; return; }
+  const before = $("next").offsetHeight;
+  $("next").innerHTML = `Skrivet av boten ${hm(ai.written)}` + (next ? ` · nästa koll <b>${when(next)}</b>, om ${left(next - Date.now())}` : "");
+  if ($("next").offsetHeight !== before) fitFact();
+}
+
+function mascot(d) {
+  const fresh = !D || d.generated !== D.generated;
+  D = d; mstate = moodFrom(d);
+  const b = botBlock(d), sameBlock = b && ai.written && +b.written === +ai.written;
+  if (!sameBlock) ai = b || { lines: [], i: 0, written: null, next: null };
+  if (thinking && !(ai.next && Date.now() >= +ai.next)) { thinking = false; clearInterval(pollTimer); }
+  $("fact").textContent = factLine(mstate); requestAnimationFrame(fitFact);
+  pushState();
+  const mk = mstate.sleep ? "natt" : (mstate.stop ? "s:" : "") + level(mstate.score).key;
+  if ((fresh && !sameBlock) || mk !== lastMood) { lastMood = mk; speak(); }
+  clock();
+}
+
+const mouse = { x: 0, y: 0, t: -1e9 };
+window.addEventListener("pointermove", e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); }, { passive: true });
+function loop(t) { big.frame(t, mouse); requestAnimationFrame(loop); }
+$("bigbot").addEventListener("click", () => speak());
+$("bigbot").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); speak(); } });
+setInterval(clock, 1000);
+try { document.fonts.addEventListener("loadingdone", () => { fitMeme(); fitFact(); }); } catch (e) {}
+try { new ResizeObserver(() => { fitMeme(); fitFact(); }).observe($("say")); } catch (e) {}
+window.addEventListener("resize", () => { clearInterval(typer); if (lastLine && !thinking) { $("meme").textContent = lastLine; fitMeme(); } fitFact(); });
+setInterval(() => { if (!document.hidden && D) speak(); }, 9000);
+choose(skinId);
+if (!reduce) requestAnimationFrame(loop);
+
+function load() {
+  return fetch("data.json", { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => { if (!D || d.generated !== D.generated) render(d); })
+    .catch(e => { if (!D) $("stats").innerHTML = `<div class="stat goal"><span class="label">Ingen data</span><span class="s">Kunde inte läsa data.json (${esc(e.message)}). Den skapas av report.py och publiceras med sidan.</span></div>`; });
+}
+load();
+setInterval(() => { if (!document.hidden) load(); }, 5 * 60000);   // hämtar nya publiceringar från rundorna
+</script>

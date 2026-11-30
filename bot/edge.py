@@ -1,0 +1,132 @@
+"""Det en vanlig trader inte orkar: logga allt, bevaka brett och mäta efteråt vad som fungerade.
+
+- history: varje tick sparar alla aktiers nyckeltal och alla triggers med kurs vid tillfället (data/yolobot.db).
+  learn.py använder det för att räkna ut hur kursen faktiskt rörde sig efter varje typ av signal.
+- macro: terminer, VIX, Asien, Europa och råvaror, så att jag vet stämningen innan börserna öppnar.
+- analyst: analytikers upp- och nedgraderingar för de amerikanska bolagen (Yahoo).
+- attention: Wikipedia-sidvisningar per bolag. En plötslig ökning betyder att något händer.
+"""
+import json
+import statistics
+from datetime import date, datetime, timedelta
+
+import requests
+import yfinance as yf
+
+from . import config as C
+
+ANALYST = C.DATA / "analyst.json"
+ATTENTION = C.DATA / "attention.json"
+
+MACRO = {
+    "ES=F": "S&P 500-termin", "NQ=F": "Nasdaq-termin", "^VIX": "VIX (oro i USA)", "^STOXX50E": "Euro Stoxx 50",
+    "^N225": "Nikkei", "^HSI": "Hang Seng", "CL=F": "Olja (WTI)", "HG=F": "Koppar", "GC=F": "Guld",
+    "^TNX": "USA 10 år ränta", "EURSEK=X": "EUR/SEK",
+}
+
+WIKI = {
+    "AAPL": "en/Apple_Inc.", "MSFT": "en/Microsoft", "NVDA": "en/Nvidia", "AMZN": "en/Amazon_(company)",
+    "GOOGL": "en/Alphabet_Inc.", "META": "en/Meta_Platforms", "TSLA": "en/Tesla,_Inc.", "AVGO": "en/Broadcom",
+    "AMD": "en/AMD", "NFLX": "en/Netflix", "JPM": "en/JPMorgan_Chase", "LLY": "en/Eli_Lilly_and_Company",
+    "V": "en/Visa_Inc.", "COST": "en/Costco", "XOM": "en/ExxonMobil", "ORCL": "en/Oracle_Corporation",
+    "CRM": "en/Salesforce", "PLTR": "en/Palantir_Technologies", "UBER": "en/Uber", "COIN": "en/Coinbase",
+    "ABB.ST": "en/ABB", "ALFA.ST": "en/Alfa_Laval", "ASSA-B.ST": "en/Assa_Abloy", "AZN.ST": "en/AstraZeneca",
+    "ATCO-A.ST": "en/Atlas_Copco", "BOL.ST": "en/Boliden_AB", "EPI-A.ST": "en/Epiroc", "EQT.ST": "en/EQT_AB",
+    "ERIC-B.ST": "en/Ericsson", "ESSITY-B.ST": "en/Essity", "EVO.ST": "en/Evolution_AB", "GETI-B.ST": "en/Getinge",
+    "HM-B.ST": "en/H&M", "HEXA-B.ST": "en/Hexagon_AB", "INVE-B.ST": "en/Investor_AB", "NDA-SE.ST": "en/Nordea",
+    "NIBE-B.ST": "en/Nibe_Industrier", "SAAB-B.ST": "en/Saab_AB", "SAND.ST": "en/Sandvik",
+    "SEB-A.ST": "en/Skandinaviska_Enskilda_Banken", "SHB-A.ST": "en/Handelsbanken", "SKF-B.ST": "en/SKF",
+    "SWED-A.ST": "en/Swedbank", "TEL2-B.ST": "en/Tele2", "TELIA.ST": "en/Telia_Company", "VOLV-B.ST": "en/Volvo",
+}
+
+
+def _fresh(path, hours):
+    return path.exists() and datetime.now().timestamp() - path.stat().st_mtime < hours * 3600
+
+
+# --- historik ------------------------------------------------------------------------------------------
+
+def event_type(why: str) -> str:
+    w = why.lower()
+    for prefix, t in [("nyhet", "nyhet"), ("insynsköp", "insyn"), ("blankning", "blankning"), ("rapport", "rapport"),
+                      ("analytiker", "analytiker"), ("uppmärksamhet", "uppmärksamhet"), ("volym", "volym")]:
+        if w.startswith(prefix):
+            return t
+    if "mot index på" in w:
+        return "rörelse+volym"
+    if "mot index" in w:
+        return "rörelse"
+    return "övrigt"
+
+
+def log_history(ts, signals, triggers, prices):
+    """Sparar alla aktiers nyckeltal och varje ny trigger (med kurs) i databasen. Returnerar antal nya händelser."""
+    from . import store
+    store.put_signals(ts, signals)
+    rows = [{"ts": ts, "date": ts[:10], "ticker": t["ticker"], "type": event_type(t["why"]),
+             "strong": int(bool(t.get("strong"))), "price": prices[t["ticker"]], "why": t["why"]}
+            for t in triggers if t["ticker"] in prices]
+    return store.put_events(rows)
+
+
+# --- makro ---------------------------------------------------------------------------------------------
+
+def macro():
+    raw = yf.download(list(MACRO), period="5d", interval="1d", progress=False, group_by="ticker", auto_adjust=False)
+    out = {}
+    for tk, name in MACRO.items():
+        try:
+            c = raw[tk]["Close"].dropna()
+            out[tk] = {"name": name, "last": round(float(c.iloc[-1]), 3), "chg": round(float(c.iloc[-1] / c.iloc[-2] - 1), 4)}
+        except Exception:
+            continue
+    return out
+
+
+# --- analytiker ----------------------------------------------------------------------------------------
+
+def analyst(days=3, force=False):
+    if not force and _fresh(ANALYST, 6):
+        return json.loads(ANALYST.read_text(encoding="utf-8"))
+    since = datetime.now() - timedelta(days=days)
+    out = []
+    for t in C.WATCHLIST_US:
+        try:
+            df = yf.Ticker(t).upgrades_downgrades
+        except Exception:
+            continue
+        if df is None or df.empty:
+            continue
+        for when, r in df[df.index >= since].iterrows():
+            out.append({"ticker": t, "date": when.strftime("%Y-%m-%d %H:%M"), "firm": r.get("Firm", ""),
+                        "action": r.get("Action", ""), "from": r.get("FromGrade", ""), "to": r.get("ToGrade", ""),
+                        "target": float(r.get("currentPriceTarget") or 0), "prev_target": float(r.get("priorPriceTarget") or 0)})
+    out.sort(key=lambda r: r["date"], reverse=True)
+    ANALYST.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    return out
+
+
+# --- uppmärksamhet -------------------------------------------------------------------------------------
+
+def attention(force=False):
+    """Gårdagens Wikipedia-visningar mot medianen för de 30 dagarna innan."""
+    if not force and _fresh(ATTENTION, 6):
+        return json.loads(ATTENTION.read_text(encoding="utf-8"))
+    end = date.today() - timedelta(days=1)
+    start = end - timedelta(days=31)
+    out = {}
+    for t, page in WIKI.items():
+        lang, art = page.split("/", 1)
+        url = (f"https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/{lang}.wikipedia/all-access/user/"
+               f"{requests.utils.quote(art, safe='')}/daily/{start:%Y%m%d}/{end:%Y%m%d}")
+        try:
+            items = requests.get(url, headers={"User-Agent": "Yolobot paper-trading hobby script"}, timeout=10).json().get("items", [])
+        except Exception:
+            continue
+        views = [i["views"] for i in items]
+        if len(views) < 10:
+            continue
+        base = statistics.median(views[:-1]) or 1
+        out[t] = {"yesterday": views[-1], "median30": base, "ratio": round(views[-1] / base, 2)}
+    ATTENTION.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    return out

@@ -1,0 +1,84 @@
+"""Alla regler och inställningar för papperstradingen. Ändras bara mellan testperioder."""
+from datetime import time
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
+DASHBOARD = ROOT / "dashboard"
+TZ = ZoneInfo("Europe/Stockholm")       # bokföringens klocka
+
+START_CASH = 10_000.0                   # SEK
+MONTHLY_GOAL = 1_000.0                  # kr vinst per månad låser upp 100 kr/mån-nivån
+
+# Marknader. Tiderna är lokal tid på respektive börs (kontinuerlig handel).
+MARKETS = {
+    "SE": {"name": "Stockholm", "tz": ZoneInfo("Europe/Stockholm"), "open": time(9, 0), "close": time(17, 25),
+           "half_close": time(12, 55), "currency": "SEK", "benchmark": "^OMX", "bench_name": "OMXS30"},
+    "US": {"name": "New York", "tz": ZoneInfo("America/New_York"), "open": time(9, 30), "close": time(16, 0),
+           "half_close": time(13, 0), "currency": "USD", "benchmark": "^GSPC", "bench_name": "S&P 500"},
+}
+FX_TICKERS = {"USD": "SEK=X"}           # USD/SEK från Yahoo
+
+# Avanza Mini: 0,25 %, minst 1 kr (Sverige) eller 1 USD (USA). Valutaväxling 0,25 % åt varje håll.
+COURTAGE = {"SE": (0.0025, 1.0), "US": (0.0025, 1.0)}   # (andel, minimum i lokal valuta)
+FX_FEE = 0.0025
+SLIPPAGE = 0.0005                       # 0,05 % mot oss på varje fyllning
+
+# Riskregler
+MAX_POSITION_PCT = 0.25                 # aktier
+MAX_DERIV_PCT = 0.15                    # per certifikat, mini future eller optionsposition (insatt belopp)
+MAX_DERIV_TOTAL = 0.40                  # alla derivat tillsammans
+MAX_POSITIONS = 5
+MAX_BUYS_PER_WEEK = 10
+STOP_LOSS_PCT = 0.04                    # aktier, från inköpspris
+STOP_LOSS_DERIV = 0.20                  # certifikat och minis, från inköpskurs. Optioner har ingen stopp (max förlust = premien)
+
+# Signaltrösklar som väcker en granskning
+TRIG_REL_MOVE = 0.025                   # rörelse mot marknadens index
+TRIG_VOLUME_RATIO = 2.0                 # dagens volym mot normal volym vid samma tid
+TRIG_INSIDER_KR = 500_000               # insynsköp (FI) större än så
+
+# Starka triggers väcker en extra beslutsrunda mellan de schemalagda
+WAKE_INSIDER_KR = 2_000_000
+WAKE_REL_MOVE = 0.04                    # plus volym över TRIG_VOLUME_RATIO
+WAKE_MAX_PER_DAY = 3
+WAKE_QUIET_MIN = 30                     # ingen väckning så här nära en schemalagd runda
+SCHEDULED_ROUNDS = ["09:45", "12:45", "15:45", "16:45", "18:45", "20:45"]
+CLAUDE_BIN = "/opt/homebrew/bin/claude"
+
+# Bevakningslistor: Yahoo-ticker -> sökord för nyhetsmatchning (gemener, hela ord)
+WATCHLIST_SE = {
+    "ABB.ST": ["abb"], "ADDT-B.ST": ["addtech"], "ALFA.ST": ["alfa laval"], "ASSA-B.ST": ["assa abloy"],
+    "AZN.ST": ["astrazeneca"], "ATCO-A.ST": ["atlas copco"], "BOL.ST": ["boliden"], "EPI-A.ST": ["epiroc"],
+    "EQT.ST": ["eqt"], "ERIC-B.ST": ["ericsson"], "ESSITY-B.ST": ["essity"], "EVO.ST": ["evolution"],
+    "GETI-B.ST": ["getinge"], "HM-B.ST": ["h&m", "hennes & mauritz"], "HEXA-B.ST": ["hexagon"],
+    "INDU-C.ST": ["industrivärden"], "INVE-B.ST": ["investor ab"], "LIFCO-B.ST": ["lifco"],
+    "NDA-SE.ST": ["nordea"], "NIBE-B.ST": ["nibe"], "SAAB-B.ST": ["saab"], "SAND.ST": ["sandvik"],
+    "SCA-B.ST": ["svenska cellulosa"], "SEB-A.ST": ["seb", "skandinaviska enskilda"],
+    "SHB-A.ST": ["handelsbanken"], "SKF-B.ST": ["skf"], "SWED-A.ST": ["swedbank"], "TEL2-B.ST": ["tele2"],
+    "TELIA.ST": ["telia"], "VOLV-B.ST": ["volvo"],
+}
+WATCHLIST_US = {
+    "AAPL": ["apple"], "MSFT": ["microsoft"], "NVDA": ["nvidia"], "AMZN": ["amazon"], "GOOGL": ["alphabet", "google"],
+    "META": ["meta platforms", "meta"], "TSLA": ["tesla"], "AVGO": ["broadcom"], "AMD": ["amd"], "NFLX": ["netflix"],
+    "JPM": ["jpmorgan"], "LLY": ["eli lilly", "lilly"], "V": ["visa"], "COST": ["costco"], "XOM": ["exxon"],
+    "ORCL": ["oracle"], "CRM": ["salesforce"], "PLTR": ["palantir"], "UBER": ["uber"], "COIN": ["coinbase"],
+}
+WATCHLIST = {**WATCHLIST_SE, **WATCHLIST_US}
+
+
+def market_of(ticker: str) -> str:
+    return "US" if ticker in WATCHLIST_US else "SE"
+
+
+NEWS_FEEDS = {
+    "MFN": "https://mfn.se/all/s.rss",
+    "Cision": "https://news.cision.com/se/ListItems?format=rss",
+    "Di": "https://www.di.se/rss",
+    "Yahoo": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=" + ",".join(WATCHLIST_US) + "&region=US&lang=en-US",
+}
+FI_INSIDER_URL = ("https://marknadssok.fi.se/publiceringsklient/sv-SE/Search/Search"
+                  "?SearchFunctionType=Insyn&Publiceringsdatum.From={date}&button=export")
+USER_AGENT = "Mozilla/5.0 (stockbot paper-trading hobby script)"
+

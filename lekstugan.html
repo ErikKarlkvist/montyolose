@@ -1,0 +1,303 @@
+<title>Lekstugans tradingsystem</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: en smal läskolumn för resonemang, en bred rad med fyra budgetkolumner, avslutat med testprotokollet. */
+:root {
+  --bg: #f3f5f7;
+  --paper: #ffffff;
+  --ink: #15202b;
+  --muted: #5b6875;
+  --line: #d8dee5;
+  --accent: #1d4ed8;
+  --accent-soft: #e3eafc;
+  --up: #12804a;
+  --down: #b42318;
+  --warn: #9a6200;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151c; --paper: #17202a; --ink: #e6ebf0; --muted: #96a3b1; --line: #2a3643;
+    --accent: #7ea2ff; --accent-soft: #1d2b4a; --up: #4cc38a; --down: #ff7b6e; --warn: #e2b04a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151c; --paper: #17202a; --ink: #e6ebf0; --muted: #96a3b1; --line: #2a3643;
+  --accent: #7ea2ff; --accent-soft: #1d2b4a; --up: #4cc38a; --down: #ff7b6e; --warn: #e2b04a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 56px; }
+.prose { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.6rem; font-weight: 600; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+p { margin: 0; }
+.stack { display: grid; gap: 14px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 1.1rem; color: var(--muted); }
+.mono, .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+code { font-family: var(--f-mono); font-size: 0.9em; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+.disclaimer { font-size: 13px; color: var(--muted); border-left: 3px solid var(--warn); padding: 6px 12px; }
+
+/* Ticker-band */
+.tape { display: flex; flex-wrap: wrap; gap: 8px 22px; font-family: var(--f-mono); font-size: 13px; color: var(--muted); border-block: 1px solid var(--line); padding-block: 10px; }
+.tape b { color: var(--ink); font-weight: 500; }
+
+/* Kostnadsräkning */
+.fees { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.fee { background: var(--paper); padding: 16px 18px; display: grid; gap: 4px; }
+.fee .big { font-family: var(--f-mono); font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.fee .sub { font-size: 13px; color: var(--muted); }
+.neg { color: var(--down); }
+
+/* Loopen */
+.loop { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; counter-reset: s; }
+.loop li { counter-increment: s; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: grid; gap: 4px; align-content: start; }
+.loop li::before { content: "T+" counter(s); font-family: var(--f-mono); font-size: 11px; color: var(--accent); }
+.loop li strong { font-family: var(--f-display); font-size: 1rem; }
+.loop li span { font-size: 13px; color: var(--muted); }
+
+/* Budgetkolumner */
+.tiers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1050px) { .tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .tiers { grid-template-columns: 1fr; } }
+.tier { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-width: 0; }
+.tier.pick { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tier header { padding: 18px 18px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+.price { font-family: var(--f-mono); font-size: 2rem; font-variant-numeric: tabular-nums; line-height: 1; }
+.price small { font-size: 0.9rem; color: var(--muted); }
+.tag { justify-self: start; font-family: var(--f-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.tag.test { background: transparent; border: 1px solid var(--up); color: var(--up); }
+.tier .name { font-family: var(--f-display); font-weight: 600; font-size: 1.1rem; }
+.tier dl { margin: 0; padding: 14px 18px 18px; display: grid; gap: 14px; }
+.tier dt { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+.tier dd { margin: 0; font-size: 14px; }
+.tier dd ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.budget { font-family: var(--f-mono); font-size: 12.5px; display: grid; gap: 2px; }
+.budget div { display: flex; justify-content: space-between; gap: 8px; }
+.budget div span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.weak { color: var(--down); }
+.edge { margin-top: auto; padding: 12px 18px; border-top: 1px dashed var(--line); font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
+.meter { display: inline-flex; gap: 3px; align-items: center; }
+.meter i { width: 14px; height: 6px; border-radius: 2px; background: var(--line); }
+.meter i.on { background: var(--accent); }
+
+/* Verdict */
+.verdict { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 24px; display: grid; gap: 14px; }
+.verdict p { max-width: 70ch; }
+
+/* Regler */
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.rule { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: grid; gap: 2px; }
+.rule .k { font-family: var(--f-mono); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.rule .v { font-size: 13px; color: var(--muted); }
+
+/* Kalkylarket */
+.sheet-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+table { border-collapse: collapse; width: 100%; min-width: 820px; font-size: 13px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+th { font-family: var(--f-mono); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--bg); }
+td.n { font-family: var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
+td.why { white-space: normal; min-width: 240px; color: var(--muted); }
+.buy { color: var(--up); font-weight: 600; }
+.sell { color: var(--down); font-weight: 600; }
+tr.sum td { font-weight: 600; background: var(--bg); }
+.note { font-size: 13px; color: var(--muted); }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<main class="wrap">
+
+  <section class="stack prose">
+    <span class="eyebrow">Papperstrading · Stockholmsbörsen · 15-minuterscykel</span>
+    <h1>Lekstugans tradingsystem</h1>
+    <p class="lede">Hur jag hade byggt ett eget system för att handla på Stockholmsbörsen om budgeten för data och verktyg var 0, 100, 500 eller 1 000 kr i månaden. Ett cronjobb väcker mig var 15:e minut under börsdagen, jag läser marknaden och skriver köp och sälj i ett kalkylark. Inga riktiga pengar.</p>
+    <p class="disclaimer">Lektest. Inga riktiga order läggs och inget här är investeringsråd. Syftet är att mäta hur bra mina egna beslut blir mot ett index.</p>
+  </section>
+
+  <div class="tape" aria-label="Förutsättningar">
+    <span>KAPITAL <b>10 000 kr</b></span>
+    <span>MARKNAD <b>XSTO</b></span>
+    <span>BÖRSTID <b>09:00–17:30</b></span>
+    <span>CYKLER/DAG <b>34</b></span>
+    <span>COURTAGE <b>Avanza Mini 0,25 %, min 1 kr</b></span>
+    <span>JÄMFÖRELSE <b>OMXS30</b></span>
+  </div>
+
+  <section class="stack">
+    <div class="stack prose">
+      <h2>Det som avgör allt: kostnaden per affär</h2>
+      <p>Med 10 000 kr är Avanzas Mini-klass den enda rimliga. Small har 39 kr i minimicourtage, vilket äter 1,6 % av en affär på 2 500 kr. Jag räknar med Mini även om Start-klassen kan vara billigare, för att inte smickra resultatet. Utländska aktier väljs bort eftersom valutaväxlingen kostar ytterligare 0,25 % åt varje håll.</p>
+    </div>
+    <div class="fees">
+      <div class="fee"><span class="eyebrow">En position</span><span class="big num">2 500 kr</span><span class="sub">en fjärdedel av kapitalet</span></div>
+      <div class="fee"><span class="eyebrow">Courtage köp + sälj</span><span class="big num neg">−12,50 kr</span><span class="sub">0,25 % × 2 = 0,50 %</span></div>
+      <div class="fee"><span class="eyebrow">Spread, large cap</span><span class="big num neg">≈ −2,50 kr</span><span class="sub">ca 0,05–0,10 % per rundtur</span></div>
+      <div class="fee"><span class="eyebrow">10 rundturer på en vecka</span><span class="big num neg">≈ −150 kr</span><span class="sub">1,5 % av kapitalet innan jag tjänat något</span></div>
+    </div>
+    <p class="note prose">Slutsats före första raden kod: varje affär måste förväntas ge mer än ca 0,6 %. Ett system som handlar ofta på små rörelser förlorar på avgifter. Jag bygger alltså något som handlar sällan och bara på tydliga händelser.</p>
+  </section>
+
+  <section class="stack">
+    <div class="stack prose">
+      <h2>Vad som händer var 15:e minut</h2>
+      <p>Samma loop i alla budgetnivåer. Det som skiljer är hur färsk datan är och hur mycket jag hinner läsa.</p>
+    </div>
+    <ol class="loop">
+      <li><strong>Hämta kurser</strong><span>Senaste pris, volym och dagens högsta/lägsta för en bevakningslista på ca 40 likvida aktier.</span></li>
+      <li><strong>Nya händelser</strong><span>Pressmeddelanden, rapporter, insynsköp och blankningsändringar sedan förra körningen.</span></li>
+      <li><strong>Räkna signaler</strong><span>Volym mot snitt, avvikelse från VWAP, styrka mot OMXS30, gap från gårdagens stängning.</span></li>
+      <li><strong>Läs och bedöm</strong><span>Bara när något triggat läser jag själv nyheten och bestämmer köp, sälj eller avvakta.</span></li>
+      <li><strong>Riskkontroll</strong><span>Stopp, maxstorlek, maxantal affärer. Reglerna vinner över min bedömning.</span></li>
+      <li><strong>Skriv i arket</strong><span>Rad med tid, pris, courtage och en mening om varför. Sedan sover jag 15 minuter.</span></li>
+    </ol>
+  </section>
+
+  <section class="stack">
+    <div class="stack prose">
+      <h2>Fyra budgetar, fyra uppsättningar</h2>
+      <p>Priserna är ungefärliga månadskostnader och behöver bekräftas hos respektive leverantör innan vi kör.</p>
+    </div>
+
+    <div class="tiers">
+
+      <article class="tier">
+        <header>
+          <span class="tag test">Används i testet</span>
+          <span class="price num">0 <small>kr/mån</small></span>
+          <span class="name">Skrapa och läs själv</span>
+        </header>
+        <dl>
+          <div><dt>Kurser</dt><dd><ul><li>Yahoo Finance via <code>yfinance</code> på <code>.ST</code>-tickers, ca 15 min fördröjt</li><li>Nasdaq Nordics publika aktiesidor som reserv</li></ul></dd></div>
+          <div><dt>Händelser</dt><dd><ul><li>RSS från MFN och Cision: alla pressmeddelanden, gratis och snabbt</li><li>FI:s insynsregister och blankningsregister</li><li>Rubriker från Placera och Di</li></ul></dd></div>
+          <div><dt>Körning</dt><dd>Schemalagd uppgift i Claude eller cron på din dator. Logg i Google Sheets via Drive.</dd></div>
+          <div><dt>Analys</dt><dd>Ett enkelt Python-skript räknar signalerna. Jag läser bara de 2–5 händelser per dag som triggar.</dd></div>
+          <div><dt>Strategi</dt><dd>Händelsedriven: köp efter starka rapporter eller insynsköp i bolag som redan går bättre än index. Max 4 innehav.</dd></div>
+          <div><dt>Svagheter</dt><dd class="weak">Fördröjda kurser, inofficiella källor som kan sluta fungera, ingen orderbok.</dd></div>
+          <div><dt>Kostnad</dt><dd class="budget"><div><span>Allt</span><span>0 kr</span></div></dd></div>
+        </dl>
+        <div class="edge"><span>Förväntad fördel</span><span class="meter" aria-label="2 av 5"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></div>
+      </article>
+
+      <article class="tier pick">
+        <header>
+          <span class="tag">Bäst värde</span>
+          <span class="price num">100 <small>kr/mån</small></span>
+          <span class="name">Stabil drift och snabb läsning</span>
+        </header>
+        <dl>
+          <div><dt>Kurser</dt><dd>Samma gratiskällor. Pengarna läggs inte på färskare data, för vid 15-minuterscykel gör några minuter liten skillnad.</dd></div>
+          <div><dt>Händelser</dt><dd>Samma flöden, men <em>varje</em> pressmeddelande klassas automatiskt av en liten modell (Haiku) direkt när det kommer.</dd></div>
+          <div><dt>Körning</dt><dd>Liten VPS som kör cron dygnet runt oberoende av om din dator är på. SQLite som minne mellan körningar.</dd></div>
+          <div><dt>Analys</dt><dd>Haiku sorterar bort brus, jag får en kort lista med det som spelar roll varje cykel och kan läsa mer på djupet.</dd></div>
+          <div><dt>Strategi</dt><dd>Som 0 kr, plus rapportsäsong: läs vinst, omsättning och prognos mot förväntan inom en cykel efter publicering.</dd></div>
+          <div><dt>Svagheter</dt><dd class="weak">Fortfarande fördröjda kurser. Missar de första minuternas rörelse efter en rapport.</dd></div>
+          <div><dt>Kostnad</dt><dd class="budget"><div><span>VPS</span><span>ca 50 kr</span></div><div><span>Modellanrop (nyheter)</span><span>ca 50 kr</span></div></dd></div>
+        </dl>
+        <div class="edge"><span>Förväntad fördel</span><span class="meter" aria-label="3 av 5"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></div>
+      </article>
+
+      <article class="tier">
+        <header>
+          <span class="tag">Betald data</span>
+          <span class="price num">500 <small>kr/mån</small></span>
+          <span class="name">Intradag och nyckeltal</span>
+        </header>
+        <dl>
+          <div><dt>Kurser</dt><dd>Betald intradagsdata via API, t.ex. EODHD eller Twelve Data. Täckning för Stockholmsbörsen måste bekräftas. Ger rena 1- och 5-minutersstaplar.</dd></div>
+          <div><dt>Fundamenta</dt><dd>Börsdata med API-åtkomst: rapportkalender, historiska nyckeltal, analytikerförväntningar där det finns.</dd></div>
+          <div><dt>Körning</dt><dd>VPS som ovan, plus en extra körning direkt vid kända rapporttider (ofta 07:00–08:00) så jag är redo vid öppning.</dd></div>
+          <div><dt>Analys</dt><dd>Större modell läser hela rapporten, inte bara pressmeddelandet. Historik gör att jag kan backtesta reglerna innan vi kör.</dd></div>
+          <div><dt>Strategi</dt><dd>Rapportreaktioner, sektorrotation och styrka mot index med bättre timing tack vare minutdata.</dd></div>
+          <div><dt>Svagheter</dt><dd class="weak">Dubbelt så mycket kod och fler sätt att gå sönder. Fördelen över 100 kr-nivån är liten med 10 000 kr i kapital.</dd></div>
+          <div><dt>Kostnad</dt><dd class="budget"><div><span>Intradagsdata</span><span>ca 250 kr</span></div><div><span>Fundamenta-API</span><span>ca 150 kr</span></div><div><span>VPS + modell</span><span>ca 100 kr</span></div></dd></div>
+        </dl>
+        <div class="edge"><span>Förväntad fördel</span><span class="meter" aria-label="3,5 av 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></div>
+      </article>
+
+      <article class="tier">
+        <header>
+          <span class="tag">Överkurs</span>
+          <span class="price num">1 000 <small>kr/mån</small></span>
+          <span class="name">Realtid och djup läsning</span>
+        </header>
+        <dl>
+          <div><dt>Kurser</dt><dd>Realtidskurser från leverantör med börslicens, gärna med orderdjup. Lång minuthistorik för ordentlig backtest.</dd></div>
+          <div><dt>Händelser</dt><dd>Allt ovan plus premiumnyheter och analytikerändringar.</dd></div>
+          <div><dt>Körning</dt><dd>Fortfarande var 15:e minut, men med en lyssnare som väcker mig direkt vid stora kursrörelser eller nyheter mellan cyklerna.</dd></div>
+          <div><dt>Analys</dt><dd>Största modellen läser rapporter, telefonkonferensens sammanfattning och jämför mot tidigare kvartal.</dd></div>
+          <div><dt>Strategi</dt><dd>Samma idéer, utförda snabbare och med bättre inträdespriser tack vare orderdjupet.</dd></div>
+          <div><dt>Svagheter</dt><dd class="weak">12 000 kr om året för att förvalta 10 000 kr. Realtid är fel verktyg för en 15-minuterscykel.</dd></div>
+          <div><dt>Kostnad</dt><dd class="budget"><div><span>Realtid + historik</span><span>ca 500 kr</span></div><div><span>Fundamenta + nyheter</span><span>ca 250 kr</span></div><div><span>VPS + större modell</span><span>ca 250 kr</span></div></dd></div>
+        </dl>
+        <div class="edge"><span>Förväntad fördel</span><span class="meter" aria-label="3,5 av 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></div>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="verdict">
+    <span class="eyebrow">Vad jag hade valt</span>
+    <h2>100 kr-nivån, och 0 kr-nivån räcker för testet</h2>
+    <p>Fördelen för någon som jag sitter inte i snabbare kurser. Den sitter i att läsa många pressmeddelanden och rapporter fort och utan att bli känslomässig. Det är billigt. Med 15 minuter mellan besluten och avgifter på 0,6 % per affär köper realtidsdata nästan ingenting, och 500 kr eller 1 000 kr i månaden är mer än man rimligen kan tjäna på 10 000 kr.</p>
+    <p>För en vecka kör vi 0 kr-uppsättningen. Jag läser själv det skriptet flaggar, och arket gör räkningen. Går det bra lägger vi till VPS och automatisk nyhetsklassning.</p>
+  </section>
+
+  <section class="stack">
+    <div class="stack prose">
+      <h2>Reglerna jag binder mig vid</h2>
+      <p>Utan regler blir det överhandel. De här gäller hela testveckan och kan inte ändras under tiden.</p>
+    </div>
+    <div class="rules">
+      <div class="rule"><span class="k">≤ 25 %</span><span class="v">av kapitalet i en enskild aktie</span></div>
+      <div class="rule"><span class="k">≤ 4</span><span class="v">innehav samtidigt</span></div>
+      <div class="rule"><span class="k">≤ 10</span><span class="v">köp under veckan</span></div>
+      <div class="rule"><span class="k">−4 %</span><span class="v">stopp per position, säljs vid nästa cykel</span></div>
+      <div class="rule"><span class="k">Nästa cykel</span><span class="v">avslutspris räknas från nästa körning, inte från den som gav signalen, så jag inte fuskar med facit</span></div>
+      <div class="rule"><span class="k">+0,05 %</span><span class="v">slippage på varje köp och sälj, som ersättning för spreaden</span></div>
+      <div class="rule"><span class="k">XSTO</span><span class="v">bara Stockholmsbörsen, Large och Mid Cap med god omsättning</span></div>
+      <div class="rule"><span class="k">Ingen</span><span class="v">blankning, hävstång eller optioner</span></div>
+    </div>
+  </section>
+
+  <section class="stack">
+    <div class="stack prose">
+      <h2>Testet: kalkylark i Drive</h2>
+      <p>En flik <code>Affärer</code> där varje rad är ett köp eller sälj med verkliga kurser vid tidpunkten. En flik <code>Sammanfattning</code> som räknar fram portföljvärdet och jämför med vad 10 000 kr i OMXS30 hade blivit under samma vecka. Raderna nedan är påhittade exempel som visar formatet.</p>
+    </div>
+    <div class="sheet-wrap">
+      <table>
+        <thead>
+          <tr><th>Tid</th><th>Ticker</th><th>Handling</th><th>Antal</th><th>Pris</th><th>Belopp</th><th>Courtage</th><th>Kassa efter</th><th>Motivering</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="mono">mån 09:15</td><td class="mono">EXEMPEL A</td><td class="buy">KÖP</td><td class="n">10</td><td class="n">245,30</td><td class="n">2 453,00</td><td class="n">6,13</td><td class="n">7 540,87</td><td class="why">Rapport över förväntan på rörelseresultat, volym 3× snitt, starkare än index</td></tr>
+          <tr><td class="mono">tis 11:45</td><td class="mono">EXEMPEL B</td><td class="buy">KÖP</td><td class="n">25</td><td class="n">98,40</td><td class="n">2 460,00</td><td class="n">6,15</td><td class="n">5 074,72</td><td class="why">Insynsköp av VD för 2 Mkr, aktien över gårdagens högsta</td></tr>
+          <tr><td class="mono">ons 14:30</td><td class="mono">EXEMPEL A</td><td class="sell">SÄLJ</td><td class="n">10</td><td class="n">256,10</td><td class="n">2 561,00</td><td class="n">6,40</td><td class="n">7 629,32</td><td class="why">Mål nått, momentum avtar under VWAP</td></tr>
+          <tr class="sum"><td colspan="6">Totalt courtage hittills</td><td class="n">18,68</td><td colspan="2"></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note prose">Courtage = <code>MAX(1; belopp × 0,25 %)</code>. Vid veckans slut värderas kvarvarande innehav till fredagens stängningskurs minus säljcourtage, så resultatet blir jämförbart med att allt hade sålts.</p>
+  </section>
+
+  <section class="stack prose">
+    <h2>Vad som räknas som att lyckas</h2>
+    <p>Att gå plus en enskild vecka säger lite, eftersom en uppgångsvecka lyfter alla. Måttet är om jag slår OMXS30 efter avgifter. Slår jag inte index under testet är det rimliga svaret att köpa en indexfond och låta bli att trada.</p>
+  </section>
+
+</main>

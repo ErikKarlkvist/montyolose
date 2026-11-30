@@ -1,0 +1,58 @@
+"""Väcker en extra beslutsrunda (Claude Code i bakgrunden) när tick hittar en stark trigger.
+Spärrar: max WAKE_MAX_PER_DAY per dag, samma trigger väcker bara en gång, och ingen väckning nära en schemalagd runda."""
+import json
+import subprocess
+from datetime import datetime, timedelta
+
+from . import config as C
+
+STATE = C.DATA / "wakes.json"
+LOGS = C.DATA / "wake_logs"
+
+PROMPT = """Detta är en EXTRA beslutsrunda i Yolobot, väckt av starka triggers: {triggers}
+
+Du förvaltar en PAPPERSPORTFÖLJ (låtsaspengar, inga riktiga order läggs någonsin) i /Users/erik/Work/stockbot.
+Startkapital 10 000 kr i SEK, mål 1 000 kr vinst per månad och att slå OMXS30 och S&P 500. Hävstång och köpta optioner är tillåtna enligt STRATEGY.md. Skriv på svenska.
+
+1. Kör `.venv/bin/python tick.py --force` för färsk data.
+2. Kör `.venv/bin/python q.py` (läget på ca 40 rader) och läs STRATEGY.md. Gräv vid behov med `q.py ticker TICKER`, `q.py read NYHETS-ID` (brödtext), `q.py events`. Läs inte data/latest.json eller databasen direkt, det fyller kontexten i onödan.
+3. Bedöm just de triggers som väckte dig. Verifiera att de gäller rätt bolag. Ingen affär är ett giltigt beslut.
+4. Order endast via trade.py (buy, cert, mini, option, sell; se `.venv/bin/python trade.py` utan argument för syntax).
+5. Skriv alltid en dagboksrad: `.venv/bin/python trade.py note "EXTRA RUNDA: ..."`.
+6. Kör `.venv/bin/python report.py`.
+Ändra aldrig bot/config.py eller filerna i data/ direkt. Rör inga filer utanför projektet.
+"""
+
+ALLOWED = ["Bash(.venv/bin/python:*)", "Read", "Edit(FEATURE_REQUESTS.md)", "WebFetch"]
+
+
+def _near_scheduled(now):
+    for hhmm in C.SCHEDULED_ROUNDS:
+        h, m = map(int, hhmm.split(":"))
+        t = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if abs((now - t).total_seconds()) < C.WAKE_QUIET_MIN * 60:
+            return True
+    return False
+
+
+def maybe_wake(strong: list[dict], open_mkts: list[str]):
+    if not strong or not open_mkts:
+        return None
+    now = datetime.now(C.TZ)
+    today = now.date().isoformat()
+    st = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
+    day = st.get(today, {"count": 0, "keys": []})
+    new = [t for t in strong if f"{t['ticker']}|{t['why'][:40]}" not in day["keys"]]
+    if not new or day["count"] >= C.WAKE_MAX_PER_DAY or _near_scheduled(now):
+        return None
+    desc = "; ".join(f"{t['ticker']}: {t['why']}" for t in new)
+    LOGS.mkdir(parents=True, exist_ok=True)
+    log = open(LOGS / f"{now:%Y%m%d-%H%M}.log", "w", encoding="utf-8")
+    subprocess.Popen([C.CLAUDE_BIN, "-p", PROMPT.format(triggers=desc), "--allowedTools", *ALLOWED],
+                     cwd=C.ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    day["count"] += 1
+    day["keys"] += [f"{t['ticker']}|{t['why'][:40]}" for t in new]
+    st = {k: v for k, v in st.items() if k >= (now.date() - timedelta(days=7)).isoformat()}
+    st[today] = day
+    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+    return desc
