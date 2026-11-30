@@ -1,10 +1,10 @@
 {
- "generated": "2026-11-30 10:30",
+ "generated": "2026-11-30 10:45",
  "markets": {
   "SE": {
    "status": "öppen",
    "hours": "09:00–17:25",
-   "bench": 3319.93798828125,
+   "bench": 3314.97705078125,
    "bench_name": "OMXS30"
   },
   "US": {
@@ -15,18 +15,18 @@
   }
  },
  "fx": {
-  "USD": 10.295809745788574
+  "USD": 10.297019958496094
  },
  "start_cash": 10000.0,
  "goal": 1000.0,
  "tier": "0 kr/mån",
  "cash": 7582.26,
- "equity": 10047.76,
- "total_return": 0.0048,
- "day_return": 0.007,
+ "equity": 10044.26,
+ "total_return": 0.0044,
+ "day_return": 0.0066,
  "month": "2026-11",
- "month_pnl": 47.76,
- "bench_se": 0.022,
+ "month_pnl": 44.26,
+ "bench_se": 0.0205,
  "bench_us": 0.0169,
  "fees_paid": 6.03,
  "positions": [
@@ -37,10 +37,10 @@
    "currency": "SEK",
    "qty": 5,
    "avg": 482.34,
-   "last": 493.1,
-   "value": 2465.5,
-   "pnl": 47.76,
-   "pnl_pct": 0.0198,
+   "last": 492.4,
+   "value": 2462.0,
+   "pnl": 44.26,
+   "pnl_pct": 0.0183,
    "opened": "2026-11-27 09:55",
    "stop": 463.05
   }
@@ -474,16 +474,26 @@
    "equity": 10047.76,
    "bench_se": 3319.94,
    "bench_us": 7304.1
+  },
+  {
+   "ts": "2026-11-30 10:45",
+   "equity": 10044.26,
+   "bench_se": 3314.98,
+   "bench_us": 7304.1
   }
  ],
  "triggers": [
   {
-   "ticker": "TSLA",
-   "why": "nyhet (Yahoo): Market Chatter: SpaceX, Tesla Nearing Potential All-Stock Merger Deal"
+   "ticker": "EQT.ST",
+   "why": "nyhet (Di): EQT säljer kontaktlinsbolag i Kina till CVC"
   },
   {
    "ticker": "NVDA",
-   "why": "nyhet (Yahoo): Nebius and CoreWeave Soared After Jensen Huang Was Reinstated as Nvidia CEO. Here’s Why."
+   "why": "nyhet (Yahoo): Forget the Nvidia/Jensen Huang Saga: The Bond Market Has Been Sounding a Warning About the"
+  },
+  {
+   "ticker": "TSLA",
+   "why": "nyhet (Yahoo): If SpaceX Absorbs Tesla, What Happens to Your Tesla Shares?"
   },
   {
    "ticker": "NFLX",
@@ -493,23 +503,23 @@
  "macro": {
   "ES=F": {
    "name": "S&P 500-termin",
-   "last": 7345.0,
-   "chg": 0.005
+   "last": 7339.25,
+   "chg": 0.0042
   },
   "NQ=F": {
    "name": "Nasdaq-termin",
-   "last": 27016.25,
-   "chg": 0.0094
+   "last": 26988.75,
+   "chg": 0.0084
   },
   "^VIX": {
    "name": "VIX (oro i USA)",
-   "last": 23.56,
-   "chg": -0.0105
+   "last": 23.52,
+   "chg": -0.0122
   },
   "^STOXX50E": {
    "name": "Euro Stoxx 50",
-   "last": 6115.84,
-   "chg": 0.0044
+   "last": 6118.01,
+   "chg": 0.0047
   },
   "^N225": {
    "name": "Nikkei",
@@ -523,13 +533,13 @@
   },
   "CL=F": {
    "name": "Olja (WTI)",
-   "last": 83.8,
-   "chg": 0.0087
+   "last": 84.4,
+   "chg": 0.0159
   },
   "HG=F": {
    "name": "Koppar",
-   "last": 5.602,
-   "chg": 0.0154
+   "last": 5.595,
+   "chg": 0.0141
   },
   "GC=F": {
    "name": "Guld",
@@ -543,8 +553,8 @@
   },
   "EURSEK=X": {
    "name": "EUR/SEK",
-   "last": 11.242,
-   "chg": 0.004
+   "last": 11.238,
+   "chg": 0.0036
   }
  },
  "analyst": [],
@@ -715,7 +725,7 @@
    "freq": "Var 15:e minut",
    "url": "https://finance.yahoo.com",
    "note": "Gratis, inofficiellt API via yfinance. Upp till 15 min fördröjt.",
-   "last": "2026-11-30 10:30"
+   "last": "2026-11-30 10:45"
   },
   {
    "name": "Yahoo Finance",
@@ -724,7 +734,7 @@
    "freq": "Var 15:e minut",
    "url": "https://finance.yahoo.com",
    "note": "Dagsstängningar, sparas i databasen.",
-   "last": "2026-11-30 10:30"
+   "last": "2026-11-30 10:45"
   },
   {
    "name": "Yahoo Finance",
@@ -751,7 +761,7 @@
    "freq": "Var 15:e minut",
    "url": "https://mfn.se",
    "note": "",
-   "last": "2026-11-30 10:30"
+   "last": "2026-11-30 10:45"
   },
   {
    "name": "Cision",
@@ -760,7 +770,7 @@
    "freq": "Var 15:e minut",
    "url": "https://news.cision.com/se",
    "note": "",
-   "last": "2026-11-30 10:30"
+   "last": "2026-11-30 10:45"
   },
   {
    "name": "Dagens industri",
@@ -769,7 +779,7 @@
    "freq": "Var 15:e minut",
    "url": "https://www.di.se",
    "note": "Artiklar bakom betalvägg ger bara ingress.",
-   "last": "2026-11-30 10:30"
+   "last": "2026-11-30 10:45"
   },
   {
    "name": "Yahoo Finance nyheter",
@@ -778,7 +788,7 @@
    "freq": "Var 15:e minut",
    "url": "https://finance.yahoo.com",
    "note": "",
-   "last": "2026-11-30 10:30"
+   "last": "2026-11-30 10:45"
   },
   {
    "name": "Finansinspektionen",
@@ -896,121 +906,121 @@
    "ticker": "BOL.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 493.1,
-   "chg": 0.029,
+   "last": 492.4,
+   "chg": 0.0275,
    "rel": 0.0223,
-   "vwap": 496.08,
-   "vs_vwap": -0.006,
-   "vol_ratio": 1.57,
-   "trend5": 0.0478,
+   "vwap": 496.0,
+   "vs_vwap": -0.0073,
+   "vol_ratio": 1.43,
+   "trend5": 0.0463,
    "high": 498.0,
    "low": 491.9,
-   "bar_time": "2026-11-30 10:15"
-  },
-  {
-   "ticker": "EQT.ST",
-   "market": "SE",
-   "currency": "SEK",
-   "last": 305.2,
-   "chg": -0.0107,
-   "rel": -0.0174,
-   "vwap": 306.31,
-   "vs_vwap": -0.0036,
-   "vol_ratio": 0.85,
-   "trend5": 0.0204,
-   "high": 308.3,
-   "low": 304.3,
-   "bar_time": "2026-11-30 10:15"
+   "bar_time": "2026-11-30 10:30"
   },
   {
    "ticker": "HM-B.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 181.65,
-   "chg": -0.0104,
-   "rel": -0.0171,
-   "vwap": 182.04,
-   "vs_vwap": -0.0022,
-   "vol_ratio": 0.55,
-   "trend5": -0.003,
+   "last": 180.7,
+   "chg": -0.0155,
+   "rel": -0.0208,
+   "vwap": 181.79,
+   "vs_vwap": -0.006,
+   "vol_ratio": 0.63,
+   "trend5": -0.0082,
    "high": 183.55,
-   "low": 181.2,
-   "bar_time": "2026-11-30 10:15"
+   "low": 180.6,
+   "bar_time": "2026-11-30 10:30"
   },
   {
-   "ticker": "SCA-B.ST",
+   "ticker": "EQT.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 113.55,
-   "chg": -0.0083,
-   "rel": -0.015,
-   "vwap": 113.74,
-   "vs_vwap": -0.0017,
-   "vol_ratio": 1.3,
-   "trend5": 0.0134,
-   "high": 114.45,
-   "low": 113.05,
-   "bar_time": "2026-11-30 10:15"
+   "last": 304.6,
+   "chg": -0.0126,
+   "rel": -0.0179,
+   "vwap": 306.18,
+   "vs_vwap": -0.0052,
+   "vol_ratio": 0.8,
+   "trend5": 0.0184,
+   "high": 308.3,
+   "low": 304.3,
+   "bar_time": "2026-11-30 10:30"
   },
   {
    "ticker": "ABB.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 825.2,
-   "chg": 0.0208,
-   "rel": 0.014,
-   "vwap": 824.71,
-   "vs_vwap": 0.0006,
-   "vol_ratio": 1.0,
-   "trend5": -0.012,
+   "last": 826.8,
+   "chg": 0.0228,
+   "rel": 0.0175,
+   "vwap": 825.12,
+   "vs_vwap": 0.002,
+   "vol_ratio": 1.1,
+   "trend5": -0.0101,
    "high": 827.4,
    "low": 820.0,
-   "bar_time": "2026-11-30 10:15"
+   "bar_time": "2026-11-30 10:30"
   },
   {
    "ticker": "ALFA.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 546.8,
-   "chg": 0.0201,
-   "rel": 0.0134,
-   "vwap": 547.44,
-   "vs_vwap": -0.0012,
-   "vol_ratio": 1.08,
-   "trend5": 0.0325,
+   "last": 546.4,
+   "chg": 0.0194,
+   "rel": 0.0142,
+   "vwap": 547.38,
+   "vs_vwap": -0.0018,
+   "vol_ratio": 0.87,
+   "trend5": 0.0317,
    "high": 549.6,
    "low": 543.6,
-   "bar_time": "2026-11-30 10:15"
+   "bar_time": "2026-11-30 10:30"
   },
   {
-   "ticker": "TEL2-B.ST",
+   "ticker": "SCA-B.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 162.4,
-   "chg": -0.004,
-   "rel": -0.0107,
-   "vwap": 162.71,
-   "vs_vwap": -0.0019,
-   "vol_ratio": 1.14,
-   "trend5": 0.0233,
-   "high": 163.35,
-   "low": 162.1,
-   "bar_time": "2026-11-30 10:15"
+   "last": 113.7,
+   "chg": -0.007,
+   "rel": -0.0122,
+   "vwap": 113.74,
+   "vs_vwap": -0.0003,
+   "vol_ratio": 1.3,
+   "trend5": 0.0147,
+   "high": 114.45,
+   "low": 113.05,
+   "bar_time": "2026-11-30 10:30"
+  },
+  {
+   "ticker": "ADDT-B.ST",
+   "market": "SE",
+   "currency": "SEK",
+   "last": 337.0,
+   "chg": 0.0163,
+   "rel": 0.011,
+   "vwap": 336.58,
+   "vs_vwap": 0.0013,
+   "vol_ratio": 1.2,
+   "trend5": 0.0331,
+   "high": 338.0,
+   "low": 333.8,
+   "bar_time": "2026-11-30 10:30"
   },
   {
    "ticker": "ESSITY-B.ST",
    "market": "SE",
    "currency": "SEK",
-   "last": 293.0,
-   "chg": -0.0037,
-   "rel": -0.0105,
+   "last": 292.8,
+   "chg": -0.0044,
+   "rel": -0.0097,
    "vwap": 293.46,
-   "vs_vwap": -0.0016,
-   "vol_ratio": 0.49,
-   "trend5": 0.0209,
+   "vs_vwap": -0.0022,
+   "vol_ratio": 0.46,
+   "trend5": 0.0202,
    "high": 293.9,
    "low": 291.8,
-   "bar_time": "2026-11-30 10:15"
+   "bar_time": "2026-11-30 10:30"
   }
  ],
  "rules": {
