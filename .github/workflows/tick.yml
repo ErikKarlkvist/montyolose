@@ -46,15 +46,19 @@ jobs:
           # Felsökning: vad Yahoo ger den här servern för staplar. Skriver ingenting till databasen.
           import os
           os.environ.pop("STOCKBOT_DB_URL", None)
-          from bot import data as D
-          b = D.fetch_bars(["ABB.ST", "ERIC-B.ST", "NVDA", "^OMX"])
-          for t in ("ABB.ST", "ERIC-B.ST", "NVDA"):
-              df = b[t]; today = df[df.index.date == df.index[-1].date()]; prev = df[df.index.date < df.index[-1].date()]
-              n = len(today)
-              print(t, "staplar idag", n, "volym idag", int(today["Volume"].sum()),
-                    "tidigare dagar", [(len(g), int(g["Volume"].iloc[:n].sum())) for _, g in prev.groupby(prev.index.date)])
-              print(today[["Close", "Volume"]].tail(5).to_string())
-              print(prev[["Close", "Volume"]].tail(3).to_string())
+          from bot import config as C, data as D
+          benches = [m["benchmark"] for m in C.MARKETS.values()]
+          for attempt in (1, 2):                      # samma hämtning som ticken gör, två gånger i rad
+              b = D.fetch_bars(list(C.WATCHLIST) + benches + list(C.FX_TICKERS.values()))
+              sig = {s["ticker"]: s for s in D.signals({t: b[t] for t in C.WATCHLIST if t in b}, {})}
+              print(f"försök {attempt}: {len(b)} av {len(C.WATCHLIST) + 3} hämtade, saknas {sorted(set(C.WATCHLIST) - set(b))}")
+              print("  vol_ratio", {t: sig[t]["vol_ratio"] for t in ("ABB.ST", "ERIC-B.ST", "BOL.ST", "NVDA") if t in sig})
+              for t in ("ABB.ST", "ERIC-B.ST"):
+                  df = b[t]; today = df[df.index.date == df.index[-1].date()]; prev = df[df.index.date < df.index[-1].date()]
+                  n = len(today)
+                  print(" ", t, "rader totalt", len(df), "idag", n, "volym idag", int(today["Volume"].sum()),
+                        "tidigare", [(len(g), int(g["Volume"].iloc[:n].sum())) for _, g in prev.groupby(prev.index.date)])
+                  print(today[["Close", "Volume"]].tail(4).to_string())
           PY
             ;;
             *)     python tick.py --force ;;
