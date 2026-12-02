@@ -61,8 +61,13 @@ def _safe(s: str) -> str:
     return f"{head}{user}:{quote(unquote(pw), safe='')}@{host}{tail or ''}"
 
 
+def api():
+    """Supabases HTTPS-adress (https://<projekt>.supabase.co) för miljöer utan port 5432. Går före anslutningssträngen."""
+    return (os.environ.get("STOCKBOT_API_URL") or "").rstrip("/") or None
+
+
 def enabled():
-    return bool(url())
+    return bool(api() or url())
 
 
 def portfolio():
@@ -143,8 +148,104 @@ class Con:
         self.pg.rollback() if exc else self.pg.commit()
 
 
+# --- samma sak över HTTPS -----------------------------------------------------------------------------------
+
+def lit(v) -> str:
+    """Ett värde som SQL-text. Över HTTPS finns inga bundna parametrar, så allt skrivs in i frågan här."""
+    if v is None:
+        return "NULL"
+    if isinstance(v, bool):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, (int, float)) or type(v).__module__ == "numpy":
+        f = float(v)
+        if f != f:
+            return "'NaN'::float8"
+        if f in (float("inf"), float("-inf")):
+            return f"'{'-' if f < 0 else ''}Infinity'::float8"
+        return repr(int(v)) if float(v).is_integer() and not isinstance(v, float) else repr(f)
+    return "'" + str(v).replace("\x00", "").replace("'", "''") + "'"
+
+
+def _rpc(sql: str, readonly=False) -> dict:
+    """Ett anrop till funktionen stockbot_sql. Nyckeln kommer ur STOCKBOT_API_KEY, eller sätts på av miljöns proxy."""
+    import requests
+    key = os.environ.get("STOCKBOT_API_KEY")
+    headers = {"apikey": key, "Authorization": f"Bearer {key}"} if key else {}
+    r = requests.post(f"{api()}/rest/v1/rpc/stockbot_sql", json={"q": sql, "readonly": readonly}, headers=headers, timeout=60)
+    if r.status_code != 200:
+        raise RuntimeError(f"Supabase svarade {r.status_code}: {r.text[:300]}")
+    return r.json()
+
+
+class Cur:
+    def __init__(self, out):
+        rows = out.get("rows")
+        self.rowcount = len(rows) if rows is not None else int(out.get("n") or 0)
+        names = list(rows[0]) if rows else []
+        self._rows = [Row(list(r.values()), names) for r in rows or []]
+        self.description = [(n,) for n in names] if rows is not None else None
+
+    def fetchone(self):
+        return self._rows.pop(0) if self._rows else None
+
+    def fetchall(self):
+        rows, self._rows = self._rows, []
+        return rows
+
+    def fetchmany(self, n):
+        rows, self._rows = self._rows[:n], self._rows[n:]
+        return rows
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
+class HttpCon:
+    """Samma yta som Con, men varje fråga är ett eget HTTPS-anrop och en egen transaktion."""
+    def __init__(self, readonly=False):
+        self.readonly = readonly
+        self.total_changes = 0
+
+    def execute(self, sql, args=()):
+        cur = Cur(_rpc(translate(sql) % tuple(lit(a) for a in args), self.readonly))
+        if cur.description is None:
+            self.total_changes += cur.rowcount
+        return cur
+
+    def executemany(self, sql, rows):
+        """Alla rader i en enda INSERT: ett anrop i stället för ett per rad."""
+        rows = [tuple(r) for r in rows]
+        if not rows:
+            return Cur({"n": 0})
+        t = re.match(r"\s*INSERT OR REPLACE INTO (\w+)", sql, re.I)
+        if t:                                   # samma nyckel två gånger i en INSERT avvisas: den sista raden gäller
+            key, cols = UPSERT[t.group(1).lower()]
+            rows = list({tuple(r[cols.index(k)] for k in key): r for r in rows}.values())
+        sql = translate(sql)
+        m = re.search(r"VALUES\s*(\([^()]*\))", sql, re.I)
+        values = ", ".join(m.group(1) % tuple(lit(a) for a in r) for r in rows)
+        cur = Cur(_rpc(sql[:m.start(1)].replace("%%", "%") + values + sql[m.end(1):].replace("%%", "%"), self.readonly))
+        self.total_changes += cur.rowcount
+        return cur
+
+    def executescript(self, _sql):
+        pass
+
+    def commit(self):
+        pass
+
+    def close(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+
 def connect(readonly=False):
-    return Con(readonly)
+    return HttpCon(readonly) if api() else Con(readonly)
 
 
 # --- bokföringen (orders, trades, equity) ------------------------------------------------------------------
@@ -163,12 +264,15 @@ def _val(col, v):
 
 
 def _txt(col, v):
-    """Som CSV-läsningen gav: allt är text och tomt är ''. Hela belopp skrivs utan decimal."""
+    """Som CSV-läsningen gav: allt är text och tomt är ''. Hela belopp skrivs utan decimal, övriga tal som flyttal
+    (över HTTPS kommer 1.0 tillbaka som 1, och bokföringen ska se likadan ut oavsett väg)."""
     if v is None:
         return ""
-    if col == "amount" and float(v) == int(v):
-        return str(int(v))
-    return str(v)
+    if col in TEXT_COLS:
+        return str(v)
+    if col in INT_COLS or (col == "amount" and float(v) == int(float(v))):
+        return str(int(float(v)))
+    return str(float(v))
 
 
 def table_read(table, cols):
@@ -270,6 +374,12 @@ def _push_at_exit():
 @contextmanager
 def lock():
     """Ett lås per portfölj i databasen. Filerna hämtas om innanför låset och skickas innan det släpps."""
+    if api():
+        with _row_lock():
+            pull()
+            yield
+            push()
+        return
     import psycopg
     with psycopg.connect(url(), autocommit=True) as pg:
         pg.execute("SELECT pg_advisory_lock(hashtext(%s))", (f"stockbot:{portfolio()}",))
@@ -279,6 +389,29 @@ def lock():
             push()
         finally:
             pg.execute("SELECT pg_advisory_unlock(hashtext(%s))", (f"stockbot:{portfolio()}",))
+
+
+LOCK_MINUTES, LOCK_WAIT_SEC = 10, 300
+
+
+@contextmanager
+def _row_lock():
+    """Lås över HTTPS: en rad i tabellen locks som går ut efter LOCK_MINUTES om körningen dör."""
+    import time
+    import uuid
+    name, me = f"stockbot:{portfolio()}", uuid.uuid4().hex
+    con, waited = connect(), 0
+    while con.execute(f"INSERT INTO locks (name, holder, expires) VALUES (?, ?, now() + interval '{LOCK_MINUTES} minutes') "
+                      "ON CONFLICT (name) DO UPDATE SET holder=EXCLUDED.holder, expires=EXCLUDED.expires "
+                      "WHERE locks.expires < now()", (name, me)).rowcount == 0:
+        if waited >= LOCK_WAIT_SEC:
+            raise RuntimeError("låset är upptaget: en annan körning håller på")
+        time.sleep(2)
+        waited += 2
+    try:
+        yield
+    finally:
+        con.execute("DELETE FROM locks WHERE name=? AND holder=?", (name, me))
 
 
 # --- kommandon -------------------------------------------------------------------------------------------

@@ -51,16 +51,38 @@ def test_losenord_med_specialtecken_delar_inte_adressen(monkeypatch):
     assert cloud.url().count("%40") == 1 and "%25" not in cloud.url()
 
 
-@pytest.fixture
-def pg(monkeypatch):
+def _enable(monkeypatch, mode):
+    """Slår på molnläget: "pg" = direkt mot Postgres, "http" = genom funktionen stockbot_sql som över HTTPS."""
+    import psycopg
+    if mode == "pg":
+        monkeypatch.setenv("STOCKBOT_DB_URL", TEST_DB)
+        return
+
+    def rpc(sql, readonly=False):          # det Supabases REST-gränssnitt gör: anropar funktionen i en egen transaktion
+        with psycopg.connect(TEST_DB) as c:
+            return c.execute("SELECT stockbot_sql(%s, %s)", (sql, readonly)).fetchone()[0]
+    monkeypatch.setenv("STOCKBOT_API_URL", "https://test.invalid")
+    monkeypatch.setattr(cloud, "_rpc", rpc)
+
+
+def _disable(monkeypatch):
+    monkeypatch.delenv("STOCKBOT_DB_URL", raising=False)
+    monkeypatch.delenv("STOCKBOT_API_URL", raising=False)
+
+
+@pytest.fixture(params=["pg", "http"])
+def pg(request, monkeypatch):
+    import psycopg
     allow_local_network(monkeypatch)
-    monkeypatch.setenv("STOCKBOT_DB_URL", TEST_DB)
     monkeypatch.setattr(cloud, "_data", C.DATA)
     monkeypatch.setattr(cloud, "_synced", {})
+    monkeypatch.setenv("STOCKBOT_DB_URL", TEST_DB)
     cloud.init()
-    with cloud.connect() as con:
-        con.execute("TRUNCATE signals, events, news, insider, macro, optflow, orders, trades, equity, docs RESTART IDENTITY")
-    yield
+    with psycopg.connect(TEST_DB) as c:
+        c.execute("TRUNCATE signals, events, news, insider, macro, optflow, orders, trades, equity, docs, locks RESTART IDENTITY")
+    _disable(monkeypatch)
+    _enable(monkeypatch, request.param)
+    yield request.param
 
 
 @needs_db
@@ -156,16 +178,45 @@ def test_laset_hamtar_och_skickar(pg):
 
 @needs_db
 def test_migrering_av_lokal_data(pg, monkeypatch, offline):
-    monkeypatch.delenv("STOCKBOT_DB_URL")                            # först en vanlig lokal körning
+    _disable(monkeypatch)                                           # först en vanlig lokal körning
     offline["BOL.ST"] = 480.0
     L.add_order("BOL.ST", "KÖP", 5, "test")
     tick.main(force=True)
     local = L.state(), L.trades(), L.equity_rows()
     n_sig = sqlite3.connect(C.DATA / "yolobot.db").execute("SELECT count(*) FROM signals").fetchone()[0]
-    monkeypatch.setenv("STOCKBOT_DB_URL", TEST_DB)
+    _enable(monkeypatch, pg)
     cloud.migrate(C.DATA)
     cloud.migrate(C.DATA)                                           # går att köra om utan dubbletter
     assert (L.state(), L.trades(), L.equity_rows()) == local
     with store.connect() as con:
         assert con.execute("SELECT count(*) FROM signals").fetchone()[0] == n_sig
         assert con.execute("SELECT count(*) FROM docs WHERE name='latest.json'").fetchone()[0] == 1
+
+
+def test_varden_skrivs_som_saker_sql():
+    assert cloud.lit(None) == "NULL" and cloud.lit(5) == "5" and cloud.lit(1.5) == "1.5" and cloud.lit(True) == "TRUE"
+    assert cloud.lit("O'Brien; DROP TABLE trades--") == "'O''Brien; DROP TABLE trades--'"
+    assert cloud.lit(float("nan")) == "'NaN'::float8"
+
+
+@needs_db
+def test_text_med_citattecken_och_procent_haller(pg):
+    """Rubriker innehåller allt möjligt. De får varken gå sönder eller kunna köras som SQL."""
+    title = "Bolaget: 'vinsten' +50% %s; DROP TABLE trades--"
+    store.put_news("2026-12-02 10:00", [{"link": "https://example.com/b", "source": "MFN", "ticker": "BOL.ST", "title": title, "text": "x"}])
+    con = store.connect()
+    assert con.execute("SELECT title FROM news WHERE title LIKE '%vinsten%'").fetchone()[0] == title
+    assert con.execute("SELECT count(*) FROM trades").fetchone()[0] == 0
+
+
+@needs_db
+def test_laset_slapper_inte_in_tva(pg, monkeypatch):
+    if pg != "http":
+        pytest.skip("radlåset används bara över HTTPS")
+    monkeypatch.setattr(cloud, "LOCK_WAIT_SEC", 0)
+    with lock.held():
+        with pytest.raises(RuntimeError, match="upptaget"):
+            with cloud._row_lock():
+                pass
+    with lock.held():                                               # släppt efteråt
+        pass

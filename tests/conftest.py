@@ -16,6 +16,8 @@ os.environ["YOLOBOT_DATA"] = str(_TMP / "data")
 os.environ["YOLOBOT_DASHBOARD"] = str(_TMP / "dashboard")
 # Testerna får aldrig hitta den riktiga anslutningen till Supabase (miljövariabel eller ~/.config/stockbot/db_url)
 os.environ.pop("STOCKBOT_DB_URL", None)
+os.environ.pop("STOCKBOT_API_URL", None)
+os.environ.pop("STOCKBOT_API_KEY", None)
 os.environ["STOCKBOT_DB_FILE"] = str(_TMP / "ingen-db-url")
 
 from bot import config as C  # noqa: E402  (måste importeras efter miljövariablerna)
