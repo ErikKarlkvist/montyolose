@@ -1,15 +1,12 @@
 name: Tick
 
 # Boten i molnet: samma tick.py som på Macen, men med data i Supabase (bot/cloud.py).
-# Avstängd tills repovariabeln STOCKBOT_CLOUD är "on" och hemligheten STOCKBOT_DB_URL finns.
-# Tiderna är UTC och täcker både sommar- och vintertid. tick.py avgör själv om en börs är öppen.
+# Klockan ligger i Supabase (supabase/migrations/*_schema.sql): pg_cron väcker den här körningen var 15:e minut
+# på vardagar, plus synk före öppning och på helger och learn efter stängning. GitHubs eget schema startade inte
+# en enda körning på över tre timmar 2026-12-02, så det används inte. tick.py avgör själv om en börs är öppen.
+# Pausa med repovariabeln STOCKBOT_CLOUD (allt annat än "on").
 
 on:
-  schedule:
-    - cron: "*/15 7-21 * * 1-5"    # tick var 15:e minut, mån–fre
-    - cron: "45 6 * * 1-5"         # synk före öppning (08:45 sommartid, 07:45 vintertid)
-    - cron: "45 7-10 * * 0,6"      # synk på helgen: nyheter, insyn och makro
-    - cron: "50 21 * * 1-5"        # learn efter stängning
   workflow_dispatch:
     inputs:
       mode:
@@ -28,7 +25,7 @@ jobs:
     env:
       STOCKBOT_DB_URL: ${{ secrets.STOCKBOT_DB_URL }}
       STOCKBOT_NO_WAKE: "1"         # extra rundor startas inte härifrån (ingen Claude på runnern)
-      MODE: ${{ inputs.mode || (github.event.schedule == '50 21 * * 1-5' && 'learn') || (github.event.schedule == '*/15 7-21 * * 1-5' && 'tick') || 'sync' }}
+      MODE: ${{ inputs.mode || 'sync' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
