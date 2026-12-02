@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   tick:
-    if: vars.STOCKBOT_CLOUD == 'on'
+    if: vars.STOCKBOT_CLOUD == 'on' || inputs.mode == 'diag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
