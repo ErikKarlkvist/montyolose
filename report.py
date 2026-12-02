@@ -7,8 +7,8 @@ from datetime import datetime, timedelta
 from bot import config as C, hours, ledger as L
 
 SCRIPTS = [
-    ("tick.py", "Var 15:e minut, mån–fre 09–22 via cron, gör något när Stockholm eller New York är öppen. Hämtar kurser, nyheter och insyn, fyller väntande ordrar, kollar stopp, skriver latest.json. Ingen AI."),
-    ("trade.py", "Mina order: buy (aktie), cert (Bull/Bear), mini (mini future), option (put/call), sell, cancel, status, note, och bot (maskotens repliker). Kontrollerar alla riskregler."),
+    ("tick.py", "Var 15:e minut, mån–fre 09–22 via launchd, gör något när Stockholm eller New York är öppen. Hämtar kurser, nyheter och insyn, fyller väntande ordrar, kollar stopp, skriver latest.json. Ingen AI."),
+    ("trade.py", "Mina order: buy (aktie), cert (Bull/Bear), mini (mini future), option (put/call), sell, cancel, status, note, bot (maskotens repliker) tips (lästipsen under maskoten), think (rundans tankar) samt ask och answer (frågor till boten). Kontrollerar alla riskregler."),
     ("bot/instruments.py", "Simulerar hävstångscertifikat (daglig nollställning), mini futures (knock-out) och optioner (Black–Scholes) från underliggande kurs, och skriver exakt vad man köper på Avanza."),
     ("report.py", "Sammanställer CSV-filerna till dashboard/data.json för artefakten."),
     ("bot/data.py", "Datakällor: Yahoo Finance (15-min staplar, USD/SEK), RSS från MFN, Cision, Di och Yahoo, FI:s insynsregister."),
@@ -94,6 +94,7 @@ def movers(latest):
 def main():
     latest = json.loads(read(C.DATA / "latest.json") or "{}")
     prices = {s["ticker"]: s["last"] for s in latest.get("signals", [])}
+    prices.update(latest.get("quotes", {}))     # certifikat, minis och optioner, prissatta av senaste tick
     fx = latest.get("fx", {})
     cash, pos = L.state()
     positions = []
@@ -158,6 +159,8 @@ def main():
         "journal_md": "\n\n".join(re.split(r"\n(?=\*\*\d{4}-\d\d-\d\d \d\d:\d\d\*\*)", read(C.DATA / "journal.md"))[-40:]),
         "scripts": [{"file": f, "what": w} for f, w in SCRIPTS],
         "bot": json.loads(read(C.DATA / "bot.json") or "null"),
+        "tips": json.loads(read(C.DATA / "tips.json") or "null"),
+        "talk": json.loads(read(C.DATA / "talk.json") or "null"),
     }
     C.DASHBOARD.mkdir(exist_ok=True)
     (C.DASHBOARD / "data.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")

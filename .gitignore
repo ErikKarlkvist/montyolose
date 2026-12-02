@@ -10,3 +10,4 @@ dashboard/data.json
 
 # Lokala inställningar för Claude Code
 .claude/settings.local.json
+tests/screenshots/

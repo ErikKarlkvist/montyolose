@@ -19,7 +19,7 @@ import sqlite3
 import sys
 from datetime import datetime, timedelta
 
-from bot import config as C, hours, instruments as I, ledger as L, store
+from bot import config as C, hours, instruments as I, ledger as L, store, wake
 
 MAX_TEXT = 4000
 
@@ -86,6 +86,9 @@ def brief():
     out = [f"YOLOBOT {datetime.now(C.TZ):%Y-%m-%d %H:%M} · {age}"]
     out.append("Börser: " + " · ".join(f"{C.MARKETS[m]['name']} {hours.status(m)} {hours.hours_today(m)}" for m in C.MARKETS)
                + (f" · USD/SEK {fx['USD']:.3f}" if fx.get("USD") else ""))
+    werr = wake.last_error()
+    if werr:
+        out.append(f"VARNING: extra rundor startar inte ({werr['ts']}): {cut(werr['msg'], 90)}")
     out.append(f"Portfölj {eq:,.0f} kr ({pct(eq / C.START_CASH - 1, 2)}) · kassa {cash:,.0f} · månad {eq - m_start:+,.0f} av 1 000 kr"
                f" · OMXS30 {pct(bench_ret('bench_se', 'SE'), 2)} · S&P {pct(bench_ret('bench_us', 'US'), 2)}".replace(",", " "))
     for t, p in pos.items():
@@ -133,6 +136,12 @@ def brief():
                        + " · ".join(f"{short(c['ticker'])} {cut(c['why'], 40)}" for c in cs))
         if cd.get("stale"):
             out.append("Inaktiva tillagda (överväg watch drop): " + " · ".join(short(c["ticker"]) for c in cd["stale"]))
+    tj = C.DATA / "talk.json"
+    if tj.exists():
+        asked = [q for q in json.loads(tj.read_text(encoding="utf-8")).get("questions", []) if not q.get("a")]
+        if asked:
+            out.append('Frågor från Erik (svara med trade.py answer ID "svar"): '
+                       + " · ".join(f"[{q['id']}] {cut(q['q'], 200)}" for q in asked))
     out.append("Dagbok (senaste 3):")
     out += [f"  {cut(e, 260)}" for e in journal_entries()[-3:]]
     print("\n".join(out))

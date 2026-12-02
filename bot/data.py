@@ -2,7 +2,7 @@
 import csv
 import io
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import feedparser
 import pandas as pd
@@ -25,6 +25,12 @@ def fetch_bars(tickers, period="7d", interval="15m") -> dict[str, pd.DataFrame]:
             df.index = df.index.tz_convert(C.TZ)
             out[t] = df
     return out
+
+
+def live_tickers(bars: dict[str, pd.DataFrame], now=None) -> set[str]:
+    """Aktier och index vars senaste stapel är från idag. Före dagens första stapel ger Yahoo gårdagens stängning."""
+    today = (now or datetime.now(C.TZ)).date()
+    return {t for t, df in bars.items() if len(df) and df.index[-1].date() == today}
 
 
 def signals(bars: dict[str, pd.DataFrame], benches: dict[str, pd.DataFrame]) -> list[dict]:
@@ -126,3 +132,18 @@ def match_insider(rows: list[dict]) -> list[dict]:
             if any(re.search(r"(?<!\w)" + re.escape(w.strip()) + r"(?!\w)", name) for w in words):
                 out.append({**r, "ticker": t})
     return out
+
+
+def insider_net_buys(rows: list[dict]) -> list[dict]:
+    """Nettoköp per aktie och person: förvärv minus avyttringar i samma valuta. Någon som köper och säljer lika
+    mycket samma dag (växling mellan egna depåer, lösen av derivat) har inte ökat sitt innehav."""
+    net: dict[tuple, dict] = {}
+    for r in rows:
+        typ = r["type"].lower()
+        sign = 1 if "förvärv" in typ else -1 if "avyttring" in typ else 0
+        if not sign or "makulerad" in (r.get("status") or "").lower():
+            continue
+        e = net.setdefault((r["ticker"], r["person"], r["currency"]),
+                           {"ticker": r["ticker"], "person": r["person"], "role": r["role"], "currency": r["currency"], "value": 0})
+        e["value"] += sign * r["value"]
+    return [e for e in net.values() if e["value"] > 0]

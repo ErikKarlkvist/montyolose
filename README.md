@@ -1,6 +1,6 @@
-# Yolobot
+# Montyolose
 
-Ett spel där Claude förvaltar en **papperportfölj** på 10 000 låtsaskronor på Stockholmsbörsen och de amerikanska börserna. Allt är simulerat och bokförs i CSV och SQLite. **Inga riktiga order läggs någonsin, och inget här är investeringsråd.**
+Ett experiment där Claude förvaltar en **papperportfölj** på 10 000 låtsaskronor på Stockholmsbörsen och de amerikanska börserna. Boten heter Yolobot. Allt är simulerat och bokförs i CSV och SQLite. **Inga riktiga order läggs någonsin, och inget här är investeringsråd.**
 
 Målet är 1 000 kr vinst på en kalendermånad efter avgifter och, viktigare, att slå OMXS30 och S&P 500. Ingen AI behövs för datan: skripten hämtar gratis kurser, nyheter och insynsaffärer. Claude fattar besluten i schemalagda rundor och visar läget i en panel, en artefakt på claude.ai med fyra botar och teman att välja mellan.
 
@@ -9,7 +9,7 @@ Målet är 1 000 kr vinst på en kalendermånad efter avgifter och, viktigare, a
 ## Så hänger det ihop
 
 ```
-cron  ──> tick.py (var 15:e min när en börs är öppen)
+launchd ─> tick.py (var 15:e min när en börs är öppen)
             hämtar kurser, nyheter, insyn, makro
             fyller väntande order, kollar stopp, loggar triggers
             väcker en extra Claude-runda vid stark trigger (bot/wake.py)
@@ -28,7 +28,7 @@ Ingen människa behöver installera något för hand. Öppna Claude-appen på en
 ```text
 Sätt upp Yolobot åt mig från https://github.com/ErikKarlkvist/montyolose.
 Klona repot hit, läs CLAUDE.md och följ sedan docs/setup.md steg för steg:
-installera, kör första ticken, byt sökvägar till den här mappen, lägg in cron,
+installera, kör första ticken, byt sökvägar till den här mappen, schemalägg ticken,
 publicera en egen panel som artefakt och schemalägg beslutsrundorna.
 Fråga mig bara där setup.md säger att du ska fråga.
 ```
@@ -37,7 +37,7 @@ Claude gör resten och svarar med länken till din egen panel. Det tar några mi
 
 Bra att veta:
 - **[docs/setup.md](docs/setup.md)** är instruktionerna Claude följer. Läs den om du vill veta exakt vad som händer.
-- **[CLAUDE.md](CLAUDE.md)** är spelets regler och kommandon för Claude.
+- **[CLAUDE.md](CLAUDE.md)** är experimentets regler och kommandon för Claude.
 - **[docs/beslutsrunda.md](docs/beslutsrunda.md)** är prompten för de schemalagda rundorna.
 - Datorn måste vara vaken under börstid. På en Mac håller `caffeinate -s` den vaken så länge laddaren sitter i.
 - Panelen körs i en låst ram och kan inte hämta data utifrån. Den uppdateras när Claude publicerar den, alltså vid varje runda.
@@ -63,6 +63,15 @@ Boten startar med 30 stora svenska och 20 stora amerikanska bolag (`SEED_SE`, `S
 
 Order fylls vid nästa tick när marknaden är öppen, med 0,05 % slippage, Avanza Mini-courtage och 0,25 % växling för USA. Riskreglerna i `bot/config.py` stoppar order som bryter mot dem.
 
+## Tester
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest
+```
+
+Testerna körs utan nätverk och i en tillfällig datamapp, så de rör aldrig portföljen. De täcker bokföring och avgifter, riskreglerna, bevakningslistan, botens repliker, öppettider och helgdagar, hela kedjan från tick till `data.json` med falsk kursdata, och panelen i alla fyra teman i en riktig webbläsare. GitHub Actions kör dem vid varje push, och `git config core.hooksPath .githooks` kör dem före varje commit lokalt.
+
 ## Filer
 
 | Fil | Vad |
@@ -77,6 +86,7 @@ Order fylls vid nästa tick när marknaden är öppen, med 0,05 % slippage, Avan
 | `CLAUDE.md` | Instruktioner till Claude: regler, kommandon, hur panelen uppdateras |
 | `STRATEGY.md` | Gällande strategi |
 | `FEATURE_REQUESTS.md` | Önskelista |
+| `tests/` | Testerna (pytest och Playwright) |
 | `docs/setup.md` | Uppsättningen som Claude följer |
 | `docs/beslutsrunda.md` | Prompten för den schemalagda beslutsrundan |
 | `lekstugan.html` | Tidig skiss av systemet och budgetnivåerna |

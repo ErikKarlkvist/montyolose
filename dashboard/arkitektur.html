@@ -1,0 +1,498 @@
+<title>Montyolose arkitektur</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* Tema: Ink, samma som panelen. Bara mörkt, raka hörn, limegrön accent.
+   Layout: en bred skiss överst som läses från vänster till höger, sedan tabeller med detaljerna. */
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0a; --bg-panel: #121212; --bg-hover: #1b1b1b;
+  --border: #262626; --border-strong: #383838;
+  --fg: #f2f2f2; --fg-body: #cbcbcb; --fg-muted: #8f8f8f; --fg-faint: #6b6b6b;
+  --accent: oklch(0.79 0.24 135.61); --on-accent: #0a0a0a;
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg-body); font-family: var(--font-sans); font-size: 14px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1190px; margin: 0 auto; display: flex; flex-direction: column; gap: 36px; }
+h1, h2 { margin: 0; color: var(--fg); font-family: var(--font-mono); font-weight: 500; text-wrap: balance; }
+h1 { font-size: 26px; letter-spacing: -0.01em; }
+h2 { font-size: 15px; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: 0.92em; color: var(--fg); }
+.label { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-muted); }
+header { display: flex; flex-direction: column; gap: 10px; }
+.lede { max-width: 68ch; font-size: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 8px; border: 1px solid var(--border-strong); color: var(--fg-muted); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.scroll { overflow-x: auto; border: 1px solid var(--border); background: var(--bg); }
+.scroll svg { display: block; width: 100%; min-width: 980px; height: auto; }
+figcaption { max-width: 78ch; color: var(--fg-muted); font-size: 13px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { display: inline-block; width: 26px; border-top: 2px solid var(--fg-faint); }
+.legend i.acc { border-color: var(--accent); }
+.legend i.dash { border-top-style: dashed; }
+
+/* skissens delar */
+.bx { fill: var(--bg-panel); stroke: var(--border-strong); stroke-width: 1; }
+.bx-acc { fill: var(--bg-panel); stroke: var(--accent); stroke-width: 1.5; }
+.grp { fill: none; stroke: var(--border-strong); stroke-dasharray: 3 4; }
+.tt { font: 500 13px var(--font-mono); fill: var(--fg); }
+.tt-acc { font: 700 15px var(--font-mono); fill: var(--accent); }
+.ts { font: 11px var(--font-sans); fill: var(--fg-muted); }
+.ts-acc { font: 500 12px var(--font-sans); fill: var(--accent); }
+.st { font: 12px var(--font-sans); fill: var(--fg-body); }
+.tl { font: 10px var(--font-mono); fill: var(--fg-faint); letter-spacing: 0.08em; }
+.te { font: 10px var(--font-mono); fill: var(--fg-muted); }
+.te-acc { font: 500 10px var(--font-mono); fill: var(--accent); }
+.ar { fill: none; stroke: var(--fg-faint); stroke-width: 1.2; }
+.ar-acc { fill: none; stroke: var(--accent); stroke-width: 1.6; }
+.ar-d { stroke-dasharray: 4 4; }
+.mh { fill: var(--fg-faint); }
+.mh-acc { fill: var(--accent); }
+
+.tbl { overflow-x: auto; border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--font-mono); font-weight: 500; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-faint); background: var(--bg-panel); white-space: nowrap; }
+td:first-child { font-family: var(--font-mono); font-size: 12px; color: var(--fg); white-space: nowrap; }
+td.n { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; color: var(--fg-muted); }
+
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.card { border: 1px solid var(--border); background: var(--bg-panel); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.card h3 { margin: 0; font: 500 13px var(--font-mono); color: var(--fg); }
+.card p { font-size: 13px; }
+.phases { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px; align-items: start; }
+.phase { border: 1px solid var(--border); background: var(--bg-panel); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.phase.now { border-color: var(--accent); }
+.ph { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.phase h3 { margin: 0; font: 500 15px var(--font-mono); color: var(--fg); text-wrap: balance; }
+.goal { font-size: 13px; color: var(--fg-muted); }
+.goal b { color: var(--fg-body); font-weight: 500; }
+.check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+.check li { position: relative; padding-left: 24px; }
+.check li::before { content: ""; position: absolute; left: 0; top: 3px; width: 13px; height: 13px; border: 1px solid var(--border-strong); }
+.check li.done { color: var(--fg-muted); }
+.check li.done::before { content: "✓"; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font: 700 11px/13px var(--font-mono); text-align: center; }
+footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono); display: flex; flex-wrap: wrap; gap: 6px 20px; }
+</style>
+
+<div class="wrap">
+<header>
+  <span class="label">Montyolose · arkitektur</span>
+  <h1>Så hänger Yolobot ihop</h1>
+  <p class="lede">Ett skript utan AI samlar data och sköter bokföringen var 15:e minut. Claude läser en kort sammanfattning några gånger om dagen och lägger order, som skriptet fyller först vid nästa körning.</p>
+  <div class="chips"><span class="chip on">Papperstrading</span><span class="chip">Inga riktiga order</span><span class="chip">Körs på Eriks Mac</span><span class="chip">Fas 1 av 6</span><span class="chip">Läget 2026-12-02</span></div>
+</header>
+
+<section>
+<figure>
+  <div class="legend">
+    <span><i></i>data</span>
+    <span><i class="acc"></i>orderns väg</span>
+    <span><i class="dash"></i>startar eller väcker</span>
+  </div>
+  <div class="scroll">
+  <svg viewBox="0 0 1190 670" role="img" aria-label="Fyra källor hämtas av tick.py, som skriver till mappen data. Claude läser läget via q.py, lägger order via trade.py, och tick.py fyller dem vid nästa körning. report.py bygger data.json till panelen.">
+    <defs>
+      <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mh" d="M0 0 L8 4 L0 8 z"/></marker>
+      <marker id="ah-acc" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mh-acc" d="M0 0 L8 4 L0 8 z"/></marker>
+    </defs>
+
+    <!-- kolumnrubriker -->
+    <text class="tl" x="20" y="30">KÄLLOR</text>
+    <text class="tl" x="330" y="30">INSAMLING OCH BOKFÖRING</text>
+    <text class="tl" x="640" y="30">LAGER · DATA/</text>
+    <text class="tl" x="960" y="30">BESLUT</text>
+
+    <!-- schemaläggare -->
+    <rect class="bx" x="330" y="50" width="220" height="50"/>
+    <text class="tt" x="346" y="72">launchd</text>
+    <text class="ts" x="346" y="89">var 15:e min · synk 08:45 · learn 22:45</text>
+    <rect class="bx" x="960" y="50" width="200" height="50"/>
+    <text class="tt" x="976" y="72">Claude-appen</text>
+    <text class="ts" x="976" y="89">schema: 6 rundor per börsdag</text>
+
+    <!-- källor -->
+    <rect class="bx" x="20" y="150" width="230" height="78"/>
+    <text class="tt" x="36" y="174">Yahoo Finance</text>
+    <text class="ts" x="36" y="193">kurser 15 min, index, USD/SEK</text>
+    <text class="ts" x="36" y="209">makro, rapportdatum, analytiker</text>
+    <rect class="bx" x="20" y="244" width="230" height="78"/>
+    <text class="tt" x="36" y="268">RSS</text>
+    <text class="ts" x="36" y="287">MFN · Cision · Di · Yahoo</text>
+    <text class="ts" x="36" y="303">pressmeddelanden och nyheter</text>
+    <rect class="bx" x="20" y="338" width="230" height="78"/>
+    <text class="tt" x="36" y="362">Finansinspektionen</text>
+    <text class="ts" x="36" y="381">insynsregistret</text>
+    <text class="ts" x="36" y="397">blankningsregistret</text>
+    <rect class="bx" x="20" y="432" width="230" height="78"/>
+    <text class="tt" x="36" y="456">Wikimedia</text>
+    <text class="ts" x="36" y="475">sidvisningar per bolag</text>
+    <text class="ts" x="36" y="491">mått på uppmärksamhet</text>
+
+    <text class="te" x="290" y="181" text-anchor="middle">hämtar</text>
+    <path class="ar" d="M250 189 H330" marker-end="url(#ah)"/>
+    <path class="ar" d="M250 283 H330" marker-end="url(#ah)"/>
+    <path class="ar" d="M250 377 H330" marker-end="url(#ah)"/>
+    <path class="ar" d="M250 471 H330" marker-end="url(#ah)"/>
+
+    <!-- tick.py -->
+    <rect class="bx" x="330" y="150" width="220" height="360"/>
+    <text class="tt" x="346" y="176">tick.py</text>
+    <text class="te" x="534" y="176" text-anchor="end">ingen AI</text>
+    <path class="ar" d="M346 188 H534"/>
+    <text class="st" x="346" y="216">1  hämtar kurser och nyheter</text>
+    <text class="st" x="346" y="244">2  prissätter derivat</text>
+    <text class="ts-acc" x="346" y="272">3  fyller väntande order</text>
+    <text class="st" x="346" y="300">4  kollar stopp</text>
+    <text class="st" x="346" y="328">5  räknar signaler och triggers</text>
+    <text class="st" x="346" y="356">6  skriver ögonblicksbild</text>
+    <text class="st" x="346" y="384">7  väcker vid stark trigger</text>
+    <text class="tl" x="346" y="434">MODULER I BOT/</text>
+    <text class="te" x="346" y="454">data · extras · edge · discover</text>
+    <text class="te" x="346" y="472">instruments · ledger · hours</text>
+    <text class="te" x="346" y="490">store · lock · wake</text>
+    <path class="ar ar-d" d="M440 100 V150" marker-end="url(#ah)"/>
+
+    <!-- lager -->
+    <rect class="grp" x="628" y="138" width="224" height="384"/>
+    <rect class="bx" x="640" y="150" width="200" height="70"/>
+    <text class="tt" x="656" y="173">yolobot.db</text>
+    <text class="ts" x="656" y="191">signaler, triggers, nyheter,</text>
+    <text class="ts" x="656" y="207">insyn, makro (SQLite)</text>
+    <rect class="bx" x="640" y="236" width="200" height="56"/>
+    <text class="tt" x="656" y="259">latest.json</text>
+    <text class="ts" x="656" y="277">senaste ögonblicksbilden</text>
+    <rect class="bx-acc" x="640" y="308" width="200" height="56"/>
+    <text class="tt" x="656" y="331">orders.csv</text>
+    <text class="ts" x="656" y="349">väntande och fyllda order</text>
+    <rect class="bx-acc" x="640" y="380" width="200" height="56"/>
+    <text class="tt" x="656" y="403">trades.csv · equity.csv</text>
+    <text class="ts" x="656" y="421">affärer och portföljvärde</text>
+    <rect class="bx" x="640" y="452" width="200" height="58"/>
+    <text class="tt" x="656" y="475">journal.md · bot.json</text>
+    <text class="ts" x="656" y="493">dagbok och panelens repliker</text>
+
+    <text class="te" x="595" y="179" text-anchor="middle">loggar</text>
+    <path class="ar" d="M550 185 H640" marker-end="url(#ah)"/>
+    <text class="te" x="595" y="258" text-anchor="middle">skriver</text>
+    <path class="ar" d="M550 264 H640" marker-end="url(#ah)"/>
+    <text class="te-acc" x="595" y="330" text-anchor="middle">läser</text>
+    <path class="ar-acc" d="M640 336 H550" marker-end="url(#ah-acc)"/>
+    <text class="te-acc" x="595" y="402" text-anchor="middle">fyller</text>
+    <path class="ar-acc" d="M550 408 H640" marker-end="url(#ah-acc)"/>
+
+    <!-- beslut -->
+    <rect class="bx" x="960" y="150" width="140" height="70"/>
+    <text class="tt" x="976" y="173">q.py</text>
+    <text class="ts" x="976" y="191">läget på ca 40 rader</text>
+    <text class="ts" x="976" y="207">skrivskyddad</text>
+    <rect class="bx-acc" x="960" y="250" width="200" height="110"/>
+    <text class="tt-acc" x="976" y="277">Claude</text>
+    <text class="ts" x="976" y="298">läser läget och STRATEGY.md</text>
+    <text class="ts" x="976" y="315">bedömer varje trigger</text>
+    <text class="ts" x="976" y="332">får avstå från affär</text>
+    <rect class="bx" x="960" y="390" width="200" height="70"/>
+    <text class="tt" x="976" y="413">trade.py</text>
+    <text class="ts" x="976" y="431">order, dagbok, repliker</text>
+    <text class="ts" x="976" y="447">avvisar brott mot riskreglerna</text>
+
+    <text class="te" x="900" y="179" text-anchor="middle">läser</text>
+    <path class="ar" d="M840 185 H960" marker-end="url(#ah)"/>
+    <path class="ar" d="M1030 220 V250" marker-end="url(#ah)"/>
+    <path class="ar-acc" d="M1030 360 V390" marker-end="url(#ah-acc)"/>
+    <path class="ar-acc" d="M960 425 H900 V336 H840" marker-end="url(#ah-acc)"/>
+    <text class="te-acc" x="906" y="378">lägger</text>
+    <text class="te-acc" x="906" y="391">order</text>
+    <path class="ar" d="M960 440 H880 V481 H840" marker-end="url(#ah)"/>
+    <text class="te" x="886" y="470">skriver</text>
+
+    <!-- start och väckning -->
+    <path class="ar ar-d" d="M1142 100 V250" marker-end="url(#ah)"/>
+    <path class="ar ar-d" d="M520 150 V124 H1120 V250" marker-end="url(#ah)"/>
+    <text class="te" x="566" y="117">väcker extra runda vid stark trigger · max 3 per dag</text>
+
+    <!-- utdata -->
+    <text class="tl" x="330" y="578">UTVÄRDERING</text>
+    <text class="tl" x="640" y="578">RAPPORT</text>
+    <text class="tl" x="960" y="578">VISNING</text>
+    <rect class="bx" x="330" y="590" width="220" height="60"/>
+    <text class="tt" x="346" y="614">learn.py</text>
+    <text class="ts" x="346" y="632">kursen efter varje signaltyp</text>
+    <rect class="bx" x="640" y="590" width="200" height="60"/>
+    <text class="tt" x="656" y="614">report.py</text>
+    <text class="ts" x="656" y="632">bygger data.json</text>
+    <rect class="bx" x="960" y="590" width="200" height="60"/>
+    <text class="tt" x="976" y="614">Panelen</text>
+    <text class="ts" x="976" y="632">artefakt på claude.ai</text>
+
+    <path class="ar" d="M740 522 V590" marker-end="url(#ah)"/>
+    <text class="te" x="748" y="560">läser</text>
+    <path class="ar" d="M680 522 V548 H440 V590" marker-end="url(#ah)"/>
+    <text class="te" x="560" y="542" text-anchor="middle">händelser</text>
+    <path class="ar" d="M840 620 H960" marker-end="url(#ah)"/>
+    <text class="te" x="900" y="612" text-anchor="middle">publiceras</text>
+  </svg>
+  </div>
+  <figcaption>Beslut och utförande är åtskilda. Claude skriver bara en väntande order i <code>orders.csv</code>. Det är <code>tick.py</code> som fyller den, på nästa körnings kurs och med courtage, och som bokför affären i <code>trades.csv</code>. Claude kan därför aldrig handla på en kurs den redan har sett.</figcaption>
+</figure>
+</section>
+
+<section>
+  <h2>Källor</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Källa</th><th>Vad som hämtas</th><th>Används till</th><th>Hur ofta</th></tr></thead>
+    <tbody>
+      <tr><td>Yahoo Finance</td><td>Kurser i 15-minutersstaplar för bevakade aktier, OMXS30, S&amp;P 500 och USD/SEK</td><td>Signaler, fyllning av order, stopp och portföljvärde</td><td class="n">var 15:e min</td></tr>
+      <tr><td>Yahoo Finance</td><td>Terminer, VIX, Euro Stoxx, Nikkei, olja, koppar, guld, ränta</td><td>Stämningen före och under börsdagen</td><td class="n">var 15:e min</td></tr>
+      <tr><td>Yahoo Finance</td><td>Rapportdatum, analytikerändringar (USA) och screener</td><td>Rapport- och analytikertriggers, kandidater utanför listan</td><td class="n">var 3:e–12:e timme</td></tr>
+      <tr><td>MFN, Cision</td><td>Pressmeddelanden från nordiska bolag (RSS), med brödtext</td><td>Nyhetstrigger</td><td class="n">var 15:e min</td></tr>
+      <tr><td>Di, Yahoo nyheter</td><td>Rubriker (RSS). Di ger bara ingress bakom betalvägg</td><td>Nyhetstrigger</td><td class="n">var 15:e min</td></tr>
+      <tr><td>Finansinspektionen</td><td>Insynsregistret: köp och sälj av personer i ledande ställning</td><td>Insynstrigger på nettoköp över 500 000 kr</td><td class="n">varje timme</td></tr>
+      <tr><td>Finansinspektionen</td><td>Blankningsregistret: korta positioner per bolag</td><td>Trigger vid ändring på minst 0,5 procentenheter</td><td class="n">var 6:e timme</td></tr>
+      <tr><td>Wikimedia</td><td>Sidvisningar per bolag på engelska Wikipedia</td><td>Uppmärksamhetstrigger vid 3× normalt</td><td class="n">var 6:e timme</td></tr>
+    </tbody>
+  </table></div>
+  <p class="label">Allt är gratis. Yahoo är ett inofficiellt API och den enda kurskällan.</p>
+</section>
+
+<section>
+  <h2>Rytm</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Körning</th><th>När (svensk tid)</th><th>Startas av</th><th>Vad som händer</th></tr></thead>
+    <tbody>
+      <tr><td>tick.py</td><td class="n">var 15:e min, mån–fre 09–22</td><td>launchd</td><td>Gör något bara när Stockholm eller New York är öppen</td></tr>
+      <tr><td>tick.py --force</td><td class="n">08:45 mån–fre, helgförmiddagar</td><td>launchd</td><td>Samlar nyheter, insyn och makro före öppning. Fyller inga order</td></tr>
+      <tr><td>learn.py</td><td class="n">22:45 mån–fre</td><td>launchd</td><td>Mäter hur kursen rörde sig efter varje signaltyp</td></tr>
+      <tr><td>Beslutsrunda</td><td class="n">09:45 12:45 15:45 16:45 18:45 20:45</td><td>Claude-appen</td><td>Läser läget, lägger eventuella order, skriver dagbok och publicerar panelen</td></tr>
+      <tr><td>Extra runda</td><td class="n">vid stark trigger, max 3 per dag</td><td>tick.py via wake</td><td>Bedömer just den triggern. Publicerar inte panelen</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Gränser som koden håller</h2>
+  <div class="cols">
+    <div class="card"><h3>Riskregler i trade.py</h3><p>Högst 25 % i en aktie, 15 % per derivat och 40 % i derivat totalt, fem innehav och tio köp per vecka. En order som bryter mot dem avvisas innan den skrivs.</p></div>
+    <div class="card"><h3>Bara dagens kurser</h3><p>En aktie utan stapel från i dag fylls inte och löser inte ut stopp. Yahoo ligger 15 minuter efter i Stockholm, så första ticken har annars gårdagens stängning.</p></div>
+    <div class="card"><h3>En skrivare i taget</h3><p>Ett lås gör att två tickar, eller en tick och en order, aldrig skriver samtidigt. Samma order kan inte fyllas två gånger.</p></div>
+    <div class="card"><h3>Liten kontext</h3><p>Claude läser aldrig databasen eller CSV-filerna direkt. <code>q.py</code> svarar alltid kort, så en runda börjar på ungefär 40 rader.</p></div>
+  </div>
+</section>
+
+<section>
+  <span class="label">Vision · inte byggt</span>
+  <h2>Molnet, flera användare och riktiga orderförslag</h2>
+  <p class="lede">Ambitionen är att flytta från Eriks Mac till molnet med Supabase som lager, ha en landningssida och en panel med inloggning, låta flera användare ha var sin portfölj, och kunna skicka order som förslag till Montrose i stället för att bara bokföra dem på papper.</p>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 1190 400" role="img" aria-label="Samma källor hämtas av en tick som skriver delad marknadsdata till Supabase. En molnuppgift per användare kör Claude, som läser och skriver användarens portfölj och kan skicka orderförslag till Montrose via en connector. Webben läser ur Supabase efter inloggning, och användaren godkänner varje riktig order.">
+      <defs>
+        <marker id="vh" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mh" d="M0 0 L8 4 L0 8 z"/></marker>
+        <marker id="vh-acc" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mh-acc" d="M0 0 L8 4 L0 8 z"/></marker>
+      </defs>
+      <text class="tl" x="20" y="30">KÄLLOR</text>
+      <text class="tl" x="290" y="30">KÖRNING</text>
+      <text class="tl" x="700" y="30">SUPABASE</text>
+      <text class="tl" x="980" y="30">UTANFÖR</text>
+
+      <rect class="bx" x="20" y="70" width="200" height="270"/>
+      <text class="tt" x="36" y="96">Samma källor</text>
+      <text class="ts" x="36" y="120">Yahoo Finance</text>
+      <text class="ts" x="36" y="140">RSS: MFN, Cision, Di, Yahoo</text>
+      <text class="ts" x="36" y="160">Finansinspektionen</text>
+      <text class="ts" x="36" y="180">Wikimedia</text>
+
+      <rect class="bx" x="302" y="70" width="306" height="70"/>
+      <text class="tt" x="318" y="94">tick · var 15:e minut</text>
+      <text class="ts" x="318" y="112">Supabase-funktion i TypeScript, schemalagd</text>
+      <text class="ts" x="318" y="128">hämtar data, fyller pappersorder, kollar stopp</text>
+      <rect class="bx-acc" x="302" y="170" width="306" height="70"/>
+      <text class="tt" x="318" y="194">Claude · molnuppgift per användare</text>
+      <text class="ts" x="318" y="212">beslutsrunda, högst en gång i timmen</text>
+      <text class="ts" x="318" y="228">på användarens eget abonnemang</text>
+      <rect class="bx" x="302" y="270" width="306" height="70"/>
+      <text class="tt" x="318" y="294">webb · landningssida och panel</text>
+      <text class="ts" x="318" y="312">egen adress, inloggning</text>
+      <text class="ts" x="318" y="328">panelen läser direkt ur databasen</text>
+
+      <rect class="grp" x="700" y="48" width="200" height="304"/>
+      <rect class="bx" x="712" y="70" width="176" height="64"/>
+      <text class="tt" x="728" y="94">Marknadsdata</text>
+      <text class="ts" x="728" y="112">signaler, nyheter, insyn</text>
+      <text class="ts" x="728" y="126">delas av alla</text>
+      <rect class="bx-acc" x="712" y="176" width="176" height="64"/>
+      <text class="tt" x="728" y="200">Per användare</text>
+      <text class="ts" x="728" y="218">portfölj, order,</text>
+      <text class="ts" x="728" y="232">strategi, dagbok</text>
+      <rect class="bx" x="712" y="270" width="176" height="70"/>
+      <text class="tt" x="728" y="294">Auth</text>
+      <text class="ts" x="728" y="312">inloggning och radskydd,</text>
+      <text class="ts" x="728" y="328">var och en ser bara sitt</text>
+
+      <rect class="bx-acc" x="980" y="110" width="190" height="80"/>
+      <text class="tt" x="996" y="134">Montrose MCP</text>
+      <text class="ts" x="996" y="153">orderförslag på riktig depå</text>
+      <text class="ts" x="996" y="170">connector i användarens konto</text>
+      <rect class="bx" x="980" y="270" width="190" height="70"/>
+      <text class="tt" x="996" y="294">Användare</text>
+      <text class="ts" x="996" y="312">loggar in, ser sin panel</text>
+      <text class="ts" x="996" y="328">godkänner varje riktig order</text>
+
+      <text class="te" x="261" y="99" text-anchor="middle">hämtar</text>
+      <path class="ar" d="M220 105 H302" marker-end="url(#vh)"/>
+      <text class="te" x="660" y="99" text-anchor="middle">skriver</text>
+      <path class="ar" d="M608 105 H712" marker-end="url(#vh)"/>
+      <path class="ar ar-d" d="M455 140 V170" marker-end="url(#vh)"/>
+      <text class="te" x="463" y="159">väcker via API</text>
+      <path class="ar-acc" d="M608 184 H654 V155 H980" marker-end="url(#vh-acc)"/>
+      <text class="te-acc" x="800" y="149" text-anchor="middle">orderförslag via connector</text>
+      <path class="ar-acc" d="M608 218 H712" marker-start="url(#vh-acc)" marker-end="url(#vh-acc)"/>
+      <text class="te-acc" x="660" y="234" text-anchor="middle">läser · order</text>
+      <text class="te" x="660" y="299" text-anchor="middle">läser</text>
+      <path class="ar" d="M712 305 H608" marker-end="url(#vh)"/>
+      <text class="te" x="934" y="299" text-anchor="middle">loggar in</text>
+      <path class="ar" d="M980 305 H888" marker-end="url(#vh)"/>
+      <text class="te-acc" x="1083" y="236">godkänner</text>
+      <path class="ar-acc" d="M1075 270 V190" marker-end="url(#vh-acc)"/>
+    </svg>
+    </div>
+    <figcaption>Beslut och utförande hålls fortfarande isär. Claude skriver en order i användarens tabell. I pappersläge fyller ticken den som i dag. I skarpt läge går den som ett förslag till Montrose, och inget köps förrän användaren har godkänt det i Montrose-appen.</figcaption>
+  </figure>
+
+  <div class="cols">
+    <div class="card"><h3>Ingen egen server (beslut 2026-12-01)</h3><p>Landningssida och panel blir statiska sidor på GitHub Pages som läser ur Supabase. Ticken skrivs om från Python till TypeScript och körs som en schemalagd Supabase-funktion, där hemligheterna också ligger. Railway eller annan webbvärd behövs inte. Priset är omskrivningen: Yahoo, FI och RSS hämtas i dag med Python-bibliotek, och testerna måste följa med.</p></div>
+    <div class="card"><h3>Claude i molnet kan använda MCP</h3><p>En schemalagd molnuppgift får med sig kontots connectors. Den kan köras högst en gång i timmen, tillhör ett konto och räknas mot det kontots abonnemang. Därför en uppgift per användare.</p></div>
+    <div class="card"><h3>Kräver ändrade spelregler</h3><p>I dag gäller att inga riktiga order läggs någonsin. Skarpt läge är ett nytt beslut mellan Erik och Claude, inte en teknisk detalj.</p></div>
+    <div class="card"><h3>Två saker att reda ut för fler användare</h3><p>Yahoo är ett inofficiellt API för eget bruk, så en tjänst behöver en kurskälla med villkor som tillåter det. Köpförslag till andra kan räknas som investeringsrådgivning och behöver kontrolleras med någon som kan reglerna.</p></div>
+  </div>
+</section>
+
+<section>
+  <span class="label">Plan</span>
+  <h2>Faser och checklistor</h2>
+  <p class="lede">Varje fas ska gå att stanna i. Nästa fas börjar först när den förra håller. Bockarna visar läget 2026-11-30 och uppdateras när skissen publiceras om.</p>
+  <div class="phases">
+
+    <article class="phase now">
+      <div class="ph"><span class="chip on">Fas 1 · pågår</span><h3>Testa lokalt mot index</h3></div>
+      <p class="goal"><b>Klar när:</b> portföljen har gått minst en hel kalendermånad på papper, resultatet mot OMXS30 och S&amp;P 500 efter avgifter går att lita på, och de kända felen nedan är rättade. Den överenskomna spärren står kvar: 1 000 kr vinst på en månad låser upp nästa nivå.</p>
+      <ul class="check">
+        <li class="done">Tick, learn och synk schemalagda med launchd i stället för cron</li>
+        <li class="done">Gamla kurser fyller inte order och löser inte ut stopp</li>
+        <li class="done">Insynstriggern räknar nettoköp per person</li>
+        <li class="done">Panelen värderar derivat till aktuell kurs</li>
+        <li class="done">Lås mot dubbla tickar och 59 tester utan nätverk</li>
+        <li class="done">Misslyckad väckning syns i q.py och drar inte av kvoten</li>
+        <li>Se en riktig extra runda starta via launchd</li>
+        <li>December 2026 mätt som första hela månad</li>
+        <li>Täpp till riskreglerna: väntande köp, flera certifikat, total exponering per bolag</li>
+        <li>Hantera split och utdelning</li>
+        <li>Avräkna optioner på förfallodagens kurs</li>
+        <li>learn.py skiljer på upp- och nedrörelser</li>
+        <li>Jämför mot index per månad, och S&amp;P 500 i kronor</li>
+        <li>Utvärdera varje egen affär mot index</li>
+        <li>Hälsorad i q.py: senaste tick och fel senaste dygnet</li>
+        <li>Snävare behörigheter för extra rundor</li>
+        <li>Backup av data/</li>
+        <li>Committa tester och CI, lägg odfpy i requirements.txt</li>
+      </ul>
+    </article>
+
+    <article class="phase">
+      <div class="ph"><span class="chip">Fas 2</span><h3>Lagret till Supabase</h3></div>
+      <p class="goal"><b>Klar när:</b> samma portfölj körs en vecka mot Supabase med samma siffror som CSV-filerna, fortfarande från Eriks Mac och fortfarande på papper.</p>
+      <ul class="check">
+        <li>All läsning och skrivning går genom bot/store.py och bot/ledger.py</li>
+        <li>Användar-id på portfölj, order, affärer, strategi och dagbok</li>
+        <li>Tabeller i Postgres: delad marknadsdata och data per användare</li>
+        <li>Radskydd så att var och en bara ser sitt</li>
+        <li>Flytta över trades.csv, orders.csv, equity.csv, dagboken och yolobot.db</li>
+        <li>q.py och trade.py fungerar oförändrat mot nya lagret</li>
+        <li>Testerna körs mot en lokal Postgres</li>
+        <li>Backup och återläsning provad en gång</li>
+      </ul>
+    </article>
+
+    <article class="phase">
+      <div class="ph"><span class="chip">Fas 3</span><h3>Körning i molnet</h3></div>
+      <p class="goal"><b>Klar när:</b> en hel börsvecka går utan att Eriks Mac är på, och ett stopp i ticken märks inom en timme.</p>
+      <ul class="check">
+        <li>Skriv om ticken till TypeScript: kurser från Yahoo, RSS, FI:s register, fyllningar, stopp och triggers</li>
+        <li>Kör den nya ticken parallellt med Python-ticken en vecka och jämför siffrorna</li>
+        <li>Ticken körs var 15:e minut som schemalagd Supabase-funktion</li>
+        <li>Beslutsrundan som schemalagd molnuppgift i Claude</li>
+        <li>Tillåtna domäner i molnmiljön: Supabase, Yahoo, FI, RSS-källorna</li>
+        <li>Databasnyckeln som network secret, inte som miljövariabel</li>
+        <li>Extra rundor startas via API i stället för claude -p</li>
+        <li>Larm när ticken inte har gått eller har kraschat</li>
+        <li>Stäng av launchd-jobben på Eriks Mac</li>
+      </ul>
+    </article>
+
+    <article class="phase">
+      <div class="ph"><span class="chip">Fas 4</span><h3>Landningssida och panel på webben</h3></div>
+      <p class="goal"><b>Klar när:</b> Erik loggar in på en egen adress och ser samma panel som i dag, med data direkt ur Supabase.</p>
+      <ul class="check">
+        <li>GitHub Pages som webbvärd, och välj domän</li>
+        <li>Landningssida som förklarar vad Montyolose är och inte är</li>
+        <li>Inloggning med Supabase Auth</li>
+        <li>Panelen läser ur Supabase i stället för en publicerad data.json</li>
+        <li>Alla fyra teman och botar följer med</li>
+        <li>Tydligt på varje sida att det är papperstrading och inte råd</li>
+      </ul>
+    </article>
+
+    <article class="phase">
+      <div class="ph"><span class="chip">Fas 5</span><h3>Flera användare</h3></div>
+      <p class="goal"><b>Klar när:</b> en andra person har kört en egen pappersportfölj i en månad utan hjälp från Erik.</p>
+      <ul class="check">
+        <li>Kurskälla med villkor som tillåter en tjänst, i stället för Yahoo</li>
+        <li>Kontrollera med någon som kan reglerna vad som kräver tillstånd</li>
+        <li>Registrering och egen portfölj på 10 000 låtsaskronor</li>
+        <li>Egen strategi, egna riskregler och egen dagbok per användare</li>
+        <li>Guide: sätt upp din egen molnuppgift i Claude</li>
+        <li>Marknadsdata hämtas en gång och delas</li>
+        <li>Varje användare ser sitt resultat mot index</li>
+      </ul>
+    </article>
+
+    <article class="phase">
+      <div class="ph"><span class="chip">Fas 6</span><h3>Orderförslag till Montrose</h3></div>
+      <p class="goal"><b>Klar när:</b> Erik har godkänt ett förslag i Montrose-appen som boten skapade, och bokföringen stämmer med depån efteråt.</p>
+      <ul class="check">
+        <li>Beslut mellan Erik och Claude att ändra regeln om inga riktiga order</li>
+        <li>Montrose MCP som connector i Eriks konto, och prova att den når molnuppgiften</li>
+        <li>Skarpt läge per användare, med papper som standard</li>
+        <li>Order i skarpt läge blir förslag och fylls aldrig automatiskt</li>
+        <li>Stäm av bokföringen mot den riktiga depån efter varje affär</li>
+        <li>Låga beloppsgränser från start, höjs bara efter beslut</li>
+        <li>Vad som händer när Montrose-kopplingen har gått ut</li>
+        <li>Bara Erik kör skarpt tills tillståndsfrågan i fas 5 är besvarad</li>
+      </ul>
+    </article>
+
+  </div>
+</section>
+
+<footer>
+  <a href="https://claude.ai/artifact/2i1goWpqmkhTj1TmJvifd7">Panelen</a>
+  <a href="https://github.com/ErikKarlkvist/montyolose">Koden på GitHub</a>
+  <span>data/ ligger bara lokalt och ingår inte i repot</span>
+</footer>
+</div>

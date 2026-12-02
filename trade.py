@@ -15,12 +15,22 @@
   python trade.py bot "Portföljen 9 978 kr, månad −22 kr" "Plan: behåller BOL" "night|HODL 💎🙌" ...
                                                                       3–5 repliker till panelens maskot: status och strategi,
                                                                       högst ett meme (valfri effekt före |)
+  python trade.py tips "Titel|Varför det är intressant|länk eller nyhets-id" ...
+                                                                      1–6 lästips till listan under maskoten. Ersätter de gamla.
+  python trade.py tips clear                                          tömmer listan
+  python trade.py think "övervägde" "valde bort" "saknar"             rundans tankar till "Fråga boten" i panelen
+  python trade.py ask "fråga till boten"                              Erik frågar, nästa runda svarar (utan text: öppna frågor)
+  python trade.py answer <fråge-id> "svar"                            boten svarar på en fråga
 """
 import json
+import re
 import sys
 from datetime import datetime
+from urllib.parse import urlsplit
 
-from bot import config as C, hours, instruments as I, ledger as L, rotate, watchlist as W
+from contextlib import nullcontext
+
+from bot import config as C, hours, instruments as I, ledger as L, lock, rotate, store, watchlist as W
 
 JOURNAL = C.DATA / "journal.md"
 
@@ -57,9 +67,19 @@ def resolve_underlying(u):
     sys.exit(f"Nej: okänd underliggande {u}")
 
 
-def deriv_exposure(pos, prices):
+def deriv_exposure(pos, prices, fx=None):
+    """Derivat som ägs plus väntande derivatköp, i kr."""
     reg = I.load()
-    return sum(p["qty"] * prices.get(t, p["avg_local"]) for t, p in pos.items() if t in reg)
+    held = sum(p["qty"] * prices.get(t, p["avg_local"]) for t, p in pos.items() if t in reg)
+    pending = 0.0
+    for o in L.orders():
+        if o["status"] == "väntar" and o["side"] == "KÖP" and o["ticker"] in reg:
+            if o.get("amount"):
+                pending += float(o["amount"])
+            else:   # optioner: antal kontrakt × teoretisk premie
+                q = prices.get(o["ticker"]) or I.quote(o["ticker"], reg[o["ticker"]], prices, fx or {}) or 0
+                pending += int(o["qty"] or 0) * q
+    return held + pending
 
 
 def common_checks(tk, cash, pos, eq, pending_cost, cost):
@@ -79,7 +99,7 @@ def deriv_order(iid, qty, amount, est_cost, reason):
     pending_cost = pending_buys(prices, fx)
     if est_cost > eq * C.MAX_DERIV_PCT:
         sys.exit(f"Nej: {est_cost:.0f} kr > {C.MAX_DERIV_PCT:.0%} av {eq:.0f} kr för en derivatposition")
-    if deriv_exposure(pos, prices) + est_cost > eq * C.MAX_DERIV_TOTAL:
+    if deriv_exposure(pos, prices, fx) + est_cost > eq * C.MAX_DERIV_TOTAL:
         sys.exit(f"Nej: derivat totalt skulle överstiga {C.MAX_DERIV_TOTAL:.0%} av portföljen")
     common_checks(iid, cash, pos, eq, pending_cost, est_cost * 1.01)
     spec = I.get(iid)
@@ -174,6 +194,116 @@ def bot(lines):
     block = {"written": now.isoformat(), "next_check": hours.next_round(now).isoformat(), "lines": out}
     BOT.write_text(json.dumps(block, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"bot.json: {len(out)} repliker, nästa koll {block['next_check'][:16].replace('T', ' ')}")
+
+
+TIPS = C.DATA / "tips.json"
+TIPS_MAX, TIP_TITLE, TIP_WHY = 6, 60, 160
+
+
+def tips(items):
+    """Skriver lästipsen under maskoten (data/tips.json) som report.py lägger i data.json. Varje körning ersätter listan.
+    Ett tips är "Titel|Varför det är intressant|länk", där länken är en http(s)-adress eller ett nyhets-id från q.py news."""
+    if items == ["clear"]:
+        items = []
+    elif not 1 <= len(items) <= TIPS_MAX:
+        sys.exit(f"Skriv 1–{TIPS_MAX} tips (eller 'clear'), fick {len(items)}.")
+    out = []
+    for raw in items:
+        title, _, rest = raw.partition("|")
+        why, sep, link = rest.rpartition("|")
+        title, why, link = " ".join(title.split()), " ".join(why.split()), link.strip()
+        if not (sep and title and why and link):
+            sys.exit(f'Ett tips skrivs "Titel|Varför det är intressant|länk": {raw}')
+        if len(title) > TIP_TITLE:
+            sys.exit(f"För lång titel ({len(title)} tecken, max {TIP_TITLE}): {title}")
+        if len(why) > TIP_WHY:
+            sys.exit(f"För lång beskrivning ({len(why)} tecken, max {TIP_WHY}): {why}")
+        if re.fullmatch(r"[0-9a-f]{10}", link):                    # nyhets-id: länken hämtas ur databasen
+            r = store.connect().execute("SELECT link FROM news WHERE id=?", (link,)).fetchone()
+            if not r:
+                sys.exit(f"Hittade ingen nyhet med id {link}")
+            link = r["link"]
+        u = urlsplit(link)
+        if u.scheme not in ("http", "https") or not u.hostname or any(c.isspace() for c in link):
+            sys.exit(f"Länken måste vara en http(s)-adress eller ett nyhets-id: {link}")
+        out.append({"title": title, "why": why, "url": link, "site": u.hostname.removeprefix("www.")})
+    block = {"written": datetime.now(C.TZ).replace(microsecond=0).isoformat(), "tips": out}
+    TIPS.write_text(json.dumps(block, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"tips.json: {len(out)} tips")
+
+
+TALK = C.DATA / "talk.json"
+THINK_MAX, ASK_MAX, ANSWER_MAX, ASK_OPEN, TALK_KEEP = 240, 200, 400, 5, 8
+
+
+def _talk():
+    try:
+        return json.loads(TALK.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _talk_save(t):
+    C.DATA.mkdir(exist_ok=True)
+    TALK.write_text(json.dumps(t, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _stamp():
+    return datetime.now(C.TZ).replace(microsecond=0).isoformat()
+
+
+def _text(raw, limit, what):
+    text = " ".join(str(raw).split())
+    if not text:
+        sys.exit(f"Tom text: {what}")
+    if len(text) > limit:
+        sys.exit(f"För lång text ({len(text)} tecken, max {limit}): {what}")
+    return text
+
+
+def think(parts):
+    """Rundans tankar till "Fråga boten" i panelen (data/talk.json): vad jag övervägde, vad jag valde bort och varför,
+    och vilken funktion eller data jag saknade mest. Varje körning ersätter de förra tankarna."""
+    if len(parts) != 3:
+        sys.exit('Skriv tre texter: think "övervägde" "valde bort" "saknar"')
+    keys = ("considered", "rejected", "wish")
+    t = _talk()
+    t["thoughts"] = {"written": _stamp(), **{k: _text(v, THINK_MAX, k) for k, v in zip(keys, parts)}}
+    _talk_save(t)
+    print("talk.json: tankarna är sparade")
+
+
+def ask(parts):
+    """Erik ställer en fråga till boten. Nästa runda svarar med answer. Utan text: lista öppna frågor."""
+    t = _talk()
+    qs = t.setdefault("questions", [])
+    opened = [q for q in qs if not q.get("a")]
+    if not parts:
+        print("\n".join(f"[{q['id']}] {q['asked'][:16].replace('T', ' ')} {q['q']}" for q in opened) or "Inga öppna frågor.")
+        return
+    text = _text(" ".join(parts), ASK_MAX, "frågan")
+    if len(opened) >= ASK_OPEN:
+        sys.exit(f"Det finns redan {ASK_OPEN} obesvarade frågor. Vänta på nästa runda.")
+    qid = max([q["id"] for q in qs], default=0) + 1
+    qs.append({"id": qid, "asked": _stamp(), "q": text})
+    while len(qs) > TALK_KEEP:                       # de äldsta besvarade frågorna faller bort, öppna ligger kvar
+        old = next((q for q in qs if q.get("a")), None)
+        if old is None:
+            break
+        qs.remove(old)
+    _talk_save(t)
+    print(f"talk.json: fråga {qid} väntar på nästa runda")
+
+
+def answer(qid, text):
+    """Boten svarar på en fråga från ask. Svaret syns under frågan i panelen."""
+    t = _talk()
+    q = next((q for q in t.get("questions", []) if str(q["id"]) == str(qid)), None)
+    if q is None:
+        sys.exit(f"Hittade ingen fråga med id {qid}")
+    q["a"], q["answered"] = _text(text, ANSWER_MAX, "svaret"), _stamp()
+    _talk_save(t)
+    print(f"talk.json: fråga {q['id']} är besvarad")
 
 
 def buy(tk, qty, reason):
@@ -283,23 +413,33 @@ if __name__ == "__main__":
     if not a:
         sys.exit(__doc__)
     cmd = a[0]
-    if cmd == "buy":
-        buy(a[1], int(a[2]), a[3])
-    elif cmd == "cert":
-        cert(a[1], a[2], a[3], a[4], a[5])
-    elif cmd == "mini":
-        mini(a[1], a[2], a[3], a[4], a[5])
-    elif cmd == "option":
-        option(a[1], a[2], a[3], a[4], a[5], a[6])
-    elif cmd == "sell":
-        sell(a[1], a[2], a[3])
-    elif cmd == "cancel":
-        cancel(a[1])
-    elif cmd == "note":
-        note(a[1])
-    elif cmd == "bot":
-        bot(a[1:])
-    elif cmd == "watch":
-        watch(a[1:])
-    else:
-        status()
+    # order får inte läggas mitt i en tick som fyller och skriver om orders.csv
+    with lock.held() if cmd in ("buy", "cert", "mini", "option", "sell", "cancel") else nullcontext():
+        if cmd == "buy":
+            buy(a[1], int(a[2]), a[3])
+        elif cmd == "cert":
+            cert(a[1], a[2], a[3], a[4], a[5])
+        elif cmd == "mini":
+            mini(a[1], a[2], a[3], a[4], a[5])
+        elif cmd == "option":
+            option(a[1], a[2], a[3], a[4], a[5], a[6])
+        elif cmd == "sell":
+            sell(a[1], a[2], a[3])
+        elif cmd == "cancel":
+            cancel(a[1])
+        elif cmd == "note":
+            note(a[1])
+        elif cmd == "bot":
+            bot(a[1:])
+        elif cmd == "tips":
+            tips(a[1:])
+        elif cmd == "think":
+            think(a[1:])
+        elif cmd == "ask":
+            ask(a[1:])
+        elif cmd == "answer":
+            answer(a[1], a[2])
+        elif cmd == "watch":
+            watch(a[1:])
+        else:
+            status()

@@ -1,0 +1,175 @@
+"""Röktest av panelen: laddar dashboard/index.html med en data.json från testkedjan i alla fyra teman.
+Failar på JavaScript-fel och på att något av det viktigaste saknas. Skärmdumpar hamnar i tests/screenshots/.
+Kräver Playwright och Chrome (finns på GitHub Actions ubuntu-latest). Hoppas annars över."""
+import functools
+import http.server
+import json
+import shutil
+import threading
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+import report
+import tick
+from bot import config as C, ledger as L
+
+sync_api = pytest.importorskip("playwright.sync_api")
+SHOTS = Path(__file__).parent / "screenshots"
+SKINS = ["terminal", "pixel", "klot", "rose"]
+
+
+@pytest.fixture
+def site(offline, tmp_path, monkeypatch):
+    offline["BOL.ST"] = 480.0
+    L.add_order("BOL.ST", "KÖP", 5, "test")
+    tick.main(force=True)
+    (C.DATA / "bot.json").write_text(json.dumps({
+        "written": "2099-01-01T09:00:00+01:00", "next_check": "2099-01-01T12:45:00+01:00",
+        "lines": [{"text": "Värde 10 000 kr, månaden +0 kr."}, {"text": "Plan: behåller BOL."},
+                  {"text": "Krabbmarknad i kassan.|crab"}]}), encoding="utf-8")
+    (C.DATA / "tips.json").write_text(json.dumps({"written": datetime.now().astimezone().isoformat(), "tips": [
+        {"title": f"Tips {i}", "why": "Därför är det här värt att läsa, med en lite längre förklaring.", "url": f"https://example.com/{i}",
+         "site": "example.com"} for i in range(5)] + [
+        {"title": "Farlig länk", "why": "ska aldrig ritas", "url": "javascript:alert(1)", "site": "x"}]}), encoding="utf-8")
+    now = datetime.now().astimezone().isoformat()
+    (C.DATA / "talk.json").write_text(json.dumps({
+        "thoughts": {"written": now, "considered": "NVDA på ryktet om statlig ägarandel", "rejected": "SKF: insynsköp utan kursstöd",
+                     "wish": "Optionsflöde i USA <b>fet</b>"},
+        "questions": [{"id": 1, "asked": now, "q": "Varför behöll du BOL?", "a": "Kopparn håller och stoppet ligger kvar.", "answered": now},
+                      {"id": 2, "asked": now, "q": "Vilken funktion vill du ha härnäst?"}]}), encoding="utf-8")
+    report.main()
+    from conftest import allow_local_network
+    allow_local_network(monkeypatch)              # servern och webbläsaren, efter att all data byggts offline
+    root = tmp_path / "site"
+    root.mkdir()
+    # artefaktplattformen lägger till charset, så det gör vi också
+    (root / "index.html").write_text('<meta charset="utf-8">' + (C.ROOT / "dashboard/index.html").read_text(encoding="utf-8"),
+                                     encoding="utf-8")
+    d = json.loads((C.DASHBOARD / "data.json").read_text(encoding="utf-8"))
+    d["macro"] = {f"M{i}": {"name": f"Makro nummer {i}", "last": 100.0 + i, "chg": 0.01 * (i - 5)} for i in range(11)}
+    (root / "data.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    (root / "favicon.ico").write_bytes(b"")
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root))
+    handler.log_message = lambda *a: None
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}/"
+    srv.shutdown()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch(channel="chrome")
+        except Exception:
+            try:
+                b = p.chromium.launch()
+            except Exception as ex:
+                pytest.skip(f"ingen Chrome för Playwright: {ex}")
+        yield b
+        b.close()
+
+
+@pytest.mark.parametrize("skin", SKINS)
+def test_panelen_laddar_utan_fel(site, browser, skin):
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and "fonts.g" not in m.text and errors.append(m.text))
+    page.add_init_script(f"localStorage.setItem('yolobot-skin', '{skin}')")
+    page.goto(site)
+    page.wait_for_function("document.querySelector('#stats .stat') !== null", timeout=10_000)
+    page.wait_for_timeout(500)
+    assert page.evaluate("document.documentElement.dataset.skin") == skin
+    assert "10" in page.inner_text("#stats")                         # portföljvärdet syns
+    assert "BOL" in page.inner_text("#f-stats #positions")           # innehav och väntande order ligger i Läget
+    assert page.locator("#f-stats #pending").is_visible() and page.locator("#f-positions, #f-pending").count() == 0
+    texts = page.evaluate("ai.lines.map(l => [l.text, l.fx])")
+    assert ["Krabbmarknad i kassan. 🦀", "crab"] in texts               # effekten tolkas, syns inte som text
+    assert page.inner_text("#moodtag").strip()
+    tips = page.locator("#tips-list a")
+    assert tips.count() == 5 and "Farlig" not in page.inner_text("#tips")     # bara http(s)-länkar ritas
+    assert tips.first.get_attribute("href") == "https://example.com/0" and "noopener" in tips.first.get_attribute("rel")
+    assert page.evaluate("(e => e.scrollHeight > e.clientHeight)(document.getElementById('tips-list'))")   # listan rullar
+    talk = page.inner_text("#talk")
+    assert "NVDA på ryktet" in talk and "Optionsflöde i USA <b>fet</b>" in talk      # text, aldrig HTML
+    qa = page.locator("#talk .qa")
+    assert qa.count() == 2 and "väntar på nästa runda" in qa.nth(0).inner_text()     # nyaste frågan först, obesvarad
+    assert "Kopparn håller" in qa.nth(1).inner_text() and page.locator("#talk .qa.open").count() == 1
+    SHOTS.mkdir(exist_ok=True)
+    assert page.locator("#pfmini").count() == 0                      # portföljraderna i pratbubblan är borttagna
+    page.locator("#f-bot").screenshot(path=str(SHOTS / f"bot-{skin}.png"))
+    page.locator("#f-stats").screenshot(path=str(SHOTS / f"laget-{skin}.png"))
+    page.screenshot(path=str(SHOTS / f"panel-{skin}.png"), full_page=True)
+    page.close()
+    assert not errors, errors
+
+
+@pytest.mark.parametrize("width, runs", [(700, True), (2400, False)])
+def test_makroraden_ar_en_rad_och_rullar_nar_den_inte_far_plats(site, browser, width, runs):
+    page = browser.new_page(viewport={"width": width, "height": 900})
+    page.goto(site)
+    page.wait_for_function("document.querySelector('#macro .m') !== null", timeout=10_000)
+    page.wait_for_timeout(300)
+    assert page.evaluate("document.getElementById('macro').classList.contains('run')") is runs
+    assert page.evaluate("document.querySelectorAll('#macro .track').length") == (2 if runs else 1)
+    assert page.evaluate("document.getElementById('macro').offsetHeight") < 70         # aldrig mer än en rad
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")         # sidan får ingen sidscroll
+    page.locator("#f-macro").screenshot(path=str(SHOTS / f"makro-{width}.png"))
+    page.close()
+
+
+def test_heta_tips_och_vyer_falls_ihop_till_rubrikrutan(site, browser):
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    page.goto(site)
+    page.wait_for_function("document.querySelector('#tips-list a') !== null", timeout=10_000)
+    assert page.locator("#tips-list").is_visible()
+    page.click("#tips > summary h3")
+    assert not page.locator("#tips-list").is_visible() and page.locator("#tips > summary").is_visible()
+    assert "HETA TIPS" in page.inner_text("#tips > summary").upper()
+    page.click("#f-macro > summary h2")
+    assert not page.locator("#macro").is_visible()
+    assert page.evaluate("document.getElementById('f-macro').offsetHeight") < 45          # bara rubrikrutan syns
+    page.wait_for_timeout(200)                                                             # toggle-händelsen sparar valet
+    page.reload()                                                                          # valet sparas i webbläsaren
+    page.wait_for_function("document.querySelector('#tips-list a') !== null", timeout=10_000)
+    assert not page.locator("#tips-list").is_visible() and not page.locator("#macro").is_visible()
+    page.close()
+
+
+FEATURES_MD = """# Feature requests
+
+Intro.
+
+## Klart
+- **Maskot**: finns.
+
+## Idéer
+**Flöden (gratis)**
+- **[H lätt] Optionsflöde:** put/call-kvot.
+- **[H svår] Riktiga kurser** för certifikat.
+- **[M lätt] Kluster:** flera köper.
+- **[L svår] Flygdata** kostar.
+- **[M] Gammal punkt** utan insats.
+
+## Vision
+Text om framtiden.
+"""
+
+
+def test_onskelistan_sorteras_i_fyra_rutor_med_klart_under(site, browser):
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    page.goto(site)
+    page.wait_for_function("document.querySelector('#features .pq') !== null", timeout=10_000)
+    assert page.locator("#features .prio-grid .pq").count() == 4                           # riktiga önskelistan ritas som rutnät
+    page.evaluate("src => { document.getElementById('features').innerHTML = features(src); }", FEATURES_MD)
+    boxes = [page.inner_text(f"#features .prio-grid .pq:nth-child({i})") for i in range(1, 5)]
+    assert "Optionsflöde" in boxes[0] and "Flöden" in boxes[0] and "Riktiga kurser" in boxes[1]
+    assert "Kluster" in boxes[2] and "Flygdata" in boxes[3]
+    assert "Gammal punkt" in page.inner_text("#features .pq.loose")                        # utan insats: egen ruta, inget tappas
+    rest = page.inner_text("#features .prio-rest")
+    assert rest.index("Maskot") < rest.index("Text om framtiden")                          # klart först under rutnätet
+    page.close()

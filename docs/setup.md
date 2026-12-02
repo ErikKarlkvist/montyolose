@@ -18,6 +18,8 @@ Kör i Claude-appen på en Mac (fliken Code). Det behövs för panelen (Artifact
    .venv/bin/pip install -r requirements.txt
    ```
 
+4. Slå på testerna före varje commit: `git config core.hooksPath .githooks`. Kör `.venv/bin/pip install -r requirements-dev.txt` och `.venv/bin/python -m pytest`, som ska gå igenom.
+
 ## 2. Första körningen
 
 ```bash
@@ -35,16 +37,13 @@ Panellänken (`https://claude.ai/artifact/2i1goWpqmkhTj1TmJvifd7`) byts i steg 5
 
 Kör `grep -rn "/Users/erik" --exclude-dir=.venv --exclude-dir=data .` efteråt. Det ska inte ge några träffar utom i `README.md`.
 
-## 4. Schemalägg datan (cron)
+## 4. Schemalägg datan (launchd)
 
-Lägg till de här raderna i användarens crontab utan att ta bort befintliga rader (`crontab -l` först, sedan `crontab` med hela listan). Byt `<MAPP>`:
+```bash
+.venv/bin/python schedule.py install     # tre jobb i ~/Library/LaunchAgents: tick, sync (före öppning och helg), learn
+.venv/bin/python schedule.py status
 ```
-*/15 9-22 * * 1-5 cd <MAPP> && .venv/bin/python tick.py >> data/cron.log 2>&1
-45 8 * * 1-5 cd <MAPP> && .venv/bin/python tick.py --force >> data/cron.log 2>&1
-45 8-11 * * 0,6 cd <MAPP> && .venv/bin/python tick.py --force >> data/cron.log 2>&1
-45 22 * * 1-5 cd <MAPP> && .venv/bin/python learn.py >> data/cron.log 2>&1
-```
-macOS kan visa en dialog om att Terminal eller cron vill ändra datorn. Säg till användaren att godkänna den om kommandot verkar hänga. Berätta också att datorn måste vara vaken under börstid: `caffeinate -s` håller en Mac vaken så länge laddaren sitter i.
+Använd inte cron på macOS: ett cron-jobb når inte Claude-inloggningen i nyckelringen, så extra rundor (steg 7) startar aldrig. Finns gamla cron-rader för projektet ska de tas bort (`crontab -l`), annars körs allt dubbelt. Berätta att datorn måste vara vaken under börstid: `caffeinate -s` håller en Mac vaken så länge laddaren sitter i. launchd kör ett missat jobb en gång när datorn vaknar. På Linux: lägg motsvarande tider i cron (se `JOBS` i `schedule.py`).
 
 ## 5. Publicera panelen
 
@@ -64,13 +63,13 @@ Uppdatera raden om schemalagd uppgift i `CLAUDE.md` med det nya id:t. Utan verkt
 
 ## 7. Extra rundor (valfritt)
 
-`bot/wake.py` startar `claude -p` från cron vid starka triggers. Från cron når Claude Code ofta inte inloggningen i nyckelringen. **Fråga** användaren om hen vill aktivera extra rundor. Om ja: be hen köra `claude setup-token` själv i en terminal (token ska aldrig klistras in i chatten) och lägga den som `CLAUDE_CODE_OAUTH_TOKEN=...` överst i sin crontab. Kontrollera också att `CLAUDE_BIN` i `bot/config.py` pekar på `which claude`.
+`bot/wake.py` startar `claude -p` från ticken vid starka triggers. Det kräver att ticken körs av launchd (steg 4) och att användaren är inloggad i Claude Code (`claude auth status`). **Fråga** användaren om hen vill ha extra rundor. Kontrollera att `CLAUDE_BIN` i `bot/config.py` pekar på `which claude`. Startar en runda inte syns det som en varningsrad i `q.py` och som "VÄCKNING MISSLYCKADES" i `data/tick.log`.
 
 ## 8. Klart
 
 Kör `.venv/bin/python q.py` och svara kort:
 - var projektet ligger och länken till panelen
-- vilka cron-rader och vilken schemalagd uppgift som lades in, och vad som hoppades över
+- vilka launchd-jobb och vilken schemalagd uppgift som lades in, och vad som hoppades över
 - att portföljen startar på 10 000 låtsaskronor och att första rundan körs vid nästa schemalagda tid när en börs är öppen
 - att användaren kan skriva "Vad vill du göra nu?" när som helst
 

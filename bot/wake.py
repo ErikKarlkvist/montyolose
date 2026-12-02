@@ -23,6 +23,19 @@ Startkapital 10 000 kr i SEK, mål 1 000 kr vinst per månad och att slå OMXS30
 Ändra aldrig bot/config.py eller filerna i data/ direkt. Rör inga filer utanför projektet.
 """
 
+START_SEC = 8        # en riktig runda tar minuter. Avslutas processen direkt har den inte startat (t.ex. ej inloggad)
+
+
+class WakeFailed(Exception):
+    pass
+
+
+def last_error():
+    """Senaste misslyckade väckningen, eller None om den senaste lyckades."""
+    st = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
+    return st.get("last_error")
+
+
 ALLOWED = ["Bash(.venv/bin/python:*)", "Read", "Edit(FEATURE_REQUESTS.md)", "WebFetch"]
 
 
@@ -47,12 +60,24 @@ def maybe_wake(strong: list[dict], open_mkts: list[str]):
         return None
     desc = "; ".join(f"{t['ticker']}: {t['why']}" for t in new)
     LOGS.mkdir(parents=True, exist_ok=True)
-    log = open(LOGS / f"{now:%Y%m%d-%H%M}.log", "w", encoding="utf-8")
-    subprocess.Popen([C.CLAUDE_BIN, "-p", PROMPT.format(triggers=desc), "--allowedTools", *ALLOWED],
-                     cwd=C.ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    path = LOGS / f"{now:%Y%m%d-%H%M}.log"
+    with open(path, "w", encoding="utf-8") as log:
+        proc = subprocess.Popen([C.CLAUDE_BIN, "-p", PROMPT.format(triggers=desc), "--allowedTools", *ALLOWED],
+                                cwd=C.ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        proc.wait(timeout=START_SEC)
+    except subprocess.TimeoutExpired:
+        pass
+    if proc.returncode is not None:
+        # Rundan kom aldrig igång. Räkna inte av kvoten och glöm inte triggern, men lämna ett spår som q.py visar.
+        msg = (path.read_text(encoding="utf-8", errors="replace").strip().splitlines() or [f"avslutades med kod {proc.returncode}"])[0][:200]
+        st["last_error"] = {"ts": f"{now:%Y-%m-%d %H:%M}", "msg": msg}
+        STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+        raise WakeFailed(msg)
+    st.pop("last_error", None)
     day["count"] += 1
     day["keys"] += [f"{t['ticker']}|{t['why'][:40]}" for t in new]
-    st = {k: v for k, v in st.items() if k >= (now.date() - timedelta(days=7)).isoformat()}
+    st = {k: v for k, v in st.items() if k >= (now.date() - timedelta(days=7)).isoformat() and k != "last_error"}
     st[today] = day
     STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
     return desc

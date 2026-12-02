@@ -1,12 +1,14 @@
 """Alla regler och inställningar för papperstradingen. Ändras bara mellan testperioder."""
 import json
+import os
 from datetime import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
-DASHBOARD = ROOT / "dashboard"
+# Testerna pekar om data och panelens data.json till en tillfällig mapp, så att de aldrig rör den riktiga portföljen.
+DATA = Path(os.environ.get("YOLOBOT_DATA") or ROOT / "data")
+DASHBOARD = Path(os.environ.get("YOLOBOT_DASHBOARD") or ROOT / "dashboard")
 TZ = ZoneInfo("Europe/Stockholm")       # bokföringens klocka
 
 START_CASH = 10_000.0                   # SEK

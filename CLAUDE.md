@@ -1,12 +1,12 @@
-# Yolobot
+# Montyolose (boten heter Yolobot)
 
-Ett spel mellan Erik och Claude: Claude förvaltar en **papperportfölj** på 10 000 låtsaskronor på Stockholmsbörsen och de amerikanska börserna. **Inga riktiga order läggs någonsin.** Allt är simulerat och bokförs i CSV.
+Ett experiment mellan Erik och Claude: Claude förvaltar en **papperportfölj** på 10 000 låtsaskronor på Stockholmsbörsen och de amerikanska börserna. **Inga riktiga order läggs någonsin.** Allt är simulerat och bokförs i CSV.
 
 Instrumentpanel (artefakt): https://claude.ai/artifact/2i1goWpqmkhTj1TmJvifd7
 
 Kod: https://github.com/ErikKarlkvist/montyolose (publikt repo, mappen är en git-klon). `data/` och `dashboard/data.json` ingår inte. Committa och pusha bara när Erik ber om det, och aldrig hemligheter eller personuppgifter.
 
-## Spelregler (överenskomna med Erik)
+## Regler (överenskomna med Erik)
 - Startkapital 10 000 kr, startdatum 2026-11-26. December 2026 är första mätmånaden.
 - **1 000 kr vinst på en kalendermånad** efter avgifter låser upp nivån 100 kr/månad. Då flyttar vi allt till molnet (GitHub Actions för tick och en schemalagd Claude-agent för beslut). Före det körs allt på Eriks Mac.
 - Det verkliga måttet är att slå OMXS30 och S&P 500 efter avgifter. Jaga inte målet med högre risk än strategin tillåter.
@@ -19,13 +19,13 @@ Gör så här innan du svarar:
 1. `.venv/bin/python q.py` ger hela läget på ca 40 rader: portfölj, börser, makro, triggers, nya nyheter, insyn, rapporter, learn och de tre senaste dagboksraderna. Säger den att datan är gammal och en börs är öppen: kör `.venv/bin/python tick.py --force` och sedan `q.py` igen.
 2. Gräv bara där det behövs: `q.py ticker NVDA`, `q.py read <nyhets-id>`, `q.py events insyn 14`, `q.py journal 10`, `q.py learn`.
 3. Skumma `STRATEGY.md` och toppen av `FEATURE_REQUESTS.md`.
-Svara sedan kort med läget (värde, månadens resultat, mot index), vad du vill göra med portföljen nu och varför, och vilken funktion du helst vill bygga härnäst. Lägg order bara om en börs är öppen och strategin säger ja. Skriv alltid en rad i dagboken (`trade.py note`). Om något ändrats: skriv nya repliker (`trade.py bot`) och uppdatera panelen (se nedan).
+Svara sedan kort med läget (värde, månadens resultat, mot index), vad du vill göra med portföljen nu och varför, och vilken funktion du helst vill bygga härnäst. Lägg order bara om en börs är öppen och strategin säger ja. Skriv alltid en rad i dagboken (`trade.py note`). Om något ändrats: skriv nya repliker (`trade.py bot`), byt lästips om det finns bättre (`trade.py tips`) och uppdatera panelen (se nedan).
 
 ## Hur det körs
-- **cron** (`crontab -l`): `tick.py` var 15:e minut mån–fre 09–22 (aktiv bara när Stockholm 09:00–17:25 eller New York 15:30–22:00 svensk tid är öppet), synk före öppning med `tick.py --force` 08:45 mån–fre och varje timme 08:45–11:45 lör–sön (samlar nyheter, insyn och makro, fyller inga order), `learn.py` 22:45.
+- **launchd** (`schedule.py status`, jobben `com.yolobot.tick|sync|learn` i `~/Library/LaunchAgents`; inte cron, som inte når Claude-inloggningen): `tick.py` var 15:e minut mån–fre 09–22 (aktiv bara när Stockholm 09:00–17:25 eller New York 15:30–22:00 svensk tid är öppet), synk före öppning med `tick.py --force` 08:45 mån–fre och varje timme 08:45–11:45 lör–sön (samlar nyheter, insyn och makro, fyller inga order), `learn.py` 22:45.
 - **Schemalagd uppgift i Claude-appen** "Yolobot beslutsrunda" (id `stockbot-beslutsrunda`): 09:45, 12:45, 15:45, 16:45, 18:45 och 20:45 mån–fre (kan starta upp till ca 25 min sent). Den publicerar panelen.
 - **Extra rundor** startas av `bot/wake.py` (via `claude -p`) vid starka triggers, max 3 per dag. Loggar i `data/wake_logs/`. Publicerar inte panelen.
-- Mappen heter `stockbot` av historiska skäl. Döp inte om den: cron och schemat pekar hit.
+- Mappen heter `stockbot` av historiska skäl. Döp inte om den: launchd-jobben och schemat pekar hit (efter en flytt: kör `schedule.py install` igen).
 
 ## Data och kontext
 **Läs aldrig `data/latest.json`, `data/yolobot.db` eller CSV-filerna rakt av.** De är till för skripten och fyller kontexten i onödan. Använd `q.py`, som alltid svarar kort:
@@ -54,13 +54,17 @@ Lagring: allt som växer (alla aktiers nyckeltal varje tick, alla triggers, nyhe
 .venv/bin/python trade.py watch                                    # bevakningslistan (start 30 SE + 20 US, max 80)
 .venv/bin/python trade.py watch add|drop TICKER ["sökord"] "motivering"  # boten bygger själv listan, se STRATEGY.md
 .venv/bin/python trade.py bot "status" "plan" "fx|meme" ...              # 3–5 repliker: status och strategi, högst ett meme
+.venv/bin/python trade.py tips "Titel|Varför|länk eller nyhets-id" ...   # 1–6 lästips under maskoten
+.venv/bin/python trade.py think "övervägde" "valde bort" "saknar"         # rundans tankar till "Fråga boten"
+.venv/bin/python trade.py ask "fråga"                                    # Erik frågar boten (utan text: öppna frågor)
+.venv/bin/python trade.py answer ID "svar"                               # boten svarar
 .venv/bin/python learn.py                                           # vilka signaler fungerar
 .venv/bin/python report.py                                          # bygger dashboard/data.json
 ```
 Order fylls vid nästa tick när marknaden är öppen. `trade.py` stoppar order som bryter mot riskreglerna i `bot/config.py`.
 
 ## Uppdatera panelen
-Skriv botens repliker (se nedan), kör `report.py`, sedan Artifact-verktyget: först `action: "read"` på URL:en ovan (krävs i en ny session), sedan publish med `url` = URL:en ovan, `file_path` = `/Users/erik/Work/stockbot/dashboard/index.html` och `files` = `{"data.json": "dashboard/data.json"}`. Grundtemat är **Ink** från yart (mörkt, raka hörn, limegrön accent, JetBrains Mono). Panelen har fyra valbara botar med egna teman: Termy (Terminal = Ink, standard), Archy (Arkad), Spacy (Rymd) och Monty (Rosé). Temana är CSS-variabler på `[data-skin=terminal|pixel|klot|rose]` med samma namn som Ink-variablerna. Använd bara variabler, aldrig hårdkodade färger, när panelen ändras, och kontrollera alla fyra teman. Panelen är ett rutnät av widgets (`details.fold.w` i `#board`, 12 kolumner). Besökaren flyttar en vy genom att dra i ⠿ (eller i rubriken med mus), ändrar bredd genom att dra i högerkanten (fäster på 1/3, 1/2, 2/3, 1/1) och slår av och på vyer i menyn "Inställningar" i statusraden (där finns också börsstatus, USD/SEK och val av bot). Allt sparas i webbläsaren. En ny del behöver ett id i `W_ORDER` och `W_DEF`. Smala widgets staplar tabeller som kort via container queries, så att ingen data klipps.
+Skriv botens repliker och lästipsen (se nedan), kör `report.py`, sedan Artifact-verktyget: först `action: "read"` på URL:en ovan (krävs i en ny session), sedan publish med `url` = URL:en ovan, `file_path` = `/Users/erik/Work/stockbot/dashboard/index.html` och `files` = `{"data.json": "dashboard/data.json"}`. Grundtemat är **Ink** från yart (mörkt, raka hörn, limegrön accent, JetBrains Mono). Panelen har fyra valbara botar med egna teman: Termy (Terminal = Ink, standard), Archy (Arkad), Spacy (Rymd) och Monty (Rosé). Temana är CSS-variabler på `[data-skin=terminal|pixel|klot|rose]` med samma namn som Ink-variablerna. Använd bara variabler, aldrig hårdkodade färger, när panelen ändras, och kontrollera alla fyra teman. Panelen är ett rutnät av widgets (`details.fold.w` i `#board`, 12 kolumner). Besökaren flyttar en vy genom att dra i ⠿ (eller i rubriken med mus), ändrar bredd genom att dra i högerkanten (fäster på 1/3, 1/2, 2/3, 1/1) och slår av och på vyer i menyn "Inställningar" i statusraden (där finns också börsstatus, USD/SEK och val av bot). Allt sparas i webbläsaren. En ny del behöver ett id i `W_ORDER` och `W_DEF`. Smala widgets staplar tabeller som kort via container queries, så att ingen data klipps.
 
 ### Botens repliker (varje schemalagd runda)
 Maskoten i panelen räknar själv ut sitt humör ur data.json (månad mot målet, mot index, `day_return`, stopp idag, sover när ingen börs är öppen). Replikerna i pratbubblan skriver du. De ska främst visa läget och strategin, inte memes:
@@ -77,11 +81,36 @@ Maskoten i panelen räknar själv ut sitt humör ur data.json (månad mot målet
 - När `next_check` har passerat visar boten "Kollar marknaden… 🔍" och hämtar data.json varje minut. Blocket gäller till nästa koll (eller ett dygn). Är det inaktuellt visar sidan läget och innehaven ur data.json, plus ett skriptat meme.
 - Extra rundor (`wake.py`) publicerar inte panelen och behöver inte skriva repliker.
 
+### Heta tips (varje schemalagd runda, om något är värt att läsa)
+Under maskoten finns rullistan "🔥 Heta tips": lästips med titel, en rad om varför det är intressant och en länk.
+```bash
+.venv/bin/python trade.py tips "Boliden: rapporten i korthet|Mitt enda innehav. Kopparpriset avgör om stoppet håller.|a1b2c3d4e5" "Fed-protokollet|Styr räntan och därmed tekniktunga S&P 500.|https://www.federalreserve.gov/..."
+.venv/bin/python trade.py tips clear
+```
+- **1–6 tips**, skrivna `Titel|Varför|länk`. Titel max 60 tecken, varför max 160. Varje körning ersätter hela listan.
+- **Länken** är ett nyhets-id från `q.py news` (länken slås upp i databasen) eller en http(s)-adress som du själv har läst. Hitta aldrig på en adress.
+- **Välj det som faktiskt påverkar portföljen eller bevakningen just nu**: nyheten bakom en trigger, en rapport i ett innehav, makro som styr index. Hellre två bra än sex fyllnadstips.
+- **"Varför" förklarar varför det är värt att läsa, inte vad man ska göra.** Samma regel som för replikerna: inget som låter som investeringsråd.
+- Skriver `data/tips.json`, som `report.py` lägger i data.json som `tips`. Panelen ritar bara http(s)-länkar och gömmer listan när tipsen är äldre än tre dygn. Redigera inte filen för hand.
+
+### Fråga boten (varje schemalagd runda)
+Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks frågor.
+```bash
+.venv/bin/python trade.py think "NVDA på ryktet om statlig ägarandel." "Avstod: bara ett rykte, volym 0,5x." "Optionsflöde i USA, för att se om någon positionerar sig."
+.venv/bin/python trade.py ask "Varför behöll du Boliden?"
+.venv/bin/python trade.py answer 3 "Kopparn steg 2,8 % och stoppet på 463 ligger kvar."
+```
+- **`think`** tar tre texter på max 240 tecken: vad rundan övervägde, vad den valde bort och varför, och vilken funktion eller data den saknade mest. Varje körning ersätter de förra.
+- **`ask`** är Eriks kommando (säger han en fråga i chatten kör du det åt honom). Högst 5 obesvarade åt gången. `q.py` visar öppna frågor, och rundan svarar med **`answer`** (max 400 tecken).
+- Samma regler som för replikerna: bygg på det som hänt, hitta inte på siffror och skriv inget som låter som investeringsråd. Panelen kan inte ta emot frågor, den visar dem bara.
+- Skriver `data/talk.json`, som `report.py` lägger i data.json som `talk`. Redigera inte filen för hand.
+
 ## Filer
 | Fil | Vad |
 |---|---|
 | `tick.py` | Data, fyllningar, stopp, signaler, triggers, loggning, väckning |
-| `trade.py` | Order och dagbok, med riskkontroller |
+| `trade.py` | Order, dagbok, repliker, lästips, tankar och frågor till boten, med riskkontroller |
+| `schedule.py` | Lägger in tick och learn i launchd (`install`, `uninstall`, `status`) |
 | `report.py` | Bygger `dashboard/data.json`, med `day_return` och botens repliker (`bot`) |
 | `learn.py` | Mäter vad som hände efter varje signaltyp |
 | `bot/config.py` | Regler, courtage, trösklar, startlistan (30 SE + 20 US) och gränser för bevakningslistan |
@@ -91,14 +120,25 @@ Maskoten i panelen räknar själv ut sitt humör ur data.json (månad mot målet
 | `bot/data.py` | Yahoo-kurser, RSS (MFN, Cision, Di, Yahoo), FI:s insynsregister |
 | `bot/extras.py` | Artikeltext, rapportdatum, FI:s blankningsregister |
 | `q.py` | Korta svar ur all data, se ovan |
+| `tests/`, `pytest.ini` | Testerna, se Tester |
 | `bot/store.py` | SQLite-lagret: signals, events, news, insider, macro |
 | `bot/rotate.py` | Månadsrotation av dagbok och loggar |
 | `bot/edge.py` | Historiklogg, makro, analytikerändringar, Wikipedia-uppmärksamhet |
 | `bot/instruments.py` | Simulering av certifikat, mini futures och optioner, och Avanza-texter |
 | `bot/ledger.py` | Bokföring i SEK med courtage och växlingsavgift |
-| `bot/wake.py` | Extra beslutsrunda vid stark trigger |
+| `bot/wake.py` | Extra beslutsrunda vid stark trigger. Startar den inte (t.ex. ej inloggad) varnar `q.py` och kvoten räknas inte av |
+| `bot/lock.py` | Lås så att två tickar eller en tick och `trade.py` aldrig skriver order samtidigt |
 | `data/` | `yolobot.db`, `trades.csv`, `orders.csv`, `equity.csv`, `journal.md` (innevarande månad), `latest.json`, cachefiler |
 | `STRATEGY.md`, `FEATURE_REQUESTS.md` | Gällande strategi och önskelista |
+
+## Tester
+```bash
+.venv/bin/python -m pytest          # ca 6 s, utan nätverk, rör aldrig data/ eller dashboard/data.json
+```
+- `tests/` täcker bokföring, riskregler, bevakningslistan, repliker, öppettider, hela kedjan tick → report med falsk data, och panelen i alla fyra teman (Playwright med systemets Chrome, skärmdumpar i `tests/screenshots/`).
+- Testerna pekar om `YOLOBOT_DATA` och `YOLOBOT_DASHBOARD` till en tillfällig mapp och stänger av nätverket. Nya datakällor måste mockas i `tests/conftest.py` (fixturen `offline`).
+- Git-hooken `.githooks/pre-commit` kör testerna före varje commit (`git config core.hooksPath .githooks`). GitHub Actions kör dem vid varje push.
+- Ny funktion eller rättad bugg ska ha ett test. Kör testerna innan du säger att något är klart.
 
 ## Regler för Claude
 - Ändra aldrig CSV- eller JSON-filerna i `data/` för hand. Använd `trade.py`.

@@ -1,4 +1,5 @@
-<title>Yolobot</title>
+<title>Montyolose</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='5' width='60' height='54' rx='9' fill='%232b2b2b'/%3E%3Crect x='7' y='10' width='50' height='44' rx='6' fill='%23050605'/%3E%3Cpath d='M14 21h12M38 21h12' stroke='%2384e53a' stroke-width='3' stroke-linecap='round'/%3E%3Crect x='15' y='25' width='10' height='10' rx='2' fill='%2384e53a'/%3E%3Crect x='39' y='25' width='10' height='10' rx='2' fill='%2384e53a'/%3E%3Cpath d='M21 43Q32 51 43 43' fill='none' stroke='%2384e53a' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <!-- Till Claude i en ny session: det här är panelen för Yolobot, en papperstrading utan riktiga pengar.
      Projektet ligger i /Users/erik/Work/stockbot. Flytta sessionen dit och läs CLAUDE.md innan du svarar.
      Senaste data finns i den publicerade filen data.json (läs med Artifact read och path "data.json"). -->
@@ -155,8 +156,14 @@ tbody tr:last-child td { border-bottom: 0; }
 .script { background: var(--bg-panel); padding: 12px 14px; display: grid; gap: 4px; }
 .script b { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--accent); }
 .script span { font-size: 12.5px; color: var(--fg-muted); }
-.macro { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); }
-.macro div { background: var(--bg-panel); padding: 8px 12px; display: grid; gap: 2px; min-width: 0; }
+/* Makroraden är alltid en rad. Får den inte plats rullar den av sig själv i sidled (pausar när man pekar på den) */
+.macro { display: flex; min-width: 0; contain: inline-size; overflow: hidden; background: var(--bg-panel); border: 1px solid var(--border); }
+.macro .track { display: flex; flex: 1 0 auto; gap: 1px; background: var(--border); }
+.macro.run .track { flex: none; padding-right: 1px; animation: macro-run var(--dur, 40s) linear infinite; }
+.macro.run:hover .track, .macro.run:focus-within .track { animation-play-state: paused; }
+@keyframes macro-run { to { transform: translateX(-100%); } }
+.macro .m { flex: 1 0 auto; min-width: 140px; background: var(--bg-panel); padding: 8px 12px; display: grid; gap: 2px; }
+@media (prefers-reduced-motion: reduce) { .macro.run { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; } }
 .macro .n { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .macro .x { font-family: var(--font-mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; }
 .handover { font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; background: var(--bg); border: 1px solid var(--border); border-left: 2px solid var(--accent); padding: 12px; margin: 12px 0; color: var(--fg); }
@@ -188,7 +195,6 @@ html, body { max-width: 100%; overflow-x: clip; }
   .stat { padding: 12px; }
   .stat .v { font-size: 18px; }
   .goal { grid-column: 1 / -1; }
-  .macro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tabs { flex-wrap: wrap; width: auto; border: 0; gap: 1px; background: var(--border-strong); padding: 1px; }
   .tab { border-right: 0; flex: 1 1 auto; background: var(--bg-panel); }
   .md { padding: 12px 14px; }
@@ -216,7 +222,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 .stats, .panel, .chart, .macro, .scripts, .botbox, .say, .handover, .copy, .tabs, .md code, .pick { border-radius: var(--radius); }
 .chip, .mood, .meter, .meter i { border-radius: var(--radius-chip); }
 .tag { border-radius: calc(var(--radius) / 3); }
-.macro, .scripts, .tabs { overflow: hidden; }
+.scripts, .tabs { overflow: hidden; }
 .tabs { overflow-x: auto; }
 body { transition: background-color 300ms; }
 
@@ -319,12 +325,84 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
 [data-skin=pixel] .say .meme { line-height: 1.65; max-height: calc(4 * 1.65 * 16px * var(--dsize)); font-weight: 400; }
 [data-skin=rose] .say .meme { color: var(--accent); }
 .say .fact { display: block; flex: none; max-height: calc(2 * 1.4em); overflow: hidden; font: 400 12px/1.4 var(--font-mono); color: var(--fg-muted); margin-top: 6px; }
-.say .pf { display: block; flex: 1 1 0; min-height: 0; overflow: hidden; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-strong);
-  font: 400 11.5px/1.55 var(--font-mono); color: var(--fg-muted); }
-.say .pf span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.say .pf b { color: var(--fg); font-weight: 600; }
-.say .next { display: block; font: 500 11px/1.4 var(--font-mono); color: var(--fg-faint); margin-top: 6px; flex: none; }
+.say .next { display: block; font: 500 11px/1.4 var(--font-mono); color: var(--fg-faint); margin-top: auto; padding-top: 6px; flex: none; }
 .say .next b { color: var(--accent); font-weight: 500; }
+/* Heta tips: hopfällbar rullista under boten. Höjden är låst så att widgeten inte växer med antalet tips */
+.fold.tips { margin-top: 10px; }
+.tips[hidden] { display: none; }
+.tips > summary span { margin-left: auto; font: 400 10px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg-faint); white-space: nowrap; }
+.tips-body { margin-top: -1px; border: 1px solid var(--border); background: var(--bg); border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
+.tips ul { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.tips ul:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.tips li + li { border-top: 1px dashed var(--border); }
+.tips a { display: block; padding: 9px 12px; text-decoration: none; color: inherit; border-left: 2px solid transparent; }
+.tips a:hover, .tips a:focus-visible { background: var(--grid); border-left-color: var(--accent); outline: none; }
+.tips a b { display: block; font: 600 12.5px/1.35 var(--font-mono); color: var(--fg); overflow-wrap: anywhere; }
+.tips a:hover b, .tips a:focus-visible b { color: var(--accent); }
+.tips a span { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--fg-muted); overflow-wrap: anywhere; }
+.tips a i { display: block; margin-top: 4px; font: 400 10.5px/1.3 var(--font-mono); font-style: normal; color: var(--fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tips a:hover i, .tips a:focus-visible i { color: var(--accent); }
+.tips-note { margin: 0; padding: 5px 12px; border-top: 1px solid var(--border); font: 400 10px/1.3 var(--font-mono); color: var(--fg-faint); }
+[data-skin=pixel] .tips a b { font-weight: 400; }
+/* Fråga boten: rundans tankar och svar på Eriks frågor. Samma ruta som Heta tips, med låst höjd */
+.talk-scroll { max-height: 280px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.talk-scroll:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.talk dl { margin: 0; padding: 0; }
+.talk dl > div { padding: 9px 12px; }
+.talk dl > div + div, .talk .qa { border-top: 1px dashed var(--border); }
+.talk dt { font: 400 10px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg-faint); }
+.talk dd { margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--fg-muted); overflow-wrap: anywhere; }
+.talk .qa { padding: 9px 12px; border-left: 2px solid transparent; }
+.talk .qa.open { border-left-color: var(--accent); }
+.talk .qa b { display: block; font: 600 12.5px/1.35 var(--font-mono); color: var(--fg); overflow-wrap: anywhere; }
+.talk .qa p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--fg-muted); overflow-wrap: anywhere; }
+.talk .qa i { display: block; margin-top: 4px; font: 400 10.5px/1.3 var(--font-mono); font-style: normal; color: var(--fg-faint); }
+.talk .tips-note code { font: inherit; color: var(--fg-muted); }
+[data-skin=pixel] .talk .qa b { font-weight: 400; }
+
+/* Rubrikrad: varje vy (och Heta tips) har en ruta med rubriken, och innehållet hänger under den. Hopfälld syns bara rutan */
+.w, .fold.tips { gap: 0; }
+.w:not([open]), .fold.tips:not([open]) { border-bottom: 0; padding-bottom: 0; }
+.w > summary, .tips > summary { min-height: 36px; padding: 4px 6px 4px 12px; border: 1px solid var(--border); background: var(--bg); border-radius: var(--radius); }
+.w[open] > summary, .tips[open] > summary { border-radius: var(--radius) var(--radius) 0 0; }
+.w > summary:hover, .tips > summary:hover { border-color: var(--border-strong); }
+.w > summary h2, .tips > summary h3 { margin: 0; font: 600 12px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg);
+  display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tips > summary h3::before { content: "›"; color: var(--accent); font-size: 13px; display: inline-block; transition: transform 200ms; }
+.tips[open] > summary h3::before { transform: rotate(90deg); }
+.tips > summary { padding-right: 12px; }
+.w > summary + * { margin-top: -1px; border-top-left-radius: 0; border-top-right-radius: 0; }
+.w > summary + .tabs { margin-top: 10px; border-radius: var(--radius); }
+.w > .tabs { margin-bottom: 10px; }
+[data-skin=pixel] .w > summary h2, [data-skin=pixel] .tips > summary h3 { font-weight: 500; }
+
+/* Innehav och väntande order ligger i Läget, var och en under en liten rubrik */
+.sub { display: block; margin-top: 10px; min-width: 0; }
+.sub h3 { margin: 0; padding: 7px 12px; font: 500 11px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-muted);
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; }
+.sub h3 + .panel { margin-top: -1px; border-top-left-radius: 0; border-top-right-radius: 0; }
+
+/* Önskelistan: fyra rutor efter effekt och insats, klart och resten under */
+#features { max-width: none; }
+.md .prio-note { font: 400 11px/1.5 var(--font-mono); color: var(--fg-faint); margin: 0 0 12px; }
+.prio-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pq { display: block; min-width: 0; border: 1px solid var(--border); background: var(--bg); border-radius: var(--radius); overflow: hidden; }
+.pq > header { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); border-left: 2px solid var(--border-strong); }
+.pq.first > header { border-left-color: var(--accent); }
+.pq > header b { font: 600 12px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg); }
+.pq > header span { margin-left: auto; font: 400 10px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg-faint); white-space: nowrap; }
+.pq.first > header span { color: var(--accent); }
+.pq ul { list-style: none; margin: 0; padding: 0; max-height: 330px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.pq li { margin: 0; padding: 9px 12px; }
+.pq li + li { border-top: 1px dashed var(--border); }
+.pq li b { display: block; font: 600 12.5px/1.35 var(--font-mono); color: var(--fg); }
+.pq li span { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--fg-muted); }
+.pq li i { display: block; margin-top: 4px; font: 400 10.5px/1.3 var(--font-mono); font-style: normal; color: var(--fg-faint); }
+.pq .empty { padding: 12px; }
+.pq.loose { margin-top: 12px; }
+.prio-rest { max-width: 82ch; margin-top: 8px; }
+@container w (max-width: 720px) { .prio-grid { grid-template-columns: minmax(0, 1fr); } }
+[data-skin=pixel] .pq > header b, [data-skin=pixel] .pq li b { font-weight: 500; }
 #bigbot { grid-column: 1; grid-row: 1; position: relative; z-index: 1; display: grid; place-items: end center; padding-top: 26px; cursor: pointer; min-height: 0; }
 #bigbot svg { width: 100%; height: auto; overflow: visible; display: block; }   /* kolumnen är max 180 px bred, så boten får alltid plats på höjden */
 .mood { position: absolute; z-index: 3; top: 10px; left: 12px; font: 700 11px var(--font-display); font-size: calc(11px * var(--dsize)); text-transform: uppercase;
@@ -378,7 +456,7 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
 
 <main class="wrap">
   <header class="bar-top">
-    <h1 class="sr-only">Yolobot – papperstrading, inga riktiga pengar</h1>
+    <h1 class="sr-only">Montyolose – Yolobots papperstrading, inga riktiga pengar</h1>
       <div class="views"><button type="button" class="views-btn" id="views-btn" aria-expanded="false" aria-controls="views-menu">Inställningar <span class="cnt" id="views-count"></span> ▾</button>
         <div class="views-menu" id="views-menu" role="dialog" aria-label="Inställningar" hidden>
           <section class="msec"><h3>Börser</h3><div class="chips" id="chips"><span class="chip tier">Nivå 0 kr/mån</span></div></section>
@@ -397,11 +475,28 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
     <div class="botbox" id="botbox">
       <div class="fx" id="fx" aria-hidden="true"></div>
       <div id="bigbot" role="button" tabindex="0" aria-label="Klicka för nästa replik"></div>
-      <p class="say" id="say"><span class="meme" id="meme">Laddar…</span><span class="fact" id="fact"></span><span class="pf" id="pfmini"></span><span class="next" id="next"></span></p>
+      <p class="say" id="say"><span class="meme" id="meme">Laddar…</span><span class="fact" id="fact"></span><span class="next" id="next"></span></p>
       <span class="mood" id="moodtag"></span>
     </div>
+    <details class="fold tips" id="tips" open hidden>
+      <summary><h3>🔥 Heta tips</h3><span id="tips-when"></span></summary>
+      <div class="tips-body">
+        <ul id="tips-list" tabindex="0" aria-label="Heta tips, rulla för fler"></ul>
+        <p class="tips-note">Botens egna lästips. Inga råd.</p>
+      </div>
+    </details>
+    <details class="fold tips talk" id="talk" open hidden>
+      <summary><h3>💬 Fråga boten</h3><span id="talk-when"></span></summary>
+      <div class="tips-body">
+        <div class="talk-scroll" id="talk-body" tabindex="0" aria-label="Botens tankar och svar, rulla för mer"></div>
+        <p class="tips-note">Fråga med <code>trade.py ask "…"</code>. Nästa runda svarar. Inga råd.</p>
+      </div>
+    </details>
   </details>
-  <details class="fold w" id="f-stats" open><summary><h2>Läget</h2></summary><div class="stats" id="stats"></div></details>
+  <details class="fold w" id="f-stats" open><summary><h2>Läget</h2></summary><div class="stats" id="stats"></div>
+    <section class="sub" aria-labelledby="h-positions"><h3 id="h-positions">Innehav</h3><div class="panel tbl" id="positions"></div></section>
+    <section class="sub" aria-labelledby="h-pending"><h3 id="h-pending">Väntande order</h3><div class="panel tbl" id="pending"></div></section>
+  </details>
 
   <details class="fold w" id="f-macro" open>
     <summary><h2>Marknaden runt om</h2></summary>
@@ -416,8 +511,6 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
     </div>
   </details>
 
-      <details class="fold w" id="f-positions" open><summary><h2>Innehav</h2></summary><div class="panel tbl" id="positions"></div></details>
-      <details class="fold w" id="f-pending" open><summary><h2>Väntande order</h2></summary><div class="panel tbl" id="pending"></div></details>
       <details class="fold w" id="f-triggers" open><summary><h2>Triggers vid senaste tick</h2></summary><div class="panel"><ul class="feed" id="triggers"></ul></div></details>
       <details class="fold w" id="f-movers" open><summary><h2>Störst rörelse mot index</h2></summary><div class="panel tbl" id="movers"></div></details>
       <details class="fold w" id="f-earnings" open><summary><h2>Rapporter närmaste dagarna</h2></summary><div class="panel"><ul class="feed" id="earnings"></ul></div></details>
@@ -490,6 +583,36 @@ function md(src) {
   close(); return out;
 }
 
+// Önskelistan som rutnät. En punkt skrivs "- **[H lätt] Titel:** text" i FEATURE_REQUESTS.md: H, M eller L för effekt, lätt eller svår för insats.
+// Avsnitt utan sådana punkter (Klart, Vision, Utrett) ritas som vanlig text under rutnätet, med Klart först.
+function features(src) {
+  const inl = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const label = t => t.replace(/\s*\(.*$/, "").replace(/:.*$/, "").trim();
+  const q = { he: [], hs: [], le: [], ls: [], x: [] }, done = [], rest = [];
+  for (const sec of ("\n" + src).split(/\n(?=## )/).slice(1)) {
+    const [head, ...lines] = sec.split("\n"), other = [];
+    let group = "", n = 0;
+    for (const l of lines) {
+      const m = l.match(/^\s*[-*]\s+\*\*\[([HML])(?:[\s·,\/]+(lätt|svår))?\]\s*(.+?)\*\*\s*(.*)$/i), g = l.trim().match(/^\*\*([^*]+)\*\*$/);
+      if (m) { n++; q[m[2] ? (m[1].toUpperCase() === "H" ? "h" : "l") + (m[2].toLowerCase() === "lätt" ? "e" : "s") : "x"]
+        .push({ imp: m[1].toUpperCase(), title: m[3].replace(/[:.]\s*$/, ""), text: m[4], where: group || label(head.slice(3)) }); }
+      else if (g) group = label(g[1]);
+      else other.push(l);
+    }
+    if (!n) (/^## klart/i.test(head) ? done : rest).push(head + "\n" + other.join("\n"));
+  }
+  const rank = { H: 0, M: 1, L: 2 };
+  const box = (cls, name, hint, items) => `<section class="pq ${cls}"><header><b>${name}</b><span>${hint} · ${items.length}</span></header>`
+    + (items.length ? `<ul tabindex="0" aria-label="${name}">${items.sort((a, b) => rank[a.imp] - rank[b.imp]).map(i =>
+      `<li><b>${cls.includes("low") ? `<span class="tag" style="display:inline-block;margin:0 6px 0 0">${i.imp}</span>` : ""}${inl(i.title)}</b>`
+      + (i.text ? `<span>${inl(i.text)}</span>` : "") + `<i>${esc(i.where)}</i></li>`).join("")}</ul>` : '<p class="empty">Inget här just nu.</p>') + "</section>";
+  return `<p class="prio-note">Effekt: H påverkar resultatet direkt, M är bra att ha, L är trevligt. Insats: lätt går att bygga på en kväll med data vi redan når, svår kräver ny källa, villkor att reda ut eller mycket kod.</p>
+    <div class="prio-grid">${box("first", "Hög effekt · lätt", "Gör först", q.he)}${box("", "Hög effekt · svårt", "Planera", q.hs)}
+    ${box("low", "Lägre effekt · lätt", "Fyll på", q.le)}${box("low", "Lägre effekt · svårt", "Vänta", q.ls)}</div>`
+    + (q.x.length ? box("low loose", "Inte bedömda", "Saknar insats", q.x) : "")
+    + `<div class="prio-rest">${md(done.concat(rest).join("\n\n"))}</div>`;
+}
+
 function journal(src) {
   const entries = src.split(/\n(?=\*\*\d{4}-\d\d-\d\d \d\d:\d\d\*\*)/).map(s => s.trim()).filter(Boolean).reverse();
   if (!entries.length) return '<p class="muted">Tomt än.</p>';
@@ -525,6 +648,18 @@ function table(cols, rows, empty) {
   return `<table><thead><tr>${cols.map(c => `<th class="${c.n ? "n" : ""}">${c.h}</th>`).join("")}</tr></thead><tbody>` +
     rows.map(r => `<tr>${cols.map(c => `<td data-label="${esc(String(c.h).replace(/<[^>]+>/g, ""))}" class="${c.n ? "n" : ""} ${c.cls ? c.cls(r) : ""}"><span class="cell">${c.f(r)}</span></td>`).join("")}</tr>`).join("") + "</tbody></table>";
 }
+
+// Makroraden: får den inte plats på en rad läggs en kopia efter och båda rullar åt vänster i jämn fart.
+function macroRun() {
+  const box = $("macro"), track = box.firstElementChild;
+  if (!track) return;
+  box.classList.remove("run"); [...box.children].slice(1).forEach(c => c.remove());
+  if (track.scrollWidth <= box.clientWidth + 1) return;
+  box.classList.add("run"); box.style.setProperty("--dur", Math.max(20, track.scrollWidth / 35) + "s");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;      // då rullar man själv i stället
+  const copy = track.cloneNode(true); copy.setAttribute("aria-hidden", "true"); box.append(copy);
+}
+try { let mw = 0; new ResizeObserver(() => { const w = $("macro").clientWidth; if (w !== mw) { mw = w; macroRun(); } }).observe($("macro")); } catch (e) {}
 
 function render(d) {
   const names = { SE: "Stockholm", US: "New York" };
@@ -569,7 +704,8 @@ function render(d) {
     { h: "Aktie", cls: () => "id", f: r => name(r.ticker) }, { h: "Blankat", n: 1, f: r => num(r.pct) + " %" },
     { h: "Förändring", n: 1, cls: r => r.prev_pct == null ? "" : sign(r.prev_pct - r.pct), f: r => r.prev_pct == null ? "–" : (r.pct - r.prev_pct >= 0 ? "+" : "") + num(r.pct - r.prev_pct) },
     { h: "Datum", n: 1, f: r => esc(r.date) }], d.shorts || [], "Ingen blankningsdata än.");
-  $("macro").innerHTML = Object.values(d.macro || {}).map(m => `<div><span class="n">${esc(m.name)}</span><span class="x">${num(m.last, m.last > 100 ? 0 : 2)} <span class="${sign(m.chg)}">${pct(m.chg)}</span></span></div>`).join("") || '<div><span class="n">Ingen data än</span></div>';
+  $("macro").innerHTML = `<div class="track">${Object.values(d.macro || {}).map(m => `<div class="m"><span class="n">${esc(m.name)}</span><span class="x">${num(m.last, m.last > 100 ? 0 : 2)} <span class="${sign(m.chg)}">${pct(m.chg)}</span></span></div>`).join("") || '<div class="m"><span class="n">Ingen data än</span></div>'}</div>`;
+  macroRun();
   const L = d.learn || {}, cell = c => !c || c.avg == null ? "–" : `<span class="${sign(c.avg)}">${pct(c.avg, 2)}</span> <span class="muted">${c.n} st · ${Math.round(c.hit * 100)} % upp</span>`;
   $("learn").innerHTML = table([
     { h: "Signaltyp", cls: () => "id", f: r => esc(r.type) }, { h: "Händelser", n: 1, f: r => r.n },
@@ -594,11 +730,13 @@ function render(d) {
     d.trades, "Inga affärer än.");
   $("journal").innerHTML = journal(d.journal_md);
   $("strategy").innerHTML = md(d.strategy_md);
-  $("features").innerHTML = md(d.features_md);
+  $("features").innerHTML = features(d.features_md);
   const r = d.rules, p = v => Math.round(v * 100) + " %";
   $("scripts").innerHTML = `<div class="scripts">${d.scripts.map(s => `<div class="script"><b>${esc(s.file)}</b><span>${esc(s.what)}</span></div>`).join("")}
     <div class="script"><b>Riskregler</b><span>Aktier max ${p(r.max_position)} per bolag, stopp −${p(r.stop)}. Derivat max ${p(r.max_deriv)} per position och ${p(r.max_deriv_total)} totalt, stopp −${p(r.stop_deriv)} (inte optioner). Max ${r.max_positions} innehav och ${r.max_buys_week} köp per vecka. Courtage ${esc(r.courtage)}, växling ${num(r.fx_fee * 100)} % i USD, slippage ${num(r.slippage * 100)} % på aktier.</span></div></div>`;
   mascot(d);
+  hotTips(d);
+  talk(d);
 }
 
 document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
@@ -626,9 +764,9 @@ $("copy-handover").addEventListener("click", () => {
 
 /* ---------- Layout: vyer i ett 12-kolumnsrutnät. Ordning, bredd och dolda vyer sparas per webbläsare. ---------- */
 const LAYOUT_KEY = "yolobot-layout";
-const W_DEF = { "f-bot": 4, "f-stats": 8, "f-macro": 12, "f-chart": 12, "f-positions": 6, "f-pending": 6, "f-triggers": 6, "f-movers": 6,
+const W_DEF = { "f-bot": 4, "f-stats": 8, "f-macro": 12, "f-chart": 12, "f-triggers": 6, "f-movers": 6,
   "f-earnings": 6, "f-shorts": 6, "f-learn": 12, "f-trades": 12, "f-more": 12 };
-const W_ORDER = ["f-bot", "f-stats", "f-macro", "f-chart", "f-positions", "f-pending", "f-triggers", "f-movers", "f-earnings", "f-shorts", "f-learn", "f-trades", "f-more"];
+const W_ORDER = ["f-bot", "f-stats", "f-macro", "f-chart", "f-triggers", "f-movers", "f-earnings", "f-shorts", "f-learn", "f-trades", "f-more"];
 const SIZES = [[4, "1/3"], [6, "1/2"], [8, "2/3"], [12, "1/1"]];
 const board = $("board"), widgets = Object.fromEntries([...board.querySelectorAll(":scope > .w")].map(el => [el.id, el]));
 const wTitle = id => widgets[id].querySelector("summary h2").textContent;
@@ -1166,16 +1304,34 @@ function factLine(m) {
   }[level(m.score).key] + stop;
 }
 
-function pfMini(d) {
-  const pos = d.positions || [], pend = d.pending || [];
-  const rows = [`<b>${kr(d.equity)}</b> · månad <span class="${(d.month_pnl || 0) >= 0 ? "up" : "down"}" style="display:inline">${krs(Number(d.month_pnl) || 0)}</span>`
-    + ` · kassa ${d.equity ? Math.round(d.cash / d.equity * 100) : 0} %`,
-    `Sedan start: jag ${pct(d.total_return, 2)} · OMXS30 ${pct(d.bench_se, 2)} · S&amp;P ${pct(d.bench_us, 2)}`];
-  pos.forEach(p => rows.push(`${esc(String(p.ticker).replace(".ST", ""))} ${p.qty} st <span class="${p.pnl_pct >= 0 ? "up" : "down"}" style="display:inline">${pct(p.pnl_pct)}</span>`
-    + (p.stop ? ` · stopp ${Number(p.stop).toLocaleString("sv-SE", { maximumFractionDigits: 2 })}` : "")));
-  if (!pos.length) rows.push("Inga innehav, allt i kassan");
-  pend.forEach(o => rows.push(`Väntar: ${esc(String(o.side).toLowerCase())} ${esc(String(o.ticker).replace(".ST", ""))}`));
-  $("pfmini").innerHTML = rows.map(r => `<span>${r}</span>`).join("");
+// Heta tips: botens lästips ur data.json. Bara http(s)-länkar ritas, och listan göms när tipsen är äldre än tre dygn.
+function hotTips(d) {
+  const t = d && d.tips, w = t ? Date.parse(t.written) : NaN, box = $("tips");
+  const ok = t && Array.isArray(t.tips) && Date.now() - w < 3 * 864e5 ? t.tips.filter(x => x && typeof x.title === "string"
+    && typeof x.why === "string" && /^https?:\/\/[^\s"'<>]+$/i.test(x.url || "")).slice(0, 6) : [];
+  box.hidden = !ok.length;
+  if (!ok.length) return;
+  const day = new Date(w).toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
+  $("tips-when").textContent = `${new Date(w).toDateString() === new Date().toDateString() ? "idag" : day} ${hm(new Date(w))}`;
+  $("tips-list").innerHTML = ok.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.title.slice(0, 80))}</b>`
+    + `<span>${esc(x.why.slice(0, 200))}</span><i>${esc(String(x.site || "").slice(0, 40) || "länk")} ↗</i></a></li>`).join("");
+}
+
+// Fråga boten: rundans tankar (trade.py think) och Eriks frågor med botens svar (trade.py ask och answer).
+const whenTxt = w => `${new Date(w).toDateString() === new Date().toDateString() ? "idag"
+  : new Date(w).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })} ${hm(new Date(w))}`;
+function talk(d) {
+  const t = d && d.talk, th = t && t.thoughts, box = $("talk"), str = v => typeof v === "string" && v.trim();
+  const rows = th ? [["Övervägde", th.considered], ["Valde bort", th.rejected], ["Saknar mest", th.wish]].filter(r => str(r[1])) : [];
+  const qs = (t && Array.isArray(t.questions) ? t.questions : []).filter(q => q && str(q.q)).slice(-8).reverse();
+  box.hidden = !rows.length && !qs.length;
+  if (box.hidden) return;
+  const w = Date.parse(th && th.written);
+  $("talk-when").textContent = rows.length && !isNaN(w) ? whenTxt(w) : "";
+  $("talk-body").innerHTML = (rows.length ? `<dl>${rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1].slice(0, 300))}</dd></div>`).join("")}</dl>` : "")
+    + qs.map(q => { const a = str(q.a), at = Date.parse(a ? q.answered : q.asked);
+      return `<div class="qa${a ? "" : " open"}"><b>${esc(q.q.slice(0, 240))}</b>${a ? `<p>${esc(q.a.slice(0, 500))}</p>` : ""}`
+        + `<i>${a ? "svar" : "väntar på nästa runda · frågad"}${isNaN(at) ? "" : " " + whenTxt(at)}</i></div>`; }).join("");
 }
 
 function botBlock(d) {
@@ -1311,7 +1467,7 @@ function mascot(d) {
   const b = botBlock(d), sameBlock = b && ai.written && +b.written === +ai.written;
   if (!sameBlock) ai = b || { lines: [], i: 0, written: null, next: null };
   if (thinking && !(ai.next && Date.now() >= +ai.next)) { thinking = false; clearInterval(pollTimer); }
-  $("fact").textContent = factLine(mstate); pfMini(d); requestAnimationFrame(fitFact);
+  $("fact").textContent = factLine(mstate); requestAnimationFrame(fitFact);
   pushState();
   const mk = mstate.sleep ? "natt" : (mstate.stop ? "s:" : "") + level(mstate.score).key;
   if ((fresh && !sameBlock) || mk !== lastMood) { lastMood = mk; speak(); }

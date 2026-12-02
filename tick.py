@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Körs var 15:e minut vardagar 09–22 (cron). Gör något bara när Stockholm eller New York är öppen.
+"""Körs var 15:e minut vardagar 09–22 (launchd, se schedule.py). Gör något bara när Stockholm eller New York är öppen.
 Ingen AI här: hämtar data, fyller väntande ordrar, kollar stopp, räknar signaler och skriver data/latest.json."""
 import json
 import sys
 from datetime import datetime
 
 from bot import config as C, data as D, edge as E, rotate, store, extras as X, hours, instruments as I, ledger as L, wake
-from bot import discover
+from bot import discover, lock
 
 
 
@@ -34,6 +34,12 @@ def load_insider():
 
 
 def main(force=False):
+    """En tick i taget: den schemalagda ticken och en beslutsrundas `--force` får aldrig fylla samma order samtidigt."""
+    with lock.held():
+        _run(force)
+
+
+def _run(force=False):
     open_mkts = [m for m in C.MARKETS if hours.is_open(m)]
     if not force and not open_mkts:
         log("hoppar över, båda börserna stängda")
@@ -48,6 +54,12 @@ def main(force=False):
     for m, tk in benches.items():                 # index kan vara underliggande för optioner/certifikat
         if bench_px.get(m):
             prices[tk] = bench_px[m]
+    # Yahoo ligger efter (15 min i Stockholm). Vid dagens första tick är senaste stapeln gårdagens stängning.
+    # Sådana kurser duger till värdering men aldrig till fyllning, stopp eller triggers.
+    live = D.live_tickers({**bars, **{benches[m]: b for m, b in bench_bars.items() if b is not None}})
+    waiting = [t for t in C.WATCHLIST if C.market_of(t) in open_mkts and t not in live]
+    if waiting:
+        log(f"{len(waiting)} aktier saknar dagens kurs än: ingen fyllning, stopp eller trigger på dem")
 
     # derivat: prissätt allt som ägs eller väntar
     _, pos = L.state()
@@ -60,8 +72,11 @@ def main(force=False):
         q = I.quote(iid, reg[iid], prices, fx)
         if q is not None:
             prices[iid] = q
+            if reg[iid]["underlying"] in live:
+                live.add(iid)
+    quotes = {iid: prices[iid] for iid in active & set(reg) if iid in prices}
 
-    filled = L.fill_pending(prices, fx)
+    filled = L.fill_pending({k: v for k, v in prices.items() if k in live}, fx)
     for f in filled:
         log(f"FYLLD {f['side']} {f['qty']} {f['ticker']} @ {f['price']} {f['currency']} "
             f"(courtage {f['courtage_sek']} kr, växling {f['fx_fee_sek']} kr)")
@@ -85,7 +100,7 @@ def main(force=False):
             continue
         stop = C.STOP_LOSS_DERIV if spec else C.STOP_LOSS_PCT
         is_open = I.tradable(spec, hours.is_open) if spec else p["market"] in open_mkts
-        if is_open and px <= p["avg_local"] * (1 - stop):
+        if is_open and tk in live and px <= p["avg_local"] * (1 - stop):
             L.add_order(tk, "SÄLJ", p["qty"], f"Stopp: {px:.2f} under -{stop:.0%} från inköpspris")
             log(f"STOPP utlöst {tk} @ {px:.2f}")
 
@@ -120,7 +135,7 @@ def main(force=False):
 
     triggers = []
     for s in sig:
-        if s["market"] not in open_mkts:
+        if s["market"] not in open_mkts or s["ticker"] not in live:
             continue
         if abs(s["rel"]) >= C.TRIG_REL_MOVE:
             triggers.append({"ticker": s["ticker"], "why": f"{s['rel']:+.1%} mot index"})
@@ -128,9 +143,11 @@ def main(force=False):
             triggers.append({"ticker": s["ticker"], "why": f"volym {s['vol_ratio']}x normalt"})
     for n in new_news:
         triggers.append({"ticker": n["ticker"], "why": f"nyhet ({n['source']}): {n['title'][:90]}"})
-    for i in insider:
-        if "förvärv" in i["type"].lower() and i["value"] >= C.TRIG_INSIDER_KR:
-            triggers.append({"ticker": i["ticker"], "why": f"insynsköp {i['value']:,} {i['currency']} av {i['role']}".replace(",", " ")})
+    net_buys = D.insider_net_buys(insider)      # förvärv minus avyttringar per person, så att växlingar inte räknas
+    for i in net_buys:
+        if i["value"] >= C.TRIG_INSIDER_KR:
+            triggers.append({"ticker": i["ticker"], "strong": i["value"] >= C.WAKE_INSIDER_KR,
+                             "why": f"insynsköp {i['value']:,.0f} {i['currency']} netto av {i['role']}".replace(",", " ")})
 
     def safe(fn, default):
         try:
@@ -164,12 +181,8 @@ def main(force=False):
             for tr in triggers:
                 if tr["ticker"] == n["ticker"] and tr["why"].startswith("nyhet"):
                     tr["strong"] = True
-    for tr in triggers:
-        if tr["why"].startswith("insynsköp"):
-            val = next((i["value"] for i in insider if i["ticker"] == tr["ticker"] and "förvärv" in i["type"].lower()), 0)
-            tr["strong"] = val >= C.WAKE_INSIDER_KR
     for s_ in sig:
-        if s_["market"] in open_mkts and abs(s_["rel"]) >= C.WAKE_REL_MOVE and (s_["vol_ratio"] or 0) >= C.TRIG_VOLUME_RATIO:
+        if s_["market"] in open_mkts and s_["ticker"] in live and abs(s_["rel"]) >= C.WAKE_REL_MOVE and (s_["vol_ratio"] or 0) >= C.TRIG_VOLUME_RATIO:
             triggers.append({"ticker": s_["ticker"], "why": f"{s_['rel']:+.1%} mot index på {s_['vol_ratio']}x volym", "strong": True})
 
     snap = L.snapshot(prices, fx, bench_px.get("SE"), bench_px.get("US"))
@@ -181,7 +194,7 @@ def main(force=False):
                      "new": n in new_news, "excerpt": (n.get("full_text") or "")[:300]} for n in (new_news + [n for n in news if n not in new_news])[:20]]
     latest = {"ts": snap["ts"], "markets": markets, "fx": fx, "equity": snap,
               "signals": sorted(sig, key=lambda s: -abs(s["rel"])),
-              "news": compact_news, "insider": [i for i in insider if "förvärv" in i["type"].lower()][:10],
+              "quotes": quotes, "news": compact_news, "insider": sorted(net_buys, key=lambda i: -i["value"])[:10],
               "earnings": upcoming, "shorts": dict(sorted(short_pos.items(), key=lambda kv: -kv[1]["pct"])[:8]),
               "macro": macro, "analyst": analyst[:10],
               "attention": dict(sorted(attention.items(), key=lambda kv: -kv[1]["ratio"])[:6]), "triggers": triggers}
@@ -197,9 +210,12 @@ def main(force=False):
     except Exception as ex:
         log(f"kandidatsökning misslyckades: {ex}")
     if not force:
-        woke = wake.maybe_wake([t for t in triggers if t.get("strong")], open_mkts)
-        if woke:
-            log(f"VÄCKTE extra beslutsrunda: {woke}")
+        try:
+            woke = wake.maybe_wake([t for t in triggers if t.get("strong")], open_mkts)
+            if woke:
+                log(f"VÄCKTE extra beslutsrunda: {woke}")
+        except wake.WakeFailed as ex:
+            log(f"VÄCKNING MISSLYCKADES (räknas inte av kvoten): {ex}")
     log(f"ok, öppna: {','.join(open_mkts) or 'inga'}, värde {snap['equity']:.2f} kr, "
         f"{len(triggers)} triggers ({n_ev} nya loggade), {len(filled)} fyllda")
 
