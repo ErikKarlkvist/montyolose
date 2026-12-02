@@ -12,9 +12,9 @@ import yfinance as yf
 from . import config as C
 
 
-def fetch_bars(tickers, period="7d", interval="15m") -> dict[str, pd.DataFrame]:
+def _download(tickers, period, interval, threads=True) -> dict[str, pd.DataFrame]:
     raw = yf.download(list(tickers), period=period, interval=interval, progress=False,
-                      group_by="ticker", auto_adjust=False, threads=True)
+                      group_by="ticker", auto_adjust=False, threads=threads)
     out = {}
     for t in tickers:
         try:
@@ -27,10 +27,36 @@ def fetch_bars(tickers, period="7d", interval="15m") -> dict[str, pd.DataFrame]:
     return out
 
 
+def fetch_bars(tickers, period="7d", interval="15m") -> dict[str, pd.DataFrame]:
+    """15-minutersstaplar per ticker. Det som faller bort i den parallella hämtningen (på en ny maskin låser
+    yfinance ibland sin egen cache: "database is locked") hämtas en gång till, en i taget."""
+    tickers = list(tickers)
+    out = _download(tickers, period, interval)
+    missing = [t for t in tickers if t not in out]
+    if missing and len(missing) < len(tickers):
+        out.update(_download(missing, period, interval, threads=False))
+    return out
+
+
 def live_tickers(bars: dict[str, pd.DataFrame], now=None) -> set[str]:
     """Aktier och index vars senaste stapel är från idag. Före dagens första stapel ger Yahoo gårdagens stängning."""
     today = (now or datetime.now(C.TZ)).date()
     return {t for t, df in bars.items() if len(df) and df.index[-1].date() == today}
+
+
+def capped_volume(today: pd.DataFrame, prev: pd.DataFrame, k: float | None = None):
+    """Volymen per stapel, kapad vid `k` gånger aktiens normala stapel vid samma klockslag (medianen över tidigare dagar).
+    Yahoos servrar är inte överens om enstaka staplar: en del räknar in en blockaffär på en miljon aktier, andra inte
+    (uppmätt 2026-12-02 från GitHub). En enda sådan stapel ska inte se ut som tre gånger normal volym hela dagen.
+    Öppning och stängning har egna, högre medianer, så de kapas inte i onödan."""
+    k = k or C.VOL_BAR_CAP
+    cap = prev["Volume"].groupby(prev.index.time).median() * k
+    cap = cap[cap > 0]
+
+    def clip(df):
+        upper = pd.Series(df.index.time, index=df.index).map(cap)       # klockslag utan historik: ingen kapning
+        return df["Volume"].clip(upper=upper)
+    return clip(today), clip(prev)
 
 
 def signals(bars: dict[str, pd.DataFrame], benches: dict[str, pd.DataFrame]) -> list[dict]:
@@ -49,11 +75,12 @@ def signals(bars: dict[str, pd.DataFrame], benches: dict[str, pd.DataFrame]) -> 
         vwap = float((today["Close"] * today["Volume"]).sum() / max(today["Volume"].sum(), 1))
         if not vwap > 0:  # ingen volym ännu (t.ex. första baren i New York)
             vwap = last
-        # normal volym fram till samma klockslag tidigare dagar
+        # normal volym fram till samma klockslag tidigare dagar, med jättestaplar kapade (se capped_volume)
         n = len(today)
         past_days = [g for _, g in prev.groupby(prev.index.date)]
-        past_vol = [g["Volume"].iloc[:n].sum() for g in past_days if len(g) >= n]
-        vol_ratio = float(today["Volume"].sum() / (sum(past_vol) / len(past_vol))) if past_vol and sum(past_vol) else None
+        tv, pv = capped_volume(today, prev)
+        past_vol = [pv[g.index].iloc[:n].sum() for g in past_days if len(g) >= n]
+        vol_ratio = float(tv.sum() / (sum(past_vol) / len(past_vol))) if past_vol and sum(past_vol) else None
         # 5-dagars trend
         closes = [float(g["Close"].iloc[-1]) for g in past_days]
         trend5 = last / closes[-5] - 1 if len(closes) >= 5 else None

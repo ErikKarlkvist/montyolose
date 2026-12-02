@@ -157,3 +157,50 @@ def test_tick_tar_med_kalender_och_optioner(offline, monkeypatch):
     report.main()
     out = json.loads((C.DASHBOARD / "data.json").read_text(encoding="utf-8"))
     assert out["calendar"] == d["calendar"] and out["review"]["positions"] == [] and "tickers" in out["optflow"]
+
+
+def test_bortfallna_aktier_hamtas_en_gang_till(monkeypatch):
+    """På en ny maskin tappar den parallella hämtningen ibland en aktie. Den ska hämtas om, inte saknas i ticken."""
+    import pandas as pd
+    from bot import data as D
+    idx = pd.DatetimeIndex(["2026-12-02 10:00", "2026-12-02 10:15"], tz="UTC")
+    frame = pd.DataFrame({"Close": [1.0, 2.0], "Volume": [10, 20]}, index=idx)
+    calls = []
+
+    def download(tickers, threads=True, **k):
+        calls.append((list(tickers), threads))
+        got = [t for t in tickers if t != "CRM" or not threads]          # CRM faller bort i den parallella hämtningen
+        return pd.concat({t: frame for t in got}, axis=1)
+
+    monkeypatch.setattr(D.yf, "download", download)
+    bars = D.fetch_bars(["NVDA", "CRM"])
+    assert set(bars) == {"NVDA", "CRM"}
+    assert calls == [(["NVDA", "CRM"], True), (["CRM"], False)]
+
+
+def _volymdagar(idag):
+    """Sex vanliga dagar med 1 000 aktier per stapel (10 000 i öppningen), och en sista dag med volymerna i `idag`."""
+    import pandas as pd
+    idx, vol = [], []
+    for d in range(6, -1, -1):
+        day = (datetime.now(C.TZ).replace(hour=9, minute=0, second=0, microsecond=0) - timedelta(days=d))
+        v = idag if d == 0 else [10_000] + [1_000] * 7
+        idx += [day + timedelta(minutes=15 * i) for i in range(len(v))]
+        vol += v
+    return pd.DataFrame({"Open": 100.0, "High": 100.0, "Low": 100.0, "Close": 100.0, "Volume": vol}, index=pd.DatetimeIndex(idx))
+
+
+def test_en_blockaffar_ar_inte_hog_volym():
+    """En enda jättestapel (som Yahoo ibland räknar in och ibland inte) ska inte ge en volymtrigger."""
+    from bot import data as D
+    block = D.signals({"ERIC-B.ST": _volymdagar([10_000, 1_000, 1_000, 100_000, 1_000, 1_000, 1_000, 1_000])}, {})[0]
+    assert block["vol_ratio"] < C.TRIG_VOLUME_RATIO
+    assert block["vol_ratio"] == pytest.approx((16_000 + C.VOL_BAR_CAP * 1_000) / 17_000, abs=0.01)
+
+
+def test_hog_volym_over_flera_staplar_syns_fortfarande():
+    from bot import data as D
+    surge = D.signals({"ERIC-B.ST": _volymdagar([30_000] + [3_000] * 7)}, {})[0]
+    assert surge["vol_ratio"] == pytest.approx(3.0)
+    lugn = D.signals({"ERIC-B.ST": _volymdagar([10_000] + [1_000] * 7)}, {})[0]
+    assert lugn["vol_ratio"] == pytest.approx(1.0)

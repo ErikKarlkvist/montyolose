@@ -43,6 +43,7 @@ STOP_LOSS_DERIV = 0.20                  # certifikat och minis, från inköpskur
 # Signaltrösklar som väcker en granskning
 TRIG_REL_MOVE = 0.025                   # rörelse mot marknadens index
 TRIG_VOLUME_RATIO = 2.0                 # dagens volym mot normal volym vid samma tid
+VOL_BAR_CAP = 5.0                       # en stapel räknas högst som 5x sin normala volym vid det klockslaget (blockaffärer)
 TRIG_INSIDER_KR = 500_000               # insynsköp (FI) större än så
 
 # Starka triggers väcker en extra beslutsrunda mellan de schemalagda
