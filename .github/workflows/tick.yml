@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "tick, sync (tick --force) eller learn"
+        description: "tick, sync (tick --force), learn eller diag (felsökning, skriver inget)"
         default: sync
 
 concurrency:
@@ -42,7 +42,24 @@ jobs:
           case "$MODE" in
             tick)  python tick.py ;;
             learn) python learn.py ;;
+            diag)  python - <<'PY'
+          # Felsökning: vad Yahoo ger den här servern för staplar. Skriver ingenting till databasen.
+          import os
+          os.environ.pop("STOCKBOT_DB_URL", None)
+          from bot import data as D
+          b = D.fetch_bars(["ABB.ST", "ERIC-B.ST", "NVDA", "^OMX"])
+          for t in ("ABB.ST", "ERIC-B.ST", "NVDA"):
+              df = b[t]; today = df[df.index.date == df.index[-1].date()]; prev = df[df.index.date < df.index[-1].date()]
+              n = len(today)
+              print(t, "staplar idag", n, "volym idag", int(today["Volume"].sum()),
+                    "tidigare dagar", [(len(g), int(g["Volume"].iloc[:n].sum())) for _, g in prev.groupby(prev.index.date)])
+              print(today[["Close", "Volume"]].tail(5).to_string())
+              print(prev[["Close", "Volume"]].tail(3).to_string())
+          PY
+            ;;
             *)     python tick.py --force ;;
           esac
       - run: python report.py
+        if: env.MODE != 'diag'
       - run: python -m bot.cloud status
+        if: env.MODE != 'diag'
