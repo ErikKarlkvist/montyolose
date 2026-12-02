@@ -25,6 +25,7 @@ import sqlite3
 import sys
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parent.parent
 PATTERNS = ("*.json", "journal.md", "journal/*.md")     # filer i data/ som följer med till `docs`
@@ -43,12 +44,21 @@ _synced: dict[str, str] = {}        # filnamn -> sha1 vid senaste hämtning elle
 def url():
     """Anslutningssträngen: miljövariabeln (GitHub Actions) eller filen ~/.config/stockbot/db_url (Eriks Mac, utanför repot)."""
     if os.environ.get("STOCKBOT_DB_URL"):
-        return os.environ["STOCKBOT_DB_URL"]
+        return _safe(os.environ["STOCKBOT_DB_URL"].strip())
     f = Path(os.environ.get("STOCKBOT_DB_FILE") or Path.home() / ".config" / "stockbot" / "db_url")
     try:
-        return f.read_text(encoding="utf-8").strip() or None
+        return _safe(f.read_text(encoding="utf-8").strip()) or None
     except OSError:
         return None
+
+
+def _safe(s: str) -> str:
+    """Ett lösenord med @, / eller # klistrat rakt in i adressen delar den på fel ställe. Koda lösenordet så att det håller."""
+    m = re.match(r"^(postgres(?:ql)?://)([^:/@]+):(.*)@([^@/]+)(/.*)?$", s)
+    if not m:
+        return s
+    head, user, pw, host, tail = m.groups()
+    return f"{head}{user}:{quote(unquote(pw), safe='')}@{host}{tail or ''}"
 
 
 def enabled():

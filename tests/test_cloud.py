@@ -44,6 +44,13 @@ def test_anslutningen_kan_ligga_i_en_fil_utanfor_repot(tmp_path, monkeypatch):
     assert cloud.url() == "postgresql://variabel"
 
 
+def test_losenord_med_specialtecken_delar_inte_adressen(monkeypatch):
+    monkeypatch.setenv("STOCKBOT_DB_URL", "postgresql://postgres.abc:hem@l/ig#t@aws-1.pooler.supabase.com:5432/postgres")
+    assert cloud.url() == "postgresql://postgres.abc:hem%40l%2Fig%23t@aws-1.pooler.supabase.com:5432/postgres"
+    monkeypatch.setenv("STOCKBOT_DB_URL", cloud.url())                     # redan kodad: ändras inte en gång till
+    assert cloud.url().count("%40") == 1 and "%25" not in cloud.url()
+
+
 @pytest.fixture
 def pg(monkeypatch):
     allow_local_network(monkeypatch)
