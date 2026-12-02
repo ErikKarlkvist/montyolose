@@ -23,7 +23,7 @@ import sqlite3
 import sys
 from datetime import datetime, timedelta
 
-from bot import config as C, hours, instruments as I, ledger as L, macrocal as MC, optflow as OF, review, store, wake
+from bot import cloud, config as C, hours, instruments as I, ledger as L, macrocal as MC, optflow as OF, review, store, wake
 
 MAX_TEXT = 4000
 
@@ -316,7 +316,7 @@ def talk():
 
 
 def sql(q):
-    con = sqlite3.connect(f"file:{store.DB}?mode=ro", uri=True)
+    con = cloud.connect(readonly=True) if cloud.enabled() else sqlite3.connect(f"file:{store.DB}?mode=ro", uri=True)
     cur = con.execute(q)
     cols = [c[0] for c in cur.description]
     print(" | ".join(cols))

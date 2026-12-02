@@ -61,9 +61,12 @@ def maybe_wake(strong: list[dict], open_mkts: list[str]):
     desc = "; ".join(f"{t['ticker']}: {t['why']}" for t in new)
     LOGS.mkdir(parents=True, exist_ok=True)
     path = LOGS / f"{now:%Y%m%d-%H%M}.log"
-    with open(path, "w", encoding="utf-8") as log:
-        proc = subprocess.Popen([C.CLAUDE_BIN, "-p", PROMPT.format(triggers=desc), "--allowedTools", *ALLOWED],
-                                cwd=C.ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        with open(path, "w", encoding="utf-8") as log:
+            proc = subprocess.Popen([C.CLAUDE_BIN, "-p", PROMPT.format(triggers=desc), "--allowedTools", *ALLOWED],
+                                    cwd=C.ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    except OSError as ex:                       # Claude finns inte på maskinen: ticken ska ändå gå klart
+        raise WakeFailed(str(ex))
     try:
         proc.wait(timeout=START_SEC)
     except subprocess.TimeoutExpired:

@@ -1,0 +1,48 @@
+name: Tick
+
+# Boten i molnet: samma tick.py som på Macen, men med data i Supabase (bot/cloud.py).
+# Avstängd tills repovariabeln STOCKBOT_CLOUD är "on" och hemligheten STOCKBOT_DB_URL finns.
+# Tiderna är UTC och täcker både sommar- och vintertid. tick.py avgör själv om en börs är öppen.
+
+on:
+  schedule:
+    - cron: "*/15 7-21 * * 1-5"    # tick var 15:e minut, mån–fre
+    - cron: "45 6 * * 1-5"         # synk före öppning (08:45 sommartid, 07:45 vintertid)
+    - cron: "45 7-10 * * 0,6"      # synk på helgen: nyheter, insyn och makro
+    - cron: "50 21 * * 1-5"        # learn efter stängning
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "tick, sync (tick --force) eller learn"
+        default: sync
+
+concurrency:
+  group: stockbot-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    if: vars.STOCKBOT_CLOUD == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      STOCKBOT_DB_URL: ${{ secrets.STOCKBOT_DB_URL }}
+      STOCKBOT_NO_WAKE: "1"         # extra rundor startas inte härifrån (ingen Claude på runnern)
+      MODE: ${{ inputs.mode || (github.event.schedule == '50 21 * * 1-5' && 'learn') || (github.event.schedule == '*/15 7-21 * * 1-5' && 'tick') || 'sync' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Kör
+        run: |
+          case "$MODE" in
+            tick)  python tick.py ;;
+            learn) python learn.py ;;
+            *)     python tick.py --force ;;
+          esac
+      - run: python report.py
+      - run: python -m bot.cloud status

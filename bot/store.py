@@ -1,4 +1,5 @@
 """Långtidsminne i SQLite (data/yolobot.db). Allt som växer över tid ligger här, med index för snabba frågor.
+I molnläge (bot/cloud.py) ligger samma tabeller i Supabase, och connect() ger en anslutning dit i stället.
 Små tillståndsfiler (orders.csv, trades.csv, equity.csv, latest.json) ligger kvar som filer.
 
 Tabeller:
@@ -12,7 +13,7 @@ Läs med q.py, som alltid svarar kort.
 import hashlib
 import sqlite3
 
-from . import config as C
+from . import cloud, config as C
 
 DB = C.DATA / "yolobot.db"
 
@@ -34,6 +35,8 @@ CREATE TABLE IF NOT EXISTS macro (ts TEXT, symbol TEXT, last REAL, chg REAL, PRI
 
 
 def connect():
+    if cloud.enabled():
+        return cloud.connect()
     C.DATA.mkdir(exist_ok=True)
     con = sqlite3.connect(DB, timeout=30)
     con.row_factory = sqlite3.Row

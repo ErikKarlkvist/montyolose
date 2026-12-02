@@ -4,7 +4,7 @@ import csv
 import uuid
 from datetime import datetime
 
-from . import config as C, hours, instruments as I
+from . import cloud, config as C, hours, instruments as I
 
 ORDERS = C.DATA / "orders.csv"
 TRADES = C.DATA / "trades.csv"
@@ -14,9 +14,12 @@ ORDER_COLS = ["id", "created", "ticker", "side", "qty", "amount", "reason", "sta
 TRADE_COLS = ["ts", "order_id", "ticker", "kind", "market", "side", "qty", "price", "currency", "fx",
               "gross_sek", "courtage_sek", "fx_fee_sek", "cash_after", "avanza", "reason"]
 EQUITY_COLS = ["ts", "cash", "positions_value", "equity", "bench_se", "bench_us", "usdsek"]
+COLS = {"orders": ORDER_COLS, "trades": TRADE_COLS, "equity": EQUITY_COLS}      # i molnläge är filnamnet tabellnamnet
 
 
 def _read(path):
+    if cloud.enabled():
+        return cloud.table_read(path.stem, COLS[path.stem])
     if not path.exists():
         return []
     with path.open(newline="", encoding="utf-8") as f:
@@ -24,6 +27,8 @@ def _read(path):
 
 
 def _write(path, cols, rows):
+    if cloud.enabled():
+        return cloud.orders_write(cols, rows) if path.stem == "orders" else None
     C.DATA.mkdir(exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
@@ -32,6 +37,8 @@ def _write(path, cols, rows):
 
 
 def _append(path, cols, row):
+    if cloud.enabled():
+        return cloud.table_append(path.stem, cols, row)
     C.DATA.mkdir(exist_ok=True)
     new = not path.exists()
     with path.open("a", newline="", encoding="utf-8") as f:

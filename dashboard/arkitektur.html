@@ -88,6 +88,36 @@ td.n { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; colo
 .check li::before { content: ""; position: absolute; left: 0; top: 3px; width: 13px; height: 13px; border: 1px solid var(--border-strong); }
 .check li.done { color: var(--fg-muted); }
 .check li.done::before { content: "✓"; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font: 700 11px/13px var(--font-mono); text-align: center; }
+/* sekvensdiagrammet: ett steg i taget. Kommande steg är nedtonade, aktuellt steg har accentfärg */
+.seq-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; padding: 7px 12px; background: var(--bg-panel); color: var(--fg); border: 1px solid var(--border-strong); cursor: pointer; }
+.btn:hover { background: var(--bg-hover); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.seq-pos { font: 11px var(--font-mono); color: var(--fg-muted); margin-left: 4px; }
+.seq-step { cursor: pointer; transition: opacity 160ms; }
+.seq-step.future { opacity: 0.25; }
+.seq-step .hit { fill: transparent; }
+.seq-step:hover .hit { fill: var(--bg-hover); }
+.seq-step.now .hit { fill: var(--bg-panel); }
+.seq-step:focus-visible { outline: none; }
+.seq-step:focus-visible .hit { stroke: var(--accent); }
+.seq-step .lab { font: 12px var(--font-sans); fill: var(--fg-body); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.seq-step.now .lab { fill: var(--fg); stroke: var(--bg-panel); }
+.seq-step .num { font: 500 10px var(--font-mono); fill: var(--fg-muted); }
+.seq-step .numbg { fill: var(--bg); stroke: var(--border-strong); }
+.seq-step.now .num { fill: var(--on-accent); }
+.seq-step.now .numbg { fill: var(--accent); stroke: var(--accent); }
+.seq-step.now .ar { stroke: var(--accent); stroke-width: 1.8; }
+.life { stroke: var(--border-strong); stroke-dasharray: 2 5; }
+.band { font: 10px var(--font-mono); fill: var(--fg-faint); letter-spacing: 0.08em; }
+.bandline { stroke: var(--border); }
+.seq-detail { min-height: 132px; }
+.seq-detail .chips { margin-bottom: 2px; }
+.seq-detail p { max-width: 82ch; }
+.seq-detail .sees { font: 12px var(--font-mono); color: var(--fg-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .seq-step { transition: none; } }
 footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono); display: flex; flex-wrap: wrap; gap: 6px 20px; }
 </style>
 
@@ -251,6 +281,24 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
   </div>
   <figcaption>Beslut och utförande är åtskilda. Claude skriver bara en väntande order i <code>orders.csv</code>. Det är <code>tick.py</code> som fyller den, på nästa körnings kurs och med courtage, och som bokför affären i <code>trades.csv</code>. Claude kan därför aldrig handla på en kurs den redan har sett.</figcaption>
 </figure>
+</section>
+
+<section id="sekvens">
+  <span class="label">Steg för steg</span>
+  <h2>Från synk till beslut</h2>
+  <p class="lede">Stega igenom en tick och en beslutsrunda. Ticken samlar och sorterar utan AI. Boten läser sedan en kort sammanfattning och gräver bara där något pekar.</p>
+  <div class="seq-ctl">
+    <button type="button" class="btn" id="seq-prev">← Föregående</button>
+    <button type="button" class="btn on" id="seq-next">Nästa →</button>
+    <button type="button" class="btn" id="seq-play" aria-pressed="false">Spela upp</button>
+    <button type="button" class="btn" id="seq-all" aria-pressed="false">Visa alla</button>
+    <span class="seq-pos" id="seq-pos"></span>
+  </div>
+  <figure>
+    <div class="scroll"><svg id="seq-svg" role="group" aria-label="Sekvensdiagram: launchd startar tick.py, som hämtar data, fyller order och skriver en ögonblicksbild. Claude läser läget via q.py, gräver där en trigger pekar, lägger order via trade.py och publicerar panelen."></svg></div>
+    <div class="card seq-detail" id="seq-detail" aria-live="polite"></div>
+    <figcaption>Klicka på ett steg, eller använd piltangenterna när ett steg har fokus. Order som boten lägger i steg 15 fylls först i steg 3 i nästa tick, på en kurs boten inte har sett.</figcaption>
+  </figure>
 </section>
 
 <section>
@@ -496,3 +544,129 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
   <span>data/ ligger bara lokalt och ingår inte i repot</span>
 </footer>
 </div>
+
+<script>
+// Sekvensdiagrammet ritas ur listan STEPS, så att text och pilar alltid stämmer med varandra.
+(() => {
+  const LANES = ["Schema", "tick.py", "Källor", "data/", "q.py", "Claude", "trade.py", "Panelen"];
+  const SUB = ["launchd · Claude-appen", "ingen AI", "Yahoo · RSS · FI · Wiki", "db · json · csv", "skrivskyddad", "boten", "riskregler", "report.py · artefakt"];
+  const T = "Tick · utan AI · var 15:e minut och synk 08:45", R = "Beslutsrunda · Claude · sex gånger per börsdag";
+  const STEPS = [
+    { ph: T, a: 0, b: 1, l: "startar tick.py", t: "launchd startar ticken",
+      d: "Var 15:e minut på vardagar 09–22, och som synk 08:45 före öppning. Är båda börserna stängda avslutar ticken direkt, utom vid synken som körs med --force.",
+      s: "tick.py · tick.py --force" },
+    { ph: T, a: 1, b: 2, l: "hämtar kurser, index och USD/SEK", t: "Kurser först",
+      d: "15-minutersstaplar för alla bevakade aktier, OMXS30, S&P 500 och dollarkursen. Yahoo ligger efter, så en aktie utan stapel från i dag räknas som gammal: den får värderas men aldrig fyllas, stoppas eller ge en trigger.",
+      s: "bot/data.py · fetch_bars, live_tickers" },
+    { ph: T, a: 1, b: 3, l: "fyller väntande order, kollar stopp", t: "Order från förra rundan fylls",
+      d: "Ticken läser väntande order och fyller dem på den här körningens kurs, med courtage och växlingsavgift. Sedan kontrolleras stopp, knock-out på minis och förfall på optioner. Det här är enda stället där en affär bokförs.",
+      s: "orders.csv → trades.csv" },
+    { ph: T, a: 1, b: 2, l: "nyheter, insyn, blankning, makro, kalender, optioner", t: "Resten av insamlingen",
+      d: "Pressmeddelanden och rubriker via RSS, FI:s insyns- och blankningsregister, makro, analytikerändringar, Wikipedia-visningar, ekonomisk kalender och optionsflöde. Varje källa har sin egen cache, så de flesta hämtas en gång i timmen eller mer sällan.",
+      s: "bot/data.py · extras.py · edge.py · macrocal.py · optflow.py" },
+    { ph: T, a: 1, b: 1, l: "räknar signaler och triggers", t: "Sorteringen görs med regler",
+      d: "Varje aktie får rörelse mot index, volym mot normalt och trend. En trigger skapas när något passerar en tröskel: stor rörelse, hög volym, ny matchad nyhet, insynsköp, analytikerändring, rapport nära, ändrad blankning eller ovanligt optionsflöde. Det som inte passerar en tröskel når aldrig boten.",
+      s: "trösklar i bot/config.py" },
+    { ph: T, a: 1, b: 3, l: "skriver ögonblicksbild och historik", t: "Allt sparas, lite lyfts fram",
+      d: "Alla aktiers nyckeltal, alla triggers och nyheter med brödtext hamnar i databasen. latest.json är en liten ögonblicksbild med det senaste. Portföljvärdet och indexnivåerna läggs till i equity.csv.",
+      s: "yolobot.db · latest.json · equity.csv" },
+    { ph: T, a: 1, b: 5, dash: 1, l: "stark trigger: väcker en extra runda", t: "Ibland väcks boten i förtid",
+      d: "Ett insynsköp över 2 Mkr, en nyhet eller rapport i ett innehav, eller över 4 % mot index på hög volym startar en extra runda. Högst tre per dag, och aldrig nära en schemalagd runda.",
+      s: "bot/wake.py · claude -p" },
+    { ph: R, a: 0, b: 5, l: "startar rundan 09:45, 12:45, 15:45 …", t: "Claude-appen startar boten",
+      d: "Boten börjar utan minne av förra rundan. Det enda den vet står i instruktionen, CLAUDE.md, strategin och dagboken. Är ingen börs öppen avslutar den direkt.",
+      s: "schemalagd uppgift stockbot-beslutsrunda" },
+    { ph: R, a: 5, b: 1, l: "tick.py --force", t: "Färsk data först",
+      d: "Boten kör en egen tick så att kurserna är högst någon minut gamla när den bedömer läget. Steg 1 till 6 körs alltså en gång till.",
+      s: "tick.py --force" },
+    { ph: R, a: 5, b: 4, l: "q.py", t: "Boten frågar efter läget",
+      d: "Boten läser aldrig databasen eller CSV-filerna direkt. q.py är det enda fönstret in, och det svarar alltid kort.",
+      s: ".venv/bin/python q.py" },
+    { ph: R, a: 4, b: 3, l: "läser det senaste", t: "q.py plockar ur lagret",
+      d: "Ögonblicksbilden, affärerna, kalendern, learn-resultaten, öppna frågor och de tre senaste dagboksraderna. Ingenting skrivs.",
+      s: "latest.json · trades.csv · econ.json · learn.json · talk.json · journal.md" },
+    { ph: R, a: 4, b: 5, l: "läget på ca 35 rader", t: "Det här är allt boten ser först",
+      d: "Portfölj och innehav, börser, makro, upp till tio triggers (! = stark), störst rörelse mot index, fem nya nyheter med id, insynsköp, rapporter, kalender, egna affärer mot index, learn, kandidater utanför listan, frågor från Erik och dagboken.",
+      s: "Portfölj 10 234 kr · månad +132 av 1 000 kr\n! TSLA: nyhet (Yahoo): …\nKalender: !fre 4/12 14:30 USA jobbrapport" },
+    { ph: R, a: 5, b: 4, l: "gräver: ticker NVDA, read <id>, events", t: "Fördjupning bara där något pekar",
+      d: "För en trigger som verkar värd att följa upp hämtar boten mer: kurs per dag, alla händelser och nyheter för just den aktien, eller brödtexten i en nyhet. Resten av databasen rör den inte. Det håller rundan billig, men gör också att boten bara ser det ticken har lyft fram.",
+      s: "q.py ticker NVDA 10 · q.py read 4994e37852 · q.py events insyn 14" },
+    { ph: R, a: 5, b: 5, l: "bedömer mot STRATEGY.md", t: "Beslutet",
+      d: "Varje trigger prövas: gäller den rätt bolag, är rörelsen redan tagen, vad säger learn om signaltypen, vad kostar affären, och ligger ett tungt besked nära? Ingen affär är det vanligaste beslutet.",
+      s: "STRATEGY.md · learn · courtage 0,6–1,1 % per rundtur" },
+    { ph: R, a: 5, b: 6, l: "buy · cert · mini · option · sell", t: "Order läggs genom trade.py",
+      d: "Boten anger vad, hur mycket och varför. Motiveringen sparas och används senare när affärerna utvärderas mot index.",
+      s: 'trade.py mini long TSLA 2 1400 "motivering"' },
+    { ph: R, a: 6, b: 3, l: "kontrollerar riskregler, sparar väntande order", t: "Reglerna håller, inte boten",
+      d: "trade.py avvisar order som bryter mot riskreglerna: högst 25 % i en aktie, 15 % per derivat, 40 % i derivat totalt, fem innehav och tio köp per vecka. En godkänd order sparas som väntande och fylls i steg 3 i nästa tick.",
+      s: "orders.csv (status väntar)" },
+    { ph: R, a: 5, b: 6, l: "note · bot · tips · think · answer", t: "Dagbok och det som syns i panelen",
+      d: "En dagboksrad med vad den såg och beslutade, nya repliker till maskoten, lästips, rundans tankar och svar på öppna frågor. Dagboken är botens minne till nästa runda.",
+      s: "journal.md · bot.json · tips.json · talk.json" },
+    { ph: R, a: 5, b: 7, l: "report.py, publicerar panelen", t: "Panelen uppdateras",
+      d: "report.py bygger data.json ur lagret, och boten publicerar artefakten. Extra rundor och frågeläget publicerar inte, så deras resultat syns efter nästa schemalagda runda.",
+      s: "report.py → dashboard/data.json → artefakten" },
+  ];
+  const svg = document.getElementById("seq-svg"), detail = document.getElementById("seq-detail"), pos = document.getElementById("seq-pos");
+  const X = i => 100 + i * 142, ROW = 38, TOP = 86, esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let y = TOP, band = "", rows = "";
+  STEPS.forEach((st, i) => {
+    if (st.ph !== band) {
+      band = st.ph;
+      rows += `<line class="bandline" x1="16" x2="1174" y1="${y - 6}" y2="${y - 6}"/><text class="band" x="16" y="${y + 12}">${esc(band.toUpperCase())}</text>`;
+      y += 30;
+    }
+    const x1 = X(st.a), x2 = X(st.b), mid = y + 20, self = st.a === st.b, left = Math.min(x1, x2);
+    const path = self ? `M${x1} ${mid - 6} H${x1 + 34} V${mid + 6} H${x1 + 6}` : `M${x1} ${mid} H${x2 + (x2 > x1 ? -4 : 4)}`;
+    rows += `<g class="seq-step" data-i="${i}" tabindex="0" role="button" aria-label="Steg ${i + 1}: ${esc(st.t)}">
+      <rect class="hit" x="8" y="${y}" width="1174" height="${ROW - 2}"/>
+      <rect class="numbg" x="16" y="${mid - 9}" width="22" height="18"/><text class="num" x="27" y="${mid + 4}" text-anchor="middle">${i + 1}</text>
+      <path class="ar${st.dash ? " ar-d" : ""}" d="${path}" marker-end="url(#ah)"/>
+      <text class="lab" x="${self ? x1 + 42 : left + 10}" y="${self ? mid + 4 : mid - 6}">${esc(st.l)}</text></g>`;
+    y += ROW;
+  });
+  const H = y + 14;
+  svg.setAttribute("viewBox", `0 0 1190 ${H}`);
+  svg.innerHTML = LANES.map((n, i) => `<line class="life" x1="${X(i)}" x2="${X(i)}" y1="62" y2="${H - 8}"/>`).join("")
+    + LANES.map((n, i) => `<rect class="${i === 5 ? "bx-acc" : "bx"}" x="${X(i) - 62}" y="14" width="124" height="48"/>
+      <text class="tt" x="${X(i)}" y="35" text-anchor="middle">${esc(n)}</text><text class="ts" x="${X(i)}" y="52" text-anchor="middle">${esc(SUB[i])}</text>`).join("")
+    + rows;
+  const els = [...svg.querySelectorAll(".seq-step")], btn = id => document.getElementById(id);
+  let cur = 0, all = false, timer = null;
+  function show(i, focus) {
+    cur = Math.max(0, Math.min(STEPS.length - 1, i));
+    els.forEach((el, k) => {
+      el.classList.toggle("now", k === cur);
+      el.classList.toggle("future", !all && k > cur);
+      el.querySelector(".ar").setAttribute("marker-end", k === cur ? "url(#ah-acc)" : "url(#ah)");
+      el.setAttribute("aria-current", k === cur ? "step" : "false");
+    });
+    const st = STEPS[cur];
+    detail.innerHTML = `<div class="chips"><span class="chip on">Steg ${cur + 1} av ${STEPS.length}</span><span class="chip">${esc(st.ph.split(" · ")[0])}</span>`
+      + `<span class="chip">${esc(LANES[st.a])}${st.a === st.b ? "" : " → " + esc(LANES[st.b])}</span></div><h3>${esc(st.t)}</h3><p>${esc(st.d)}</p><div class="sees">${esc(st.s)}</div>`;
+    pos.textContent = `${cur + 1} / ${STEPS.length}`;
+    btn("seq-prev").disabled = cur === 0;
+    btn("seq-next").disabled = cur === STEPS.length - 1;
+    if (focus) els[cur].focus({ preventScroll: true });
+  }
+  function stop() { clearInterval(timer); timer = null; btn("seq-play").textContent = "Spela upp"; btn("seq-play").setAttribute("aria-pressed", "false"); }
+  btn("seq-prev").addEventListener("click", () => { stop(); show(cur - 1); });
+  btn("seq-next").addEventListener("click", () => { stop(); show(cur + 1); });
+  btn("seq-all").addEventListener("click", e => { all = !all; e.currentTarget.setAttribute("aria-pressed", all); e.currentTarget.textContent = all ? "Tona ned kommande" : "Visa alla"; show(cur); });
+  btn("seq-play").addEventListener("click", () => {
+    if (timer) return stop();
+    if (cur === STEPS.length - 1) show(0);
+    btn("seq-play").textContent = "Pausa"; btn("seq-play").setAttribute("aria-pressed", "true");
+    timer = setInterval(() => { if (cur === STEPS.length - 1) stop(); else show(cur + 1); }, 2600);
+  });
+  els.forEach((el, k) => {
+    el.addEventListener("click", () => { stop(); show(k); });
+    el.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); stop(); show(k); }
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); stop(); show(cur + 1, true); }
+      if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); stop(); show(cur - 1, true); }
+    });
+  });
+  show(0);
+})();
+</script>

@@ -2,11 +2,12 @@
 """Körs var 15:e minut vardagar 09–22 (launchd, se schedule.py). Gör något bara när Stockholm eller New York är öppen.
 Ingen AI här: hämtar data, fyller väntande ordrar, kollar stopp, räknar signaler och skriver data/latest.json."""
 import json
+import os
 import sys
 from datetime import datetime
 
 from bot import config as C, data as D, edge as E, rotate, store, extras as X, hours, instruments as I, ledger as L, wake
-from bot import discover, lock, macrocal as MC, optflow as OF
+from bot import cloud, discover, lock, macrocal as MC, optflow as OF
 
 
 
@@ -209,7 +210,7 @@ def _run(force=False):
     (C.DATA / "latest.json").write_text(json.dumps(latest, ensure_ascii=False, indent=1), encoding="utf-8")
     n_ev = E.log_history(snap["ts"], sig, triggers, prices)
     lj = C.DATA / "learn.json"
-    if not lj.exists() or datetime.fromtimestamp(lj.stat().st_mtime).date() < datetime.now().date():
+    if not cloud.enabled() and (not lj.exists() or datetime.fromtimestamp(lj.stat().st_mtime).date() < datetime.now().date()):
         # missades 22:45-körningen (datorn sov) körs learn.py i bakgrunden vid dagens första tick
         __import__("subprocess").Popen([str(C.ROOT / ".venv/bin/python"), str(C.ROOT / "learn.py")], cwd=C.ROOT,
                                        stdout=open(C.DATA / "cron.log", "a"), stderr=__import__("subprocess").STDOUT)
@@ -217,7 +218,7 @@ def _run(force=False):
         disc = discover.run()   # kandidater utanför listan, högst var tredje timme
     except Exception as ex:
         log(f"kandidatsökning misslyckades: {ex}")
-    if not force:
+    if not force and not os.environ.get("STOCKBOT_NO_WAKE"):
         try:
             woke = wake.maybe_wake([t for t in triggers if t.get("strong")], open_mkts)
             if woke:

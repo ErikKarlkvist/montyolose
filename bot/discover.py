@@ -1,7 +1,7 @@
 """Hittar kandidater utanför bevakningslistan: Yahoos screener för Stockholm och USA, plus insynsköp i
 obevakade svenska bolag (FI). Skriver data/candidates.json. Boten avgör själv om något ska in i listan."""
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import yfinance as yf
 from yfinance import EquityQuery as Q
@@ -95,8 +95,8 @@ def stale_added():
         for t, v in d["added"].items():
             if (datetime.now(C.TZ) - datetime.fromisoformat(v["added"])).days < C.WATCH_STALE_DAYS:
                 continue
-            n = db.execute("SELECT COUNT(*) FROM events WHERE ticker=? AND date >= date('now', ?)",
-                           (t, f"-{C.WATCH_STALE_DAYS} days")).fetchone()[0]
+            since = (datetime.now(C.TZ) - timedelta(days=C.WATCH_STALE_DAYS)).date().isoformat()
+            n = db.execute("SELECT COUNT(*) FROM events WHERE ticker=? AND date >= ?", (t, since)).fetchone()[0]
             if n == 0:
                 out.append({"ticker": t, "why": f"inga händelser på {C.WATCH_STALE_DAYS} dagar"})
     return out

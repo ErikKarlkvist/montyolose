@@ -27,6 +27,15 @@ Svara sedan kort med läget (värde, månadens resultat, mot index), vad du vill
 - **Extra rundor** startas av `bot/wake.py` (via `claude -p`) vid starka triggers, max 3 per dag. Loggar i `data/wake_logs/`. Publicerar inte panelen.
 - Mappen heter `stockbot` av historiska skäl. Döp inte om den: launchd-jobben och schemat pekar hit (efter en flytt: kör `schedule.py install` igen).
 
+## Molnläge (byggt 2026-12-02, inte påslaget än)
+Med miljövariabeln `STOCKBOT_DB_URL` (i GitHub Actions) eller filen `~/.config/stockbot/db_url` (på Eriks Mac, utanför repot) satt till Supabases anslutningssträng ("Session pooler") ligger all data i Supabase i stället för i `data/`: `bot/cloud.py`. Utan variabeln är allt som förut. Samma Python-kod körs då av GitHub Actions (`.github/workflows/tick.yml`: tick var 15:e minut, synk före öppning och på helger, learn efter stängning), som är avstängd tills repovariabeln `STOCKBOT_CLOUD` är `on`. Tabellerna står i `supabase/migrations/`. Tillståndsfilerna (`latest.json`, `bot.json`, `journal.md`, cacharna) hämtas från tabellen `docs` när ett skript startar och skickas tillbaka när det slutar, så `data/` är då bara en arbetskopia.
+```bash
+.venv/bin/python -m bot.cloud init      # skapar tabellerna
+.venv/bin/python -m bot.cloud migrate   # laddar upp lokala data/ en gång
+.venv/bin/python -m bot.cloud status    # rader per tabell, senaste filerna
+```
+Lägg aldrig anslutningssträngen i en fil som committas. Kör aldrig launchd-jobben och Actions-ticken mot olika data samtidigt: när molnet är påslaget ska launchd av (`schedule.py uninstall`) eller köra med samma `STOCKBOT_DB_URL`.
+
 ## Data och kontext
 **Läs aldrig `data/latest.json`, `data/yolobot.db` eller CSV-filerna rakt av.** De är till för skripten och fyller kontexten i onödan. Använd `q.py`, som alltid svarar kort:
 ```bash
@@ -134,6 +143,7 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 | `bot/instruments.py` | Simulering av certifikat, mini futures och optioner, och Avanza-texter |
 | `bot/ledger.py` | Bokföring i SEK med courtage och växlingsavgift |
 | `bot/wake.py` | Extra beslutsrunda vid stark trigger, och frågeläget för `trade.py ask`. Startar den inte (t.ex. ej inloggad) varnar `q.py` och kvoten räknas inte av |
+| `bot/cloud.py` | Molnläge: Postgres i stället för SQLite och CSV, filerna i tabellen `docs`, lås i databasen. `init`, `migrate`, `status` |
 | `bot/lock.py` | Lås så att två tickar eller en tick och `trade.py` aldrig skriver order samtidigt |
 | `data/` | `yolobot.db`, `trades.csv`, `orders.csv`, `equity.csv`, `journal.md` (innevarande månad), `latest.json`, cachefiler |
 | `STRATEGY.md`, `FEATURE_REQUESTS.md` | Gällande strategi och önskelista |
@@ -142,6 +152,7 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 ```bash
 .venv/bin/python -m pytest          # ca 6 s, utan nätverk, rör aldrig data/ eller dashboard/data.json
 ```
+- `tests/test_cloud.py` kör molnläget mot en riktig Postgres när `STOCKBOT_TEST_DB_URL` är satt (annars hoppas de testerna över, kommandot står överst i filen). GitHub Actions kör dem alltid.
 - `tests/` täcker bokföring, riskregler, bevakningslistan, repliker, öppettider, hela kedjan tick → report med falsk data, och panelen i alla fyra teman (Playwright med systemets Chrome, skärmdumpar i `tests/screenshots/`).
 - Testerna pekar om `YOLOBOT_DATA` och `YOLOBOT_DASHBOARD` till en tillfällig mapp och stänger av nätverket. Nya datakällor måste mockas i `tests/conftest.py` (fixturen `offline`).
 - Git-hooken `.githooks/pre-commit` kör testerna före varje commit (`git config core.hooksPath .githooks`). GitHub Actions kör dem vid varje push.
