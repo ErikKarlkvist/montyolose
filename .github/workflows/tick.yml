@@ -48,8 +48,9 @@ jobs:
           os.environ.pop("STOCKBOT_DB_URL", None)
           from bot import config as C, data as D
           benches = [m["benchmark"] for m in C.MARKETS.values()]
-          for attempt in (1, 2):                      # samma hämtning som ticken gör, två gånger i rad
-              b = D.fetch_bars(list(C.WATCHLIST) + benches + list(C.FX_TICKERS.values()))
+          full = list(C.WATCHLIST) + benches + list(C.FX_TICKERS.values())
+          for attempt, tickers in (("alla", full), ("fyra", ["ABB.ST", "ERIC-B.ST", "BOL.ST", "NVDA"]), ("alla igen", full)):
+              b = D.fetch_bars(tickers)
               sig = {s["ticker"]: s for s in D.signals({t: b[t] for t in C.WATCHLIST if t in b}, {})}
               print(f"försök {attempt}: {len(b)} av {len(C.WATCHLIST) + 3} hämtade, saknas {sorted(set(C.WATCHLIST) - set(b))}")
               print("  vol_ratio", {t: sig[t]["vol_ratio"] for t in ("ABB.ST", "ERIC-B.ST", "BOL.ST", "NVDA") if t in sig})
