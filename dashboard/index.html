@@ -513,11 +513,12 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
 
       <details class="fold w" id="f-triggers" open><summary><h2>Triggers vid senaste tick</h2></summary><div class="panel"><ul class="feed" id="triggers"></ul></div></details>
       <details class="fold w" id="f-movers" open><summary><h2>Störst rörelse mot index</h2></summary><div class="panel tbl" id="movers"></div></details>
-      <details class="fold w" id="f-earnings" open><summary><h2>Rapporter närmaste dagarna</h2></summary><div class="panel"><ul class="feed" id="earnings"></ul></div></details>
+      <details class="fold w" id="f-earnings" open><summary><h2>Rapporter och makro närmaste dagarna</h2></summary><div class="panel"><ul class="feed" id="earnings"></ul></div></details>
       <details class="fold w" id="f-shorts"><summary><h2>Mest blankade (FI)</h2></summary><div class="panel tbl" id="shorts"></div></details>
 
-  <details class="fold w" id="f-learn"><summary><h2>Vad signalerna gav · learn.py</h2></summary>
+  <details class="fold w" id="f-learn"><summary><h2>Vad som fungerar · signaler och egna affärer</h2></summary>
     <div class="panel tbl" id="learn"></div>
+    <section class="sub" aria-labelledby="h-review"><h3 id="h-review">Mina affärer mot index</h3><div class="panel tbl" id="review"></div></section>
   </details>
 
   <details class="fold w" id="f-trades" open><summary><h2>Affärer · exakt vad man hade lagt på Avanza</h2></summary>
@@ -699,7 +700,11 @@ function render(d) {
     { h: "Aktie", cls: () => "id", f: r => name(r.ticker) }, { h: "Senast", n: 1, f: r => num(r.last) + " " + esc(r.currency) },
     { h: "Idag", n: 1, cls: r => sign(r.chg), f: r => pct(r.chg) }, { h: "Mot index", n: 1, cls: r => sign(r.rel), f: r => pct(r.rel) },
     { h: "Volym", n: 1, f: r => r.vol_ratio == null ? "–" : num(r.vol_ratio, 1) + "×" }], d.movers, "Ingen data än.");
-  $("earnings").innerHTML = (d.earnings || []).length ? d.earnings.map(e => `<li><span class="tk">${name(e.ticker)}</span><span>${esc(e.date)} · ${e.days === 0 ? "idag" : e.days === 1 ? "imorgon" : "om " + e.days + " dagar"}</span></li>`).join("") : '<li><span class="tk">–</span><span class="muted">Inga rapporter de närmaste fyra dagarna.</span></li>';
+  const calDay = ts => { const t = new Date(ts.replace(" ", "T")), n = new Date(), days = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(n).setHours(0, 0, 0, 0)) / 864e5);
+    return `${days === 0 ? "idag" : days === 1 ? "imorgon" : t.toLocaleDateString("sv-SE", { weekday: "short", day: "numeric", month: "numeric" })} ${ts.slice(11, 16)}`; };
+  const cal = (Array.isArray(d.calendar) ? d.calendar : []).filter(e => e && typeof e.ts === "string" && typeof e.label === "string").slice(0, 6)
+    .map(e => `<li><span class="tk">${esc(e.label)}</span><span>${esc(calDay(e.ts))}${e.last == null ? "" : ` · förra ${num(e.last, 2)}`}${e.tier === 1 ? " · tungt besked" : ""}</span></li>`).join("");
+  $("earnings").innerHTML = cal + ((d.earnings || []).length ? d.earnings.map(e => `<li><span class="tk">${name(e.ticker)}</span><span>${esc(e.date)} · ${e.days === 0 ? "idag" : e.days === 1 ? "imorgon" : "om " + e.days + " dagar"}</span></li>`).join("") : '<li><span class="tk">–</span><span class="muted">Inga rapporter de närmaste fyra dagarna.</span></li>');
   $("shorts").innerHTML = table([
     { h: "Aktie", cls: () => "id", f: r => name(r.ticker) }, { h: "Blankat", n: 1, f: r => num(r.pct) + " %" },
     { h: "Förändring", n: 1, cls: r => r.prev_pct == null ? "" : sign(r.prev_pct - r.pct), f: r => r.prev_pct == null ? "–" : (r.pct - r.prev_pct >= 0 ? "+" : "") + num(r.pct - r.prev_pct) },
@@ -712,6 +717,14 @@ function render(d) {
     { h: "1 timme", n: 1, f: r => cell(r["1h"]) }, { h: "Till stängning", n: 1, f: r => cell(r.eod) },
     { h: "+1 dag mot index", n: 1, f: r => cell(r["1d"]) }, { h: "+3 dagar mot index", n: 1, f: r => cell(r["3d"]) }],
     L.types || [], "Inga mätningar än. learn.py körs 22:45 varje vardag och blir bättre ju mer som loggats.");
+  const R = d.review || {}, grp = (pre, rows) => (rows || []).map(g => ({ ...g, name: pre + g.name }));
+  $("review").innerHTML = table([
+    { h: "Grupp", cls: () => "id", f: r => esc(r.name) }, { h: "Positioner", n: 1, f: r => r.n },
+    { h: "Resultat", n: 1, cls: r => sign(r.pnl), f: r => krs(r.pnl) },
+    { h: "Mot index i snitt", n: 1, cls: r => sign(r.alpha), f: r => pct(r.alpha, 2) },
+    { h: "Slog index", n: 1, f: r => r.measured ? `${r.beat} av ${r.measured}` : "–" }],
+    [...(R.total ? [{ ...R.total, name: "Alla" }] : []), ...grp("Verktyg: ", R.by_kind), ...grp("Skäl: ", R.by_why)],
+    "Inga affärer än. Varje position jämförs med index under samma tid, efter avgifter.");
   $("handover-text").textContent = d.handover || "";
   $("sources").innerHTML = table([
     { h: "Källa", cls: () => "id", f: r => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` },

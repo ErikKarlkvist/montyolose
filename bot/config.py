@@ -48,6 +48,13 @@ WAKE_REL_MOVE = 0.04                    # plus volym över TRIG_VOLUME_RATIO
 WAKE_MAX_PER_DAY = 3
 WAKE_QUIET_MIN = 30                     # ingen väckning så här nära en schemalagd runda
 SCHEDULED_ROUNDS = ["09:45", "12:45", "15:45", "16:45", "18:45", "20:45"]
+# Optionsflöde (USA): vilka förfall som läses och vad som räknas som ovanligt. Inga riskregler, bara signaltrösklar.
+OPT_EXPIRIES, OPT_MIN_DAYS, OPT_MAX_DAYS = 6, 1, 45   # de sex närmaste förfallen, 1–45 dagar bort (dagens förfall är brus)
+OPT_MIN_VOL, OPT_MIN_OI, OPT_VOL_OI = 1000, 100, 3    # kontrakt: volym minst 1 000 och minst 3x det som redan var öppet
+OPT_TRIG_PREMIUM = 500_000                            # USD i premie för att bli en trigger
+OPT_TRIG_RATIO = 3.0                                  # eller total optionsvolym så många gånger aktiens egen median
+CAL_WARN_HOURS = 24                                   # trade.py varnar för hävstångsorder så här nära ett tungt besked
+
 CLAUDE_BIN = "/opt/homebrew/bin/claude"
 
 # Bevakningslistor: Yahoo-ticker -> sökord för nyhetsmatchning (gemener, hela ord).

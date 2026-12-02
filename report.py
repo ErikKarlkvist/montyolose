@@ -4,7 +4,7 @@ import json
 import re
 from datetime import datetime, timedelta
 
-from bot import config as C, hours, ledger as L
+from bot import config as C, hours, ledger as L, review
 
 SCRIPTS = [
     ("tick.py", "Var 15:e minut, mån–fre 09–22 via launchd, gör något när Stockholm eller New York är öppen. Hämtar kurser, nyheter och insyn, fyller väntande ordrar, kollar stopp, skriver latest.json. Ingen AI."),
@@ -161,6 +161,9 @@ def main():
         "bot": json.loads(read(C.DATA / "bot.json") or "null"),
         "tips": json.loads(read(C.DATA / "tips.json") or "null"),
         "talk": json.loads(read(C.DATA / "talk.json") or "null"),
+        "calendar": latest.get("calendar", []),
+        "optflow": latest.get("optflow") or {},
+        "review": review.run(latest),
     }
     C.DASHBOARD.mkdir(exist_ok=True)
     (C.DASHBOARD / "data.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")

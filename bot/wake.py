@@ -81,3 +81,40 @@ def maybe_wake(strong: list[dict], open_mkts: list[str]):
     st[today] = day
     STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
     return desc
+
+
+# --- frågeläge: Erik frågar, boten svarar direkt ---------------------------------------------------------
+
+ASK_PROMPT = """Erik har ställt en fråga till dig i Yolobot (fråga {qid}): {question}
+
+Du förvaltar en PAPPERSPORTFÖLJ (låtsaspengar, inga riktiga order läggs någonsin) i /Users/erik/Work/stockbot. Skriv på svenska.
+Det här är FRÅGELÄGE, inte en beslutsrunda. Du väljer själv hur mycket du behöver gräva för att svara bra:
+- Börja med `.venv/bin/python q.py` (läget på ca 40 rader). Är datan gammal och en börs är öppen: `.venv/bin/python tick.py --force` först.
+- Gräv där frågan pekar: `q.py ticker TICKER 10`, `q.py news TICKER 5`, `q.py read NYHETS-ID`, `q.py events`, `q.py journal 10`, `q.py eval`, `q.py calendar`, STRATEGY.md. Läs inte data/latest.json eller databasen direkt.
+- Svara ALLTID med `.venv/bin/python trade.py answer {qid} "svar"` (max 400 tecken). Svara rakt på frågan med det du faktiskt ser i datan: kurs och rörelse, nyheter, vad du äger och varför, vad som talar för och emot, och vad du själv gör eller avstår från i pappersportföljen. Säg ärligt när du inte vet eller saknar data. Hitta aldrig på siffror.
+- Du svarar om din egen låtsasportfölj. Ge aldrig råd om vad Erik eller någon annan ska köpa eller sälja, och inga riktkurser.
+- Får frågan dig att se något du vill agera på, och en börs är öppen och STRATEGY.md säger ja, får du lägga en order via trade.py (buy, cert, mini, option, sell) och skriva en dagboksrad med `trade.py note "FRÅGA: ..."`. Ingen affär är det normala.
+- Avsluta med `.venv/bin/python report.py`.
+Ändra aldrig bot/config.py eller filerna i data/ direkt. Rör inga filer utanför projektet.
+"""
+ASK_WAIT_SEC = 300
+
+
+def ask_now(qid, question, wait=ASK_WAIT_SEC):
+    """Startar Claude i frågeläge för en fråga från `trade.py ask` och väntar på svaret. Räknas inte av kvoten för extra rundor.
+    Returnerar "klar", "pågår" (tar längre tid än `wait`, fortsätter i bakgrunden) eller kastar WakeFailed."""
+    LOGS.mkdir(parents=True, exist_ok=True)
+    path = LOGS / f"ask-{datetime.now(C.TZ):%Y%m%d-%H%M%S}.log"
+    try:
+        with open(path, "w", encoding="utf-8") as log:
+            proc = subprocess.Popen([C.CLAUDE_BIN, "-p", ASK_PROMPT.format(qid=qid, question=question), "--allowedTools", *ALLOWED],
+                                    cwd=C.ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    except OSError as ex:
+        raise WakeFailed(str(ex))
+    try:
+        code = proc.wait(timeout=wait)
+    except subprocess.TimeoutExpired:
+        return "pågår"
+    if code:
+        raise WakeFailed((path.read_text(encoding="utf-8", errors="replace").strip().splitlines() or [f"avslutades med kod {code}"])[0][:200])
+    return "klar"

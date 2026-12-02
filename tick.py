@@ -6,7 +6,7 @@ import sys
 from datetime import datetime
 
 from bot import config as C, data as D, edge as E, rotate, store, extras as X, hours, instruments as I, ledger as L, wake
-from bot import discover, lock
+from bot import discover, lock, macrocal as MC, optflow as OF
 
 
 
@@ -158,6 +158,11 @@ def _run(force=False):
     macro = safe(E.macro, {})
     analyst = safe(E.analyst, [])
     attention = safe(E.attention, {})
+    calendar = MC.upcoming(safe(MC.events, MC.cached()), days=10)
+    # optionsflödet hämtas bara när USA är öppet (eller vid --force): annars är det gårdagens siffror en gång till
+    optflow = safe(OF.flow, {}) if "US" in open_mkts or force else json.loads(OF.FLOW.read_text(encoding="utf-8")) if OF.FLOW.exists() else {}
+    if "US" in open_mkts:
+        triggers += OF.triggers(optflow)
     cutoff = (datetime.now() - __import__("datetime").timedelta(hours=24)).strftime("%Y-%m-%d %H:%M")
     for a in analyst:
         if a["date"] >= cutoff and a["action"] in ("up", "down", "init"):
@@ -196,7 +201,10 @@ def _run(force=False):
               "signals": sorted(sig, key=lambda s: -abs(s["rel"])),
               "quotes": quotes, "news": compact_news, "insider": sorted(net_buys, key=lambda i: -i["value"])[:10],
               "earnings": upcoming, "shorts": dict(sorted(short_pos.items(), key=lambda kv: -kv[1]["pct"])[:8]),
-              "macro": macro, "analyst": analyst[:10],
+              "macro": macro, "analyst": analyst[:10], "calendar": calendar,
+              "optflow": {"ts": optflow.get("ts"), "tickers": dict(sorted(
+                  ((t, v) for t, v in optflow.get("tickers", {}).items() if v.get("unusual") or v.get("vol_ratio")),
+                  key=lambda kv: -(kv[1].get("vol_ratio") or 0))[:8])},
               "attention": dict(sorted(attention.items(), key=lambda kv: -kv[1]["ratio"])[:6]), "triggers": triggers}
     (C.DATA / "latest.json").write_text(json.dumps(latest, ensure_ascii=False, indent=1), encoding="utf-8")
     n_ev = E.log_history(snap["ts"], sig, triggers, prices)

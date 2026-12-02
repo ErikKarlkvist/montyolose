@@ -19,7 +19,8 @@
                                                                       1–6 lästips till listan under maskoten. Ersätter de gamla.
   python trade.py tips clear                                          tömmer listan
   python trade.py think "övervägde" "valde bort" "saknar"             rundans tankar till "Fråga boten" i panelen
-  python trade.py ask "fråga till boten"                              Erik frågar, nästa runda svarar (utan text: öppna frågor)
+  python trade.py ask "fråga till boten"                              Erik frågar. Boten väcks direkt i frågeläge och svarar
+  python trade.py ask --later "fråga"                                 frågan väntar till nästa runda (utan text: öppna frågor)
   python trade.py answer <fråge-id> "svar"                            boten svarar på en fråga
 """
 import json
@@ -108,6 +109,19 @@ def deriv_order(iid, qty, amount, est_cost, reason):
     note(f"{text}. {reason}")
     when = "nästa tick" if I.tradable(spec, hours.is_open) else "första tick då marknaden är öppen"
     print(f"Order {o['id']} lagd, fylls vid {when}:\n  {text}")
+    warn = calendar_warning()
+    if warn:
+        print(warn)
+
+
+def calendar_warning():
+    """Varning (ingen spärr) när en hävstångsorder läggs inom ett dygn före ett tungt makrobesked."""
+    from bot import macrocal as MC
+    soon = [e for e in MC.upcoming(MC.cached(), days=2, tier=1) if 0 <= e["hours"] <= C.CAL_WARN_HOURS]
+    if not soon:
+        return ""
+    return ("OBS: tungt besked inom ett dygn: " + ", ".join(f"{e['label']} {MC.when_text(e)}" for e in soon)
+            + ". Ordern ligger kvar. Ångra med trade.py cancel om du inte vill ha hävstång över beskedet.")
 
 
 def pending_buys(prices, fx):
@@ -273,8 +287,11 @@ def think(parts):
     print("talk.json: tankarna är sparade")
 
 
-def ask(parts):
-    """Erik ställer en fråga till boten. Nästa runda svarar med answer. Utan text: lista öppna frågor."""
+def ask(parts, now=False):
+    """Erik ställer en fråga till boten. Med now=True (så körs kommandot) väcks boten direkt i frågeläge och svaret
+    skrivs ut. Med --later, eller om väckningen inte går, svarar nästa runda. Utan text: lista öppna frågor."""
+    if parts and parts[0] == "--later":
+        parts, now = parts[1:], False
     t = _talk()
     qs = t.setdefault("questions", [])
     opened = [q for q in qs if not q.get("a")]
@@ -292,7 +309,23 @@ def ask(parts):
             break
         qs.remove(old)
     _talk_save(t)
-    print(f"talk.json: fråga {qid} väntar på nästa runda")
+    if not now:
+        print(f"talk.json: fråga {qid} väntar på nästa runda")
+        return
+    from bot import wake
+    print(f"Fråga {qid} ställd. Väcker boten, det tar någon minut …", flush=True)
+    try:
+        state = wake.ask_now(qid, text)
+    except wake.WakeFailed as ex:
+        print(f"Kunde inte väcka boten ({ex}). Frågan ligger kvar till nästa runda.")
+        return
+    q = next((q for q in _talk().get("questions", []) if q["id"] == qid), {})
+    if q.get("a"):
+        print(f"\nSvar: {q['a']}")
+    elif state == "pågår":
+        print("Boten arbetar fortfarande. Se svaret med: trade.py ask (öppna frågor) eller q.py talk")
+    else:
+        print("Boten avslutade utan att svara. Frågan ligger kvar till nästa runda.")
 
 
 def answer(qid, text):
@@ -436,7 +469,7 @@ if __name__ == "__main__":
         elif cmd == "think":
             think(a[1:])
         elif cmd == "ask":
-            ask(a[1:])
+            ask(a[1:], now=True)
         elif cmd == "answer":
             answer(a[1], a[2])
         elif cmd == "watch":

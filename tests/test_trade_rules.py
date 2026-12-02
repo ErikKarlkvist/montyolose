@@ -197,3 +197,35 @@ def test_ask_haller_listan_kort_men_tappar_inga_oppna():
 def test_talk_stoppas(call, msg):
     with pytest.raises(SystemExit, match=msg):
         call()
+
+
+def test_ask_vacker_boten_direkt_och_skriver_ut_svaret(monkeypatch, capsys):
+    from bot import wake
+    seen = []
+
+    def fake(qid, question, wait=None):
+        seen.append((qid, question))
+        trade.answer(qid, "TSLA +9 % i minin, behåller på fusionsryktet.")     # det den väckta boten gör
+        return "klar"
+    monkeypatch.setattr(wake, "ask_now", fake)
+    trade.ask(["Vad tycker du om Tesla?"], now=True)
+    assert seen == [(1, "Vad tycker du om Tesla?")] and "Svar: TSLA +9 %" in capsys.readouterr().out
+    trade.ask(["--later", "En till"], now=True)                                 # --later väcker inte
+    assert len(seen) == 1 and "väntar på nästa runda" in capsys.readouterr().out
+
+
+def test_ask_ligger_kvar_nar_vackningen_misslyckas(monkeypatch, capsys):
+    from bot import wake
+
+    def fail(qid, question, wait=None):
+        raise wake.WakeFailed("Not logged in")
+    monkeypatch.setattr(wake, "ask_now", fail)
+    trade.ask(["Hur går det?"], now=True)
+    assert "ligger kvar till nästa runda" in capsys.readouterr().out
+    assert talk_block()["questions"][0]["q"] == "Hur går det?" and "a" not in talk_block()["questions"][0]
+
+
+def test_fragelaget_ger_inga_rad_och_kraver_svar():
+    from bot import wake
+    p = wake.ASK_PROMPT.format(qid=7, question="Vad tycker du om Tesla?")
+    assert "trade.py answer 7" in p and "Vad tycker du om Tesla?" in p and "aldrig råd" in p and "FRÅGELÄGE" in p

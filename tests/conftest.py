@@ -106,7 +106,7 @@ def offline(monkeypatch, open_markets):
         return out
 
     import tick
-    from bot import data as D, discover, edge as E, extras as X
+    from bot import data as D, discover, edge as E, extras as X, macrocal as MC, optflow as OF
     monkeypatch.setattr(D, "fetch_bars", fetch_bars)
     monkeypatch.setattr(D, "fetch_news", lambda: [])
     monkeypatch.setattr(tick, "load_insider", lambda: [])
@@ -116,6 +116,8 @@ def offline(monkeypatch, open_markets):
     monkeypatch.setattr(E, "analyst", lambda *a, **k: [])
     monkeypatch.setattr(E, "attention", lambda *a, **k: {})
     monkeypatch.setattr(discover, "run", lambda force=False: {})
+    monkeypatch.setattr(MC, "_fetch", lambda now: [])
+    monkeypatch.setattr(OF, "_chains", lambda ticker, today: [])
     # learn.py startas annars i bakgrunden vid dagens första tick
     (C.DATA / "learn.json").write_text("{}", encoding="utf-8")
     return px

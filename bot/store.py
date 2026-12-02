@@ -54,7 +54,7 @@ def put_signals(ts, rows):
 
 # Signaler som ligger kvar över flera tick loggas bara första gången per dag. Diskreta händelser
 # (en viss nyhet, ett visst insynsköp, en viss analytiker) loggas var för sig.
-CONTINUOUS = {"rörelse", "volym", "rörelse+volym", "uppmärksamhet", "rapport", "blankning"}
+CONTINUOUS = {"rörelse", "volym", "rörelse+volym", "uppmärksamhet", "rapport", "blankning", "optioner"}
 
 
 def put_events(rows):

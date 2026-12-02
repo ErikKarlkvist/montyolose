@@ -9,6 +9,10 @@
   python q.py learn                vad varje signaltyp gav hittills
   python q.py candidates           aktier utanför bevakningslistan som sticker ut (screener + insyn)
   python q.py journal [antal]      senaste dagboksraderna (standard 5)
+  python q.py talk                 rundans tankar och frågorna till boten med svar
+  python q.py eval                 mina egna affärer mot index, per verktyg och skäl
+  python q.py calendar [dagar]     tunga makrobesked framåt (Fed, KPI, jobbrapport, KPIF)
+  python q.py options [TICKER]     optionsflödet i USA: put/call, volym och ovanliga kontrakt
   python q.py sql "SELECT ..."     egen fråga mot data/yolobot.db (skrivskyddad, max 50 rader)
 
 Tabeller i databasen: signals, events, news, insider, macro. Se bot/store.py.
@@ -19,7 +23,7 @@ import sqlite3
 import sys
 from datetime import datetime, timedelta
 
-from bot import config as C, hours, instruments as I, ledger as L, store, wake
+from bot import config as C, hours, instruments as I, ledger as L, macrocal as MC, optflow as OF, review, store, wake
 
 MAX_TEXT = 4000
 
@@ -118,6 +122,19 @@ def brief():
         out.append("Insynsköp: " + " · ".join(f"{short(i['ticker'])} {i['role']} {i['value']:,.0f} {i['currency']}".replace(",", " ") for i in ins))
     if d.get("earnings"):
         out.append("Rapporter: " + " · ".join(f"{short(e['ticker'])} {e['date']}" for e in d["earnings"]))
+    cal = MC.upcoming(MC.cached(), days=7)
+    if cal:
+        out.append("Kalender (! = tungt besked, q.py calendar): "
+                   + " · ".join(f"{'!' if e['tier'] == 1 else ''}{MC.when_text(e)} {e['label']}" for e in cal[:6]))
+    of = [(t, v) for t, v in (d.get("optflow") or {}).get("tickers", {}).items()]
+    if of:
+        out.append("Optioner USA (q.py options): " + " · ".join(
+            f"{short(t)} " + (OF.describe(v["unusual"][0]) if v.get("unusual") else f"volym {v['vol_ratio']}x") for t, v in of[:4]))
+    rv = review.run(d)
+    if rv["total"]:
+        t = rv["total"]
+        out.append(f"Egna affärer (q.py eval): {t['n']} positioner, " + f"{t['pnl']:+,.0f} kr".replace(",", " ")
+                   + (f", i snitt {pct(t['alpha'], 2)} mot index, {t['beat']} av {t['measured']} slog index" if t["alpha"] is not None else ""))
     att = [f"{short(t)} {v['ratio']}x" for t, v in d.get("attention", {}).items() if v["ratio"] >= 2]
     if att:
         out.append("Wikipedia-uppmärksamhet: " + " · ".join(att))
@@ -241,6 +258,63 @@ def journal(n=5):
         print(cut(e, 600) + "\n")
 
 
+def evaluate():
+    """Mina egna affärer mot index, per position, verktyg och skäl."""
+    rv = review.run(latest())
+    if not rv["positions"]:
+        print("Inga affärer än.")
+        return
+    print("Positioner (resultat efter avgifter, index under samma tid):")
+    for r in rv["positions"]:
+        span = f"{r['opened'][:10]}–{r['closed'][:10] if r['closed'] else 'öppen'}"
+        print(f"  {short(r['ticker'])[:22]:22} {r['kind']:11} {span:22} {r['pnl']:+8.0f} kr {pct(r['ret'], 2):>8} "
+              f"{r['index']} {pct(r['bench'], 2):>8} alfa {pct(r['alpha'], 2):>8}  [{r['why']}] {cut(r['reason'], 50)}")
+    for title, key in (("Per verktyg", "by_kind"), ("Per skäl (grovt, ur min egen motivering)", "by_why")):
+        print(title + ":")
+        for g in rv[key]:
+            print(f"  {g['name']:18} {g['n']} st  {g['pnl']:+8.0f} kr  alfa i snitt {pct(g['alpha'], 2):>8}  slog index {g['beat']} av {g['measured']}")
+    print("Få affärer säger lite. S&P 500 räknas i dollar, mina siffror i kronor.")
+
+
+def calendar(days=14):
+    """Tunga makrobesked framåt (Yahoo). ! = flyttar index, trade.py varnar för hävstång dygnet före."""
+    evs = MC.upcoming(MC.cached(), days=days)
+    if not evs:
+        print("Inga händelser i kalendern (kör tick.py --force).")
+    for e in evs:
+        extra = " · ".join(x for x in (f"avser {e['period']}" if e["period"] else "", f"väntat {e['expected']}" if e["expected"] is not None else "",
+                                       f"förra {e['last']}" if e["last"] is not None else "") if x)
+        print(f"  {'!' if e['tier'] == 1 else ' '} {MC.when_text(e):16} {e['label']:26} {extra}")
+    print("Riksbanken syns bara om Yahoo listar mötet.")
+
+
+def options(t=None):
+    """Optionsflödet för amerikanska aktier: put/call-kvot, volym mot egen median och ovanliga kontrakt."""
+    block = json.loads(OF.FLOW.read_text(encoding="utf-8")) if OF.FLOW.exists() else {}
+    rows = [(k, v) for k, v in block.get("tickers", {}).items() if not t or k == t.upper()]
+    print(f"Optionsflöde {str(block.get('ts', '–'))[:16].replace('T', ' ')} ({C.OPT_EXPIRIES} närmaste förfall)")
+    for k, v in sorted(rows, key=lambda kv: -(kv[1]["call_vol"] + kv[1]["put_vol"])):
+        ratio = f"{v['vol_ratio']}x normalt" if v.get("vol_ratio") else "för lite historik"
+        print(f"  {k:6} köp {v['call_vol']:>8,} sälj {v['put_vol']:>8,}  P/C {v['pc'] if v['pc'] is not None else '–':<5} {ratio}".replace(",", " ")
+              + ("" if v.get("oi_seen") else "  (öppna kontrakt saknas hos Yahoo just nu)"))
+        for u in v.get("unusual", []):
+            print(f"         ovanligt: {OF.describe(u)}")
+    print("Volymen säger inte om någon köpte eller sålde kontraktet. En ledtråd, inget bevis.")
+
+
+def talk():
+    """Rundans senaste tankar och de senaste frågorna till boten med svar."""
+    tj = C.DATA / "talk.json"
+    t = json.loads(tj.read_text(encoding="utf-8")) if tj.exists() else {}
+    th = t.get("thoughts")
+    if th:
+        print(f"Tankar {th['written'][:16].replace('T', ' ')}\n  övervägde: {th['considered']}\n  valde bort: {th['rejected']}\n  saknar: {th['wish']}")
+    for q in t.get("questions", [])[-5:]:
+        print(f"[{q['id']}] {q['asked'][:16].replace('T', ' ')} {q['q']}\n  " + (f"svar: {q['a']}" if q.get("a") else "(obesvarad)"))
+    if not t:
+        print("Inga tankar eller frågor än.")
+
+
 def sql(q):
     con = sqlite3.connect(f"file:{store.DB}?mode=ro", uri=True)
     cur = con.execute(q)
@@ -273,6 +347,14 @@ if __name__ == "__main__":
         learn()
     elif cmd == "candidates":
         candidates()
+    elif cmd == "talk":
+        talk()
+    elif cmd == "eval":
+        evaluate()
+    elif cmd == "calendar":
+        calendar(int(a[1]) if len(a) > 1 else 14)
+    elif cmd == "options":
+        options(a[1] if len(a) > 1 else None)
     elif cmd == "journal":
         journal(int(a[1]) if len(a) > 1 else 5)
     elif cmd == "sql":

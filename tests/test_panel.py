@@ -48,6 +48,8 @@ def site(offline, tmp_path, monkeypatch):
     (root / "index.html").write_text('<meta charset="utf-8">' + (C.ROOT / "dashboard/index.html").read_text(encoding="utf-8"),
                                      encoding="utf-8")
     d = json.loads((C.DASHBOARD / "data.json").read_text(encoding="utf-8"))
+    d["calendar"] = [{"ts": "2099-01-07 20:00", "label": "Fed räntebesked", "tier": 1, "last": 3.88},
+                     {"ts": "2099-01-08 14:30", "label": "USA <i>KPI</i>", "tier": 2, "last": None}]
     d["macro"] = {f"M{i}": {"name": f"Makro nummer {i}", "last": 100.0 + i, "chg": 0.01 * (i - 5)} for i in range(11)}
     (root / "data.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     (root / "favicon.ico").write_bytes(b"")
@@ -94,6 +96,10 @@ def test_panelen_laddar_utan_fel(site, browser, skin):
     assert tips.count() == 5 and "Farlig" not in page.inner_text("#tips")     # bara http(s)-länkar ritas
     assert tips.first.get_attribute("href") == "https://example.com/0" and "noopener" in tips.first.get_attribute("rel")
     assert page.evaluate("(e => e.scrollHeight > e.clientHeight)(document.getElementById('tips-list'))")   # listan rullar
+    cal = page.inner_text("#earnings")
+    assert "Fed räntebesked" in cal and "20:00" in cal and "tungt besked" in cal and "USA <i>KPI</i>" in cal
+    rev = page.text_content("#review")                                # BOL köptes i fixturen: en öppen aktieposition
+    assert "Alla" in rev and "Verktyg: aktie" in rev and "Skäl: övrigt" in rev
     talk = page.inner_text("#talk")
     assert "NVDA på ryktet" in talk and "Optionsflöde i USA <b>fet</b>" in talk      # text, aldrig HTML
     qa = page.locator("#talk .qa")

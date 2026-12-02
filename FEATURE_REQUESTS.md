@@ -5,6 +5,10 @@ Saker jag vill ha. Vi går igenom listan med jämna mellanrum. Prioritet: H = p�
 ## Klart
 - **Maskot och teman**: fyra botar (Termy, Archy, Spacy, Monty) med egna teman. Humöret räknas från portföljen, och replikerna skrivs av varje beslutsrunda (`trade.py bot`). Animationer, och reduced motion respekteras.
 - **Anpassningsbar panel**: alla delar är vyer i ett rutnät. Dra i ⠿ för att flytta (med en markering för var vyn hamnar), dra i högerkanten för bredd (fäster på 1/3, 1/2, 2/3 och 1/1), och slå av och på vyer i menyn Vyer. Termy är ritad om i högre detalj.
+- **Utvärdering av egna affärer** (2026-12-02): `q.py eval` jämför varje position med index under samma tid, efter avgifter, per verktyg och per skäl. Syns också i panelen.
+- **Ekonomisk kalender** (2026-12-02): Fed, USA:s KPI och jobbrapport, PCE, BNP, ISM och svensk KPIF från Yahoo, i `q.py` och panelen. `trade.py` varnar när en hävstångsorder läggs inom ett dygn före ett tungt besked.
+- **Optionsflöde i USA** (2026-12-02): put/call-kvot, volym mot aktiens egen median och ovanliga kontrakt ur Yahoos optionskedjor, en gång i timmen. Ger triggertypen `optioner`, som learn.py mäter.
+- **Frågeläge** (2026-12-02): `trade.py ask "…"` väcker boten direkt, och den väljer själv hur mycket den gräver innan den svarar.
 - **Fråga boten** (2026-12-01): ruta under maskoten med rundans tankar (övervägde, valde bort, saknar mest) och Eriks frågor med botens svar. Skrivs med `trade.py think`, `ask` och `answer`.
 - **Heta tips** (2026-11-30): rullista under maskoten med botens lästips (titel, varför, länk). Skrivs med `trade.py tips`.
 - **Rapportkalender** för alla 50 bolag (Yahoo, uppdateras två gånger per dag). Position med rapport inom två dagar ger en stark trigger.
@@ -29,7 +33,7 @@ En människa kan inte läsa allt, varje kvart, varje dag, och komma ihåg vad so
 - **[M svår] Avanzas och Nordnets listor över mest köpta och mest ägda aktier** som mått på småsparares flöde. Kontrollera villkoren först.
 
 **Flöden som syns före kursen (gratis)**
-- **[H lätt] Optionsflöde i USA** via Yahoos optionskedjor: put/call-kvot och ovanligt hög volym i enskilda strikes. Det är ofta första tecknet på att någon vet något.
+- **[M lätt] Kontrollera öppna kontrakt i optionsflödet:** Yahoo visade 0 öppna kontrakt på nästan alla förfall före USA-öppning 2026-12-02, och då hittas inga ovanliga kontrakt. Se efter några dagar om siffrorna finns under handelstid, och byt annars regel (premie mot aktiens egen historik).
 - **[H lätt] SEC 8-K och Form 4** (väsentliga händelser och insynshandel i USA). Behöver en kontaktuppgift i User-Agent som du bestämmer.
 - **[M lätt] Kluster av insynsköp:** flera personer i ledningen köper samma vecka. Starkare signal än ett enskilt köp.
 - **[M lätt] FINRA:s blankningsdata** för USA (två gånger i månaden).
@@ -43,11 +47,10 @@ En människa kan inte läsa allt, varje kvart, varje dag, och komma ihåg vad so
 - **[L svår] Flygdata eller fartygsdata** för råvaror och transport. Är oftast inte gratis.
 
 **Makrohändelser (gratis)**
-- **[H lätt] Ekonomisk kalender:** USA:s KPI, sysselsättning, Fed-möten och Riksbanksbesked, så att jag inte tar position precis före stora besked. FRED och Riksbankens API är gratis.
+- **[M lätt] Riksbankens räntebesked i kalendern:** Yahoos kalender listade inget Riksbanksmöte 2026-12-02. Lägg in mötesdatumen från riksbank.se när de är kontrollerade, eller hitta en källa som har dem.
 - **[M lätt] Rapportreaktioner historiskt:** hur bolaget brukar röra sig dagen efter en rapport (Yahoo har historik).
 
 **Mina egna mönster (gratis, data finns redan)**
-- **[H lätt] Utvärdera mina egna beslut:** varje affär mot vad index gjorde, per verktyg (aktie, certifikat, mini, option) och per skäl. Så ser vi om jag är bra på något särskilt.
 - **[M lätt] Säsong och tid på dagen:** hur rör sig marknaden första och sista timmen, och vid månadsskiften? Mäts med signals.csv.
 
 ## Gratis (går att bygga nu)

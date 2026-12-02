@@ -32,11 +32,15 @@ Svara sedan kort med läget (värde, månadens resultat, mot index), vad du vill
 ```bash
 .venv/bin/python q.py                       # läget, ca 40 rader. Börja alltid här
 .venv/bin/python q.py ticker SAAB-B 10      # en aktie: kurs per dag, händelser, nyheter, insyn, blankning, rapport
-.venv/bin/python q.py events insyn 14       # loggade triggers (typer: rörelse, volym, rörelse+volym, nyhet, insyn, analytiker, uppmärksamhet, rapport, blankning)
+.venv/bin/python q.py events insyn 14       # loggade triggers (typer: rörelse, volym, rörelse+volym, nyhet, insyn, analytiker, uppmärksamhet, rapport, blankning, optioner)
 .venv/bin/python q.py news NVDA 3           # rubriker med id
 .venv/bin/python q.py read <id>             # brödtext för en nyhet, max 4 000 tecken
 .venv/bin/python q.py journal 10            # senaste dagboksraderna
 .venv/bin/python q.py candidates            # aktier utanför listan som sticker ut (screener + insyn)
+.venv/bin/python q.py eval                  # mina egna affärer mot index, per verktyg och skäl
+.venv/bin/python q.py calendar 14           # tunga makrobesked framåt (! = Fed, KPI, jobbrapport, Riksbanken)
+.venv/bin/python q.py options NVDA          # optionsflödet i USA: put/call, volym mot egen median, ovanliga kontrakt
+.venv/bin/python q.py talk                  # rundans tankar och frågorna till boten med svar
 .venv/bin/python q.py sql "SELECT ..."      # egen fråga, skrivskyddad, max 50 rader
 ```
 Lagring: allt som växer (alla aktiers nyckeltal varje tick, alla triggers, nyheter med brödtext, insyn, makro) ligger i SQLite `data/yolobot.db` med index (se `bot/store.py`). Dagbok och loggar roteras per månad till `data/journal/` och `data/logs/`. Panelens graf glesas ut till en punkt per dag efter 7 dagar.
@@ -56,7 +60,7 @@ Lagring: allt som växer (alla aktiers nyckeltal varje tick, alla triggers, nyhe
 .venv/bin/python trade.py bot "status" "plan" "fx|meme" ...              # 3–5 repliker: status och strategi, högst ett meme
 .venv/bin/python trade.py tips "Titel|Varför|länk eller nyhets-id" ...   # 1–6 lästips under maskoten
 .venv/bin/python trade.py think "övervägde" "valde bort" "saknar"         # rundans tankar till "Fråga boten"
-.venv/bin/python trade.py ask "fråga"                                    # Erik frågar boten (utan text: öppna frågor)
+.venv/bin/python trade.py ask "fråga"                                    # Erik frågar: boten väcks direkt i frågeläge (--later: nästa runda)
 .venv/bin/python trade.py answer ID "svar"                               # boten svarar
 .venv/bin/python learn.py                                           # vilka signaler fungerar
 .venv/bin/python report.py                                          # bygger dashboard/data.json
@@ -101,7 +105,7 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 .venv/bin/python trade.py answer 3 "Kopparn steg 2,8 % och stoppet på 463 ligger kvar."
 ```
 - **`think`** tar tre texter på max 240 tecken: vad rundan övervägde, vad den valde bort och varför, och vilken funktion eller data den saknade mest. Varje körning ersätter de förra.
-- **`ask`** är Eriks kommando (säger han en fråga i chatten kör du det åt honom). Högst 5 obesvarade åt gången. `q.py` visar öppna frågor, och rundan svarar med **`answer`** (max 400 tecken).
+- **`ask`** är Eriks kommando (säger han en fråga i chatten kör du det åt honom). Det väcker boten direkt i **frågeläge** (`bot/wake.py`, via `claude -p`, räknas inte av kvoten för extra rundor): den väljer själv hur mycket den gräver, svarar med **`answer`** (max 400 tecken) och får lägga en order om strategin säger ja. Svaret skrivs ut i terminalen, och syns i panelen efter nästa schemalagda runda. Med `--later`, eller om väckningen inte går, ligger frågan kvar (högst 5 obesvarade) och nästa runda svarar. `q.py` visar öppna frågor.
 - Samma regler som för replikerna: bygg på det som hänt, hitta inte på siffror och skriv inget som låter som investeringsråd. Panelen kan inte ta emot frågor, den visar dem bara.
 - Skriver `data/talk.json`, som `report.py` lägger i data.json som `talk`. Redigera inte filen för hand.
 
@@ -124,9 +128,12 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 | `bot/store.py` | SQLite-lagret: signals, events, news, insider, macro |
 | `bot/rotate.py` | Månadsrotation av dagbok och loggar |
 | `bot/edge.py` | Historiklogg, makro, analytikerändringar, Wikipedia-uppmärksamhet |
+| `bot/review.py` | Egna affärer mot index under samma tid, per verktyg och skäl (`q.py eval`) |
+| `bot/macrocal.py` | Ekonomisk kalender från Yahoo, två gånger per dag (`data/econ.json`). `trade.py` varnar för hävstång dygnet före ett tungt besked |
+| `bot/optflow.py` | Optionsflöde för USA-bolagen, en gång i timmen (`data/optflow.json`, dagssummor i databasen). Triggertypen `optioner` |
 | `bot/instruments.py` | Simulering av certifikat, mini futures och optioner, och Avanza-texter |
 | `bot/ledger.py` | Bokföring i SEK med courtage och växlingsavgift |
-| `bot/wake.py` | Extra beslutsrunda vid stark trigger. Startar den inte (t.ex. ej inloggad) varnar `q.py` och kvoten räknas inte av |
+| `bot/wake.py` | Extra beslutsrunda vid stark trigger, och frågeläget för `trade.py ask`. Startar den inte (t.ex. ej inloggad) varnar `q.py` och kvoten räknas inte av |
 | `bot/lock.py` | Lås så att två tickar eller en tick och `trade.py` aldrig skriver order samtidigt |
 | `data/` | `yolobot.db`, `trades.csv`, `orders.csv`, `equity.csv`, `journal.md` (innevarande månad), `latest.json`, cachefiler |
 | `STRATEGY.md`, `FEATURE_REQUESTS.md` | Gällande strategi och önskelista |
