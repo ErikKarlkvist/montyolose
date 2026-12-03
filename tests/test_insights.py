@@ -204,3 +204,9 @@ def test_hog_volym_over_flera_staplar_syns_fortfarande():
     assert surge["vol_ratio"] == pytest.approx(3.0)
     lugn = D.signals({"ERIC-B.ST": _volymdagar([10_000] + [1_000] * 7)}, {})[0]
     assert lugn["vol_ratio"] == pytest.approx(1.0)
+
+
+def test_strategin_och_onskelistan_har_startversioner_och_ligger_i_data():
+    assert C.STRATEGY.parent == C.DATA and C.FEATURES.parent == C.DATA
+    for name in ("STRATEGY.md", "FEATURE_REQUESTS.md"):
+        assert (C.ROOT / "seed" / name).read_text(encoding="utf-8").strip()

@@ -28,7 +28,8 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parent.parent
-PATTERNS = ("*.json", "journal.md", "journal/*.md")     # filer i data/ som följer med till `docs`
+PATTERNS = ("*.json", "journal.md", "journal/*.md", "STRATEGY.md", "FEATURE_REQUESTS.md")   # filer i data/ som följer med till `docs`
+HAND = ("STRATEGY.md", "FEATURE_REQUESTS.md")           # redigeras för hand mellan körningar: en nyare lokal version gäller
 TABLES = ("signals", "events", "news", "insider", "macro", "optflow")
 # INSERT OR REPLACE behöver veta nyckeln och kolumnerna i Postgres
 UPSERT = {
@@ -319,6 +320,8 @@ def pull():
             p = _data / name
             if p.exists() and name in _synced and _sha(p) != _synced[name]:
                 continue                                    # ändrad här under körningen: vår version gäller
+            if name in HAND and p.exists() and p.stat().st_mtime > float(epoch) + 0.01:
+                continue                                    # ändrad för hand efter senaste sändningen: skickas vid avslut
             if p.exists() and abs(p.stat().st_mtime - float(epoch)) < 0.01:
                 _synced[name] = _sha(p)
                 continue                                    # arbetskopian är redan aktuell

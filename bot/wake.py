@@ -12,10 +12,10 @@ LOGS = C.DATA / "wake_logs"
 PROMPT = """Detta är en EXTRA beslutsrunda i Yolobot, väckt av starka triggers: {triggers}
 
 Du förvaltar en PAPPERSPORTFÖLJ (låtsaspengar, inga riktiga order läggs någonsin) i /Users/erik/Work/stockbot.
-Startkapital 10 000 kr i SEK, mål 1 000 kr vinst per månad och att slå OMXS30 och S&P 500. Hävstång och köpta optioner är tillåtna enligt STRATEGY.md. Skriv på svenska.
+Startkapital 10 000 kr i SEK, mål 1 000 kr vinst per månad och att slå OMXS30 och S&P 500. Hävstång och köpta optioner är tillåtna enligt data/STRATEGY.md. Skriv på svenska.
 
 1. Kör `.venv/bin/python tick.py --force` för färsk data.
-2. Kör `.venv/bin/python q.py` (läget på ca 40 rader) och läs STRATEGY.md. Gräv vid behov med `q.py ticker TICKER`, `q.py read NYHETS-ID` (brödtext), `q.py events`. Läs inte data/latest.json eller databasen direkt, det fyller kontexten i onödan.
+2. Kör `.venv/bin/python q.py` (läget på ca 40 rader) och läs data/STRATEGY.md. Gräv vid behov med `q.py ticker TICKER`, `q.py read NYHETS-ID` (brödtext), `q.py events`. Läs inte data/latest.json eller databasen direkt, det fyller kontexten i onödan.
 3. Bedöm just de triggers som väckte dig. Verifiera att de gäller rätt bolag. Ingen affär är ett giltigt beslut.
 4. Order endast via trade.py (buy, cert, mini, option, sell; se `.venv/bin/python trade.py` utan argument för syntax).
 5. Skriv alltid en dagboksrad: `.venv/bin/python trade.py note "EXTRA RUNDA: ..."`.
@@ -36,7 +36,7 @@ def last_error():
     return st.get("last_error")
 
 
-ALLOWED = ["Bash(.venv/bin/python:*)", "Read", "Edit(FEATURE_REQUESTS.md)", "WebFetch"]
+ALLOWED = ["Bash(.venv/bin/python:*)", "Read", "Edit(data/FEATURE_REQUESTS.md)", "WebFetch"]
 
 
 def _near_scheduled(now):
@@ -93,10 +93,10 @@ ASK_PROMPT = """Erik har ställt en fråga till dig i Yolobot (fråga {qid}): {q
 Du förvaltar en PAPPERSPORTFÖLJ (låtsaspengar, inga riktiga order läggs någonsin) i /Users/erik/Work/stockbot. Skriv på svenska.
 Det här är FRÅGELÄGE, inte en beslutsrunda. Du väljer själv hur mycket du behöver gräva för att svara bra:
 - Börja med `.venv/bin/python q.py` (läget på ca 40 rader). Är datan gammal och en börs är öppen: `.venv/bin/python tick.py --force` först.
-- Gräv där frågan pekar: `q.py ticker TICKER 10`, `q.py news TICKER 5`, `q.py read NYHETS-ID`, `q.py events`, `q.py journal 10`, `q.py eval`, `q.py calendar`, STRATEGY.md. Läs inte data/latest.json eller databasen direkt.
+- Gräv där frågan pekar: `q.py ticker TICKER 10`, `q.py news TICKER 5`, `q.py read NYHETS-ID`, `q.py events`, `q.py journal 10`, `q.py eval`, `q.py calendar`, data/STRATEGY.md. Läs inte data/latest.json eller databasen direkt.
 - Svara ALLTID med `.venv/bin/python trade.py answer {qid} "svar"` (max 400 tecken). Svara rakt på frågan med det du faktiskt ser i datan: kurs och rörelse, nyheter, vad du äger och varför, vad som talar för och emot, och vad du själv gör eller avstår från i pappersportföljen. Säg ärligt när du inte vet eller saknar data. Hitta aldrig på siffror.
 - Du svarar om din egen låtsasportfölj. Ge aldrig råd om vad Erik eller någon annan ska köpa eller sälja, och inga riktkurser.
-- Får frågan dig att se något du vill agera på, och en börs är öppen och STRATEGY.md säger ja, får du lägga en order via trade.py (buy, cert, mini, option, sell) och skriva en dagboksrad med `trade.py note "FRÅGA: ..."`. Ingen affär är det normala.
+- Får frågan dig att se något du vill agera på, och en börs är öppen och data/STRATEGY.md säger ja, får du lägga en order via trade.py (buy, cert, mini, option, sell) och skriva en dagboksrad med `trade.py note "FRÅGA: ..."`. Ingen affär är det normala.
 - Avsluta med `.venv/bin/python report.py`.
 Ändra aldrig bot/config.py eller filerna i data/ direkt. Rör inga filer utanför projektet.
 """

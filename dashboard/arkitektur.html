@@ -125,8 +125,8 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
 <header>
   <span class="label">Montyolose · arkitektur</span>
   <h1>Så hänger Yolobot ihop</h1>
-  <p class="lede">Ett skript utan AI samlar data och sköter bokföringen var 15:e minut. Claude läser en kort sammanfattning några gånger om dagen och lägger order, som skriptet fyller först vid nästa körning.</p>
-  <div class="chips"><span class="chip on">Papperstrading</span><span class="chip">Inga riktiga order</span><span class="chip">Körs på Eriks Mac</span><span class="chip">Fas 1 av 6</span><span class="chip">Läget 2026-12-02</span></div>
+  <p class="lede">Ett skript utan AI samlar data och sköter bokföringen var 15:e minut. Det går i GitHub Actions med all data i Supabase. Claude läser en kort sammanfattning några gånger om dagen och lägger order, som skriptet fyller först vid nästa körning.</p>
+  <div class="chips"><span class="chip on">Papperstrading</span><span class="chip">Inga riktiga order</span><span class="chip">Tick i molnet</span><span class="chip">Rundor på Eriks Mac</span><span class="chip">Fas 3 av 6 pågår</span><span class="chip">Läget 2026-12-02</span></div>
 </header>
 
 <section>
@@ -137,7 +137,7 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
     <span><i class="dash"></i>startar eller väcker</span>
   </div>
   <div class="scroll">
-  <svg viewBox="0 0 1190 670" role="img" aria-label="Fyra källor hämtas av tick.py, som skriver till mappen data. Claude läser läget via q.py, lägger order via trade.py, och tick.py fyller dem vid nästa körning. report.py bygger data.json till panelen.">
+  <svg viewBox="0 0 1190 670" role="img" aria-label="Fyra källor hämtas av tick.py, som körs i GitHub Actions och skriver till Supabase. Claude läser läget via q.py, lägger order via trade.py, och tick.py fyller dem vid nästa körning. report.py bygger data.json till panelen.">
     <defs>
       <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mh" d="M0 0 L8 4 L0 8 z"/></marker>
       <marker id="ah-acc" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mh-acc" d="M0 0 L8 4 L0 8 z"/></marker>
@@ -146,16 +146,16 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
     <!-- kolumnrubriker -->
     <text class="tl" x="20" y="30">KÄLLOR</text>
     <text class="tl" x="330" y="30">INSAMLING OCH BOKFÖRING</text>
-    <text class="tl" x="640" y="30">LAGER · DATA/</text>
+    <text class="tl" x="640" y="30">LAGER · SUPABASE</text>
     <text class="tl" x="960" y="30">BESLUT</text>
 
     <!-- schemaläggare -->
     <rect class="bx" x="330" y="50" width="220" height="50"/>
-    <text class="tt" x="346" y="72">launchd</text>
-    <text class="ts" x="346" y="89">var 15:e min · synk 08:45 · learn 22:45</text>
+    <text class="tt" x="346" y="72">Supabase pg_cron</text>
+    <text class="ts" x="346" y="89">väcker GitHub Actions var 15:e min</text>
     <rect class="bx" x="960" y="50" width="200" height="50"/>
-    <text class="tt" x="976" y="72">Claude-appen</text>
-    <text class="ts" x="976" y="89">schema: 6 rundor per börsdag</text>
+    <text class="tt" x="976" y="72">Claude-appen på Macen</text>
+    <text class="ts" x="976" y="89">6 rundor per börsdag</text>
 
     <!-- källor -->
     <rect class="bx" x="20" y="150" width="230" height="78"/>
@@ -184,7 +184,7 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
     <!-- tick.py -->
     <rect class="bx" x="330" y="150" width="220" height="360"/>
     <text class="tt" x="346" y="176">tick.py</text>
-    <text class="te" x="534" y="176" text-anchor="end">ingen AI</text>
+    <text class="te" x="534" y="176" text-anchor="end">GitHub Actions</text>
     <path class="ar" d="M346 188 H534"/>
     <text class="st" x="346" y="216">1  hämtar kurser och nyheter</text>
     <text class="st" x="346" y="244">2  prissätter derivat</text>
@@ -192,30 +192,30 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
     <text class="st" x="346" y="300">4  kollar stopp</text>
     <text class="st" x="346" y="328">5  räknar signaler och triggers</text>
     <text class="st" x="346" y="356">6  skriver ögonblicksbild</text>
-    <text class="st" x="346" y="384">7  väcker vid stark trigger</text>
+    <text class="st" x="346" y="384">7  flaggar starka triggers</text>
     <text class="tl" x="346" y="434">MODULER I BOT/</text>
     <text class="te" x="346" y="454">data · extras · edge · discover</text>
     <text class="te" x="346" y="472">instruments · ledger · hours</text>
-    <text class="te" x="346" y="490">store · lock · wake</text>
+    <text class="te" x="346" y="490">store · lock · cloud · wake</text>
     <path class="ar ar-d" d="M440 100 V150" marker-end="url(#ah)"/>
 
     <!-- lager -->
     <rect class="grp" x="628" y="138" width="224" height="384"/>
     <rect class="bx" x="640" y="150" width="200" height="70"/>
-    <text class="tt" x="656" y="173">yolobot.db</text>
-    <text class="ts" x="656" y="191">signaler, triggers, nyheter,</text>
-    <text class="ts" x="656" y="207">insyn, makro (SQLite)</text>
+    <text class="tt" x="656" y="173">Marknadsdata</text>
+    <text class="ts" x="656" y="191">signals, events, news,</text>
+    <text class="ts" x="656" y="207">insider, macro, optflow</text>
     <rect class="bx" x="640" y="236" width="200" height="56"/>
-    <text class="tt" x="656" y="259">latest.json</text>
+    <text class="tt" x="656" y="259">docs · latest.json</text>
     <text class="ts" x="656" y="277">senaste ögonblicksbilden</text>
     <rect class="bx-acc" x="640" y="308" width="200" height="56"/>
-    <text class="tt" x="656" y="331">orders.csv</text>
+    <text class="tt" x="656" y="331">orders</text>
     <text class="ts" x="656" y="349">väntande och fyllda order</text>
     <rect class="bx-acc" x="640" y="380" width="200" height="56"/>
-    <text class="tt" x="656" y="403">trades.csv · equity.csv</text>
+    <text class="tt" x="656" y="403">trades · equity</text>
     <text class="ts" x="656" y="421">affärer och portföljvärde</text>
     <rect class="bx" x="640" y="452" width="200" height="58"/>
-    <text class="tt" x="656" y="475">journal.md · bot.json</text>
+    <text class="tt" x="656" y="475">docs · journal, bot</text>
     <text class="ts" x="656" y="493">dagbok och panelens repliker</text>
 
     <text class="te" x="595" y="179" text-anchor="middle">loggar</text>
@@ -255,7 +255,7 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
     <!-- start och väckning -->
     <path class="ar ar-d" d="M1142 100 V250" marker-end="url(#ah)"/>
     <path class="ar ar-d" d="M520 150 V124 H1120 V250" marker-end="url(#ah)"/>
-    <text class="te" x="566" y="117">väcker extra runda vid stark trigger · max 3 per dag</text>
+    <text class="te" x="566" y="117">extra runda vid stark trigger · pausad tills rundan flyttat till molnet</text>
 
     <!-- utdata -->
     <text class="tl" x="330" y="578">UTVÄRDERING</text>
@@ -279,8 +279,32 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
     <text class="te" x="900" y="612" text-anchor="middle">publiceras</text>
   </svg>
   </div>
-  <figcaption>Beslut och utförande är åtskilda. Claude skriver bara en väntande order i <code>orders.csv</code>. Det är <code>tick.py</code> som fyller den, på nästa körnings kurs och med courtage, och som bokför affären i <code>trades.csv</code>. Claude kan därför aldrig handla på en kurs den redan har sett.</figcaption>
+  <figcaption>Beslut och utförande är åtskilda. Claude skriver bara en väntande order i tabellen <code>orders</code>. Det är <code>tick.py</code> som fyller den, på nästa körnings kurs och med courtage, och som bokför affären i <code>trades</code>. Claude kan därför aldrig handla på en kurs den redan har sett. Mappen <code>data/</code> finns kvar som arbetskopia: skripten hämtar de små tillståndsfilerna från tabellen <code>docs</code> när de startar och skickar tillbaka dem när de slutar.</figcaption>
 </figure>
+</section>
+
+<section>
+  <span class="label">Läget 2026-12-02</span>
+  <h2>Var varje del körs</h2>
+  <p class="lede">Ticken och datan har lämnat Eriks Mac. Beslutsrundorna körs fortfarande där, men läser och skriver samma data i Supabase. Flytten av rundan är provad i molnet och väntar på att uppgiften schemaläggs.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Del</th><th>Körs i</th><th>Startas av</th><th>Når databasen</th></tr></thead>
+    <tbody>
+      <tr><td>Tick, synk och learn</td><td>GitHub Actions (<code>tick.yml</code>)</td><td>Supabase pg_cron, genom GitHubs API</td><td>Postgres på port 5432</td></tr>
+      <tr><td>Data</td><td>Supabase (Postgres)</td><td class="n">–</td><td class="n">–</td></tr>
+      <tr><td>Beslutsrunda</td><td>Claude-appen på Eriks Mac</td><td>Appens schema</td><td>Postgres på port 5432</td></tr>
+      <tr><td>Beslutsrunda i molnet</td><td>Claudes molnmiljö <code>stockbot</code>. Provad, inte schemalagd</td><td>Schemalagd molnuppgift</td><td>HTTPS, genom funktionen <code>stockbot_sql</code></td></tr>
+      <tr><td>Frågeläge</td><td>Eriks Mac (<code>trade.py ask</code>)</td><td>Erik</td><td>Postgres på port 5432</td></tr>
+      <tr><td>Extra runda vid stark trigger</td><td>Ingenstans just nu</td><td class="n">–</td><td class="n">–</td></tr>
+      <tr><td>Panelen</td><td>Artefakt på claude.ai</td><td>Publiceras av beslutsrundan</td><td>Läser <code>data.json</code> som rundan bygger</td></tr>
+    </tbody>
+  </table></div>
+  <div class="cols">
+    <div class="card"><h3>Klockan ligger i Supabase</h3><p>GitHubs eget schema startade inte en enda körning på över tre timmar. Fyra pg_cron-jobb i Supabase väcker i stället körningen genom GitHubs API, med en token i Supabase Vault. Ticken pausas med repovariabeln <code>STOCKBOT_CLOUD</code>.</p></div>
+    <div class="card"><h3>Två vägar till samma databas</h3><p>Macen och GitHub Actions ansluter direkt till Postgres. Claudes molnmiljö har bara en HTTPS-proxy och når inte port 5432, så där går varje fråga genom Supabases REST-gränssnitt till en funktion som bara serverrollen får anropa. Nyckeln sätts på av proxyn och finns aldrig i miljön där Claude kör.</p></div>
+    <div class="card"><h3>Samma kod överallt</h3><p><code>bot/cloud.py</code> väljer väg efter miljön: <code>STOCKBOT_API_URL</code> ger HTTPS, <code>STOCKBOT_DB_URL</code> eller filen <code>~/.config/stockbot/db_url</code> ger Postgres, och utan något av dem används SQLite och CSV i <code>data/</code> som förut. Testerna kör alla tre.</p></div>
+    <div class="card"><h3>Yahoo svarar olika från olika servrar</h3><p>GitHubs körningar träffar ibland en Yahoo-server som räknar in blockaffärer i enstaka staplar. Volymmåttet kapar därför varje stapel vid fem gånger sin normala volym vid klockslaget. Kurserna är desamma överallt.</p></div>
+  </div>
 </section>
 
 <section id="sekvens">
@@ -295,7 +319,7 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
     <span class="seq-pos" id="seq-pos"></span>
   </div>
   <figure>
-    <div class="scroll"><svg id="seq-svg" role="group" aria-label="Sekvensdiagram: launchd startar tick.py, som hämtar data, fyller order och skriver en ögonblicksbild. Claude läser läget via q.py, gräver där en trigger pekar, lägger order via trade.py och publicerar panelen."></svg></div>
+    <div class="scroll"><svg id="seq-svg" role="group" aria-label="Sekvensdiagram: Supabase väcker GitHub Actions, som kör tick.py, som hämtar data, fyller order och skriver en ögonblicksbild. Claude läser läget via q.py, gräver där en trigger pekar, lägger order via trade.py och publicerar panelen."></svg></div>
     <div class="card seq-detail" id="seq-detail" aria-live="polite"></div>
     <figcaption>Klicka på ett steg, eller använd piltangenterna när ett steg har fokus. Order som boten lägger i steg 15 fylls först i steg 3 i nästa tick, på en kurs boten inte har sett.</figcaption>
   </figure>
@@ -324,13 +348,14 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
   <div class="tbl"><table>
     <thead><tr><th>Körning</th><th>När (svensk tid)</th><th>Startas av</th><th>Vad som händer</th></tr></thead>
     <tbody>
-      <tr><td>tick.py</td><td class="n">var 15:e min, mån–fre 09–22</td><td>launchd</td><td>Gör något bara när Stockholm eller New York är öppen</td></tr>
-      <tr><td>tick.py --force</td><td class="n">08:45 mån–fre, helgförmiddagar</td><td>launchd</td><td>Samlar nyheter, insyn och makro före öppning. Fyller inga order</td></tr>
-      <tr><td>learn.py</td><td class="n">22:45 mån–fre</td><td>launchd</td><td>Mäter hur kursen rörde sig efter varje signaltyp</td></tr>
-      <tr><td>Beslutsrunda</td><td class="n">09:45 12:45 15:45 16:45 18:45 20:45</td><td>Claude-appen</td><td>Läser läget, lägger eventuella order, skriver dagbok och publicerar panelen</td></tr>
-      <tr><td>Extra runda</td><td class="n">vid stark trigger, max 3 per dag</td><td>tick.py via wake</td><td>Bedömer just den triggern. Publicerar inte panelen</td></tr>
+      <tr><td>tick.py</td><td class="n">var 15:e min, mån–fre 08–23</td><td>Supabase → GitHub Actions</td><td>Gör något bara när Stockholm eller New York är öppen</td></tr>
+      <tr><td>tick.py --force</td><td class="n">07:45 mån–fre, helgförmiddagar</td><td>Supabase → GitHub Actions</td><td>Samlar nyheter, insyn och makro före öppning. Fyller inga order</td></tr>
+      <tr><td>learn.py</td><td class="n">22:50 mån–fre</td><td>Supabase → GitHub Actions</td><td>Mäter hur kursen rörde sig efter varje signaltyp</td></tr>
+      <tr><td>Beslutsrunda</td><td class="n">09:45 12:45 15:45 16:45 18:45 20:45</td><td>Claude-appen på Macen</td><td>Kör en egen tick, läser läget, lägger eventuella order, skriver dagbok och publicerar panelen</td></tr>
+      <tr><td>Extra runda</td><td class="n">pausad</td><td class="n">–</td><td>Ska bedöma en stark trigger direkt. Går inte från GitHub, där ingen Claude finns</td></tr>
     </tbody>
   </table></div>
+  <p class="label">Schemat i Supabase räknas i UTC. Tiderna ovan är svensk vintertid och går en timme senare på sommaren.</p>
 </section>
 
 <section>
@@ -338,15 +363,16 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
   <div class="cols">
     <div class="card"><h3>Riskregler i trade.py</h3><p>Högst 25 % i en aktie, 15 % per derivat och 40 % i derivat totalt, fem innehav och tio köp per vecka. En order som bryter mot dem avvisas innan den skrivs.</p></div>
     <div class="card"><h3>Bara dagens kurser</h3><p>En aktie utan stapel från i dag fylls inte och löser inte ut stopp. Yahoo ligger 15 minuter efter i Stockholm, så första ticken har annars gårdagens stängning.</p></div>
-    <div class="card"><h3>En skrivare i taget</h3><p>Ett lås gör att två tickar, eller en tick och en order, aldrig skriver samtidigt. Samma order kan inte fyllas två gånger.</p></div>
-    <div class="card"><h3>Liten kontext</h3><p>Claude läser aldrig databasen eller CSV-filerna direkt. <code>q.py</code> svarar alltid kort, så en runda börjar på ungefär 40 rader.</p></div>
+    <div class="card"><h3>En skrivare i taget</h3><p>Ett lås i databasen gör att två tickar, eller en tick och en order, aldrig skriver samtidigt, oavsett om de körs på GitHub, på Macen eller i Claudes moln. Samma order kan inte fyllas två gånger.</p></div>
+    <div class="card"><h3>Liten kontext</h3><p>Claude läser aldrig tabellerna rakt av. <code>q.py</code> svarar alltid kort, så en runda börjar på ungefär 40 rader.</p></div>
+    <div class="card"><h3>Hemligheter utanför koden</h3><p>Databasadressen ligger som hemlighet i GitHub och i en fil utanför repot på Macen. I Claudes moln sätts nyckeln på av proxyn. Radskydd är påslaget på alla tabeller, så den publika nyckeln når ingenting.</p></div>
   </div>
 </section>
 
 <section>
-  <span class="label">Vision · inte byggt</span>
+  <span class="label">Vision · lagret och ticken är byggda</span>
   <h2>Molnet, flera användare och riktiga orderförslag</h2>
-  <p class="lede">Ambitionen är att flytta från Eriks Mac till molnet med Supabase som lager, ha en landningssida och en panel med inloggning, låta flera användare ha var sin portfölj, och kunna skicka order som förslag till Montrose i stället för att bara bokföra dem på papper.</p>
+  <p class="lede">Lagret ligger i Supabase och ticken går i molnet. Kvar är att flytta beslutsrundan från Eriks Mac, ha en landningssida och en panel med inloggning, låta flera användare ha var sin portfölj, och kunna skicka order som förslag till Montrose i stället för att bara bokföra dem på papper.</p>
   <figure>
     <div class="scroll">
     <svg viewBox="0 0 1190 400" role="img" aria-label="Samma källor hämtas av en tick som skriver delad marknadsdata till Supabase. En molnuppgift per användare kör Claude, som läser och skriver användarens portfölj och kan skicka orderförslag till Montrose via en connector. Webben läser ur Supabase efter inloggning, och användaren godkänner varje riktig order.">
@@ -368,7 +394,7 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
 
       <rect class="bx" x="302" y="70" width="306" height="70"/>
       <text class="tt" x="318" y="94">tick · var 15:e minut</text>
-      <text class="ts" x="318" y="112">Supabase-funktion i TypeScript, schemalagd</text>
+      <text class="ts" x="318" y="112">Python i GitHub Actions, väckt av Supabase</text>
       <text class="ts" x="318" y="128">hämtar data, fyller pappersorder, kollar stopp</text>
       <rect class="bx-acc" x="302" y="170" width="306" height="70"/>
       <text class="tt" x="318" y="194">Claude · molnuppgift per användare</text>
@@ -424,8 +450,8 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
   </figure>
 
   <div class="cols">
-    <div class="card"><h3>Ingen egen server (beslut 2026-12-01)</h3><p>Landningssida och panel blir statiska sidor på GitHub Pages som läser ur Supabase. Ticken skrivs om från Python till TypeScript och körs som en schemalagd Supabase-funktion, där hemligheterna också ligger. Railway eller annan webbvärd behövs inte. Priset är omskrivningen: Yahoo, FI och RSS hämtas i dag med Python-bibliotek, och testerna måste följa med.</p></div>
-    <div class="card"><h3>Claude i molnet kan använda MCP</h3><p>En schemalagd molnuppgift får med sig kontots connectors. Den kan köras högst en gång i timmen, tillhör ett konto och räknas mot det kontots abonnemang. Därför en uppgift per användare.</p></div>
+    <div class="card"><h3>Ingen egen server, och ticken stannar i Python</h3><p>Landningssida och panel blir statiska sidor på GitHub Pages som läser ur Supabase. Ticken skrivs inte om (beslut 2026-12-02): den körs som den är i GitHub Actions, eftersom Yahoo hämtas med ett Python-bibliotek och en Supabase-funktion har snäva gränser per körning. TypeScript används för det användarna rör vid: MCP-servern och panelen. Railway eller annan webbvärd behövs inte.</p></div>
+    <div class="card"><h3>Claude i molnet kan använda MCP</h3><p>En schemalagd molnuppgift får med sig kontots connectors. Den kan köras högst en gång i timmen, tillhör ett konto och räknas mot det kontots abonnemang. Därför en uppgift per användare. Provat 2026-12-02: molnmiljön når Yahoo och nyhetskällorna när domänerna är tillåtna, kan publicera panelen, men når databasen bara över HTTPS.</p></div>
     <div class="card"><h3>Kräver ändrade spelregler</h3><p>I dag gäller att inga riktiga order läggs någonsin. Skarpt läge är ett nytt beslut mellan Erik och Claude, inte en teknisk detalj.</p></div>
     <div class="card"><h3>Två saker att reda ut för fler användare</h3><p>Yahoo är ett inofficiellt API för eget bruk, så en tjänst behöver en kurskälla med villkor som tillåter det. Köpförslag till andra kan räknas som investeringsrådgivning och behöver kontrolleras med någon som kan reglerna.</p></div>
   </div>
@@ -434,62 +460,69 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
 <section>
   <span class="label">Plan</span>
   <h2>Faser och checklistor</h2>
-  <p class="lede">Varje fas ska gå att stanna i. Nästa fas börjar först när den förra håller. Bockarna visar läget 2026-11-30 och uppdateras när skissen publiceras om.</p>
+  <p class="lede">Varje fas ska gå att stanna i. Nästa fas börjar först när den förra håller. Fas 2 och 3 gjordes i förtid 2026-12-02, innan fas 1 var klar: datan och ticken flyttades för att boten inte ska kräva Eriks Mac. Bockarna visar läget 2026-12-02.</p>
   <div class="phases">
 
     <article class="phase now">
       <div class="ph"><span class="chip on">Fas 1 · pågår</span><h3>Testa lokalt mot index</h3></div>
       <p class="goal"><b>Klar när:</b> portföljen har gått minst en hel kalendermånad på papper, resultatet mot OMXS30 och S&amp;P 500 efter avgifter går att lita på, och de kända felen nedan är rättade. Den överenskomna spärren står kvar: 1 000 kr vinst på en månad låser upp nästa nivå.</p>
       <ul class="check">
-        <li class="done">Tick, learn och synk schemalagda med launchd i stället för cron</li>
+        <li class="done">Tick, learn och synk schemalagda (först launchd, nu Supabase och GitHub Actions)</li>
         <li class="done">Gamla kurser fyller inte order och löser inte ut stopp</li>
         <li class="done">Insynstriggern räknar nettoköp per person</li>
         <li class="done">Panelen värderar derivat till aktuell kurs</li>
         <li class="done">Lås mot dubbla tickar och 59 tester utan nätverk</li>
         <li class="done">Misslyckad väckning syns i q.py och drar inte av kvoten</li>
-        <li>Se en riktig extra runda starta via launchd</li>
+        <li class="done">En riktig extra runda startad av ticken (2026-12-02, medan den gick på Macen)</li>
         <li>December 2026 mätt som första hela månad</li>
         <li>Täpp till riskreglerna: väntande köp, flera certifikat, total exponering per bolag</li>
         <li>Hantera split och utdelning</li>
         <li>Avräkna optioner på förfallodagens kurs</li>
         <li>learn.py skiljer på upp- och nedrörelser</li>
         <li>Jämför mot index per månad, och S&amp;P 500 i kronor</li>
-        <li>Utvärdera varje egen affär mot index</li>
+        <li class="done">Utvärdera varje egen affär mot index</li>
         <li>Hälsorad i q.py: senaste tick och fel senaste dygnet</li>
         <li>Snävare behörigheter för extra rundor</li>
-        <li>Backup av data/</li>
-        <li>Committa tester och CI, lägg odfpy i requirements.txt</li>
+        <li class="done">Datan ligger i Supabase, med en kopia av data/ från flyttdagen</li>
+        <li class="done">Tester och CI committade, 126 tester</li>
       </ul>
     </article>
 
     <article class="phase">
-      <div class="ph"><span class="chip">Fas 2</span><h3>Lagret till Supabase</h3></div>
-      <p class="goal"><b>Klar när:</b> samma portfölj körs en vecka mot Supabase med samma siffror som CSV-filerna, fortfarande från Eriks Mac och fortfarande på papper.</p>
+      <div class="ph"><span class="chip on">Fas 2 · byggd</span><h3>Lagret till Supabase</h3></div>
+      <p class="goal"><b>Klar när:</b> samma portfölj körs en vecka mot Supabase med samma siffror som CSV-filerna. Flytten gjordes 2026-12-02 med identiskt läge före och efter, men veckan har inte gått än, och datan är inte delad per användare.</p>
       <ul class="check">
-        <li>All läsning och skrivning går genom bot/store.py och bot/ledger.py</li>
-        <li>Användar-id på portfölj, order, affärer, strategi och dagbok</li>
-        <li>Tabeller i Postgres: delad marknadsdata och data per användare</li>
-        <li>Radskydd så att var och en bara ser sitt</li>
-        <li>Flytta över trades.csv, orders.csv, equity.csv, dagboken och yolobot.db</li>
-        <li>q.py och trade.py fungerar oförändrat mot nya lagret</li>
-        <li>Testerna körs mot en lokal Postgres</li>
+        <li class="done">All läsning och skrivning går genom bot/store.py, bot/ledger.py och bot/cloud.py</li>
+        <li class="done">Tabeller i Postgres: marknadsdata, bokföring och tillståndsfiler (docs)</li>
+        <li class="done">Flyttat över trades.csv, orders.csv, equity.csv, dagboken och yolobot.db</li>
+        <li class="done">q.py och trade.py fungerar oförändrat mot nya lagret</li>
+        <li class="done">Testerna körs mot en lokal Postgres, med båda anslutningssätten</li>
+        <li class="done">Radskydd påslaget på alla tabeller, utan regler: bara serverrollen når datan</li>
+        <li>Användar-id på portfölj, order, affärer, strategi och dagbok (i dag en kolumn portfolio med värdet main)</li>
+        <li>Skilj gemensamma tillståndsfiler från dem som hör till en portfölj</li>
+        <li>Radskyddsregler per användare</li>
         <li>Backup och återläsning provad en gång</li>
       </ul>
     </article>
 
-    <article class="phase">
-      <div class="ph"><span class="chip">Fas 3</span><h3>Körning i molnet</h3></div>
+    <article class="phase now">
+      <div class="ph"><span class="chip on">Fas 3 · pågår</span><h3>Körning i molnet</h3></div>
       <p class="goal"><b>Klar när:</b> en hel börsvecka går utan att Eriks Mac är på, och ett stopp i ticken märks inom en timme.</p>
       <ul class="check">
-        <li>Skriv om ticken till TypeScript: kurser från Yahoo, RSS, FI:s register, fyllningar, stopp och triggers</li>
-        <li>Kör den nya ticken parallellt med Python-ticken en vecka och jämför siffrorna</li>
-        <li>Ticken körs var 15:e minut som schemalagd Supabase-funktion</li>
-        <li>Beslutsrundan som schemalagd molnuppgift i Claude</li>
-        <li>Tillåtna domäner i molnmiljön: Supabase, Yahoo, FI, RSS-källorna</li>
-        <li>Databasnyckeln som network secret, inte som miljövariabel</li>
+        <li class="done">Python-ticken körs i GitHub Actions mot Supabase</li>
+        <li class="done">Klockan i Supabase: pg_cron väcker körningen var 15:e minut</li>
+        <li class="done">Stäng av launchd-jobben på Eriks Mac</li>
+        <li class="done">Volymmått som tål att Yahoo svarar olika från olika servrar</li>
+        <li class="done">Databasen över HTTPS för Claudes molnmiljö (funktionen stockbot_sql)</li>
+        <li class="done">Tillåtna domäner i molnmiljön: Supabase, Yahoo, FI, RSS-källorna</li>
+        <li class="done">Databasnyckeln som network secret, inte som miljövariabel</li>
+        <li class="done">Provrunda i molnet: läget, tick, rapport och panelen publicerad</li>
+        <li>Beslutsrundan som schemalagd molnuppgift i Claude (prompten är klar, uppgiften är inte skapad)</li>
+        <li>Stäng av rundan i Claude-appen på Eriks Mac</li>
         <li>Extra rundor startas via API i stället för claude -p</li>
+        <li>Frågeläget utan Eriks Mac</li>
         <li>Larm när ticken inte har gått eller har kraschat</li>
-        <li>Stäng av launchd-jobben på Eriks Mac</li>
+        <li>En hel börsvecka utan Eriks Mac</li>
       </ul>
     </article>
 
@@ -541,50 +574,50 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
 <footer>
   <a href="https://claude.ai/artifact/2i1goWpqmkhTj1TmJvifd7">Panelen</a>
   <a href="https://github.com/ErikKarlkvist/montyolose">Koden på GitHub</a>
-  <span>data/ ligger bara lokalt och ingår inte i repot</span>
+  <span>Datan ligger i Supabase och ingår inte i repot</span>
 </footer>
 </div>
 
 <script>
 // Sekvensdiagrammet ritas ur listan STEPS, så att text och pilar alltid stämmer med varandra.
 (() => {
-  const LANES = ["Schema", "tick.py", "Källor", "data/", "q.py", "Claude", "trade.py", "Panelen"];
-  const SUB = ["launchd · Claude-appen", "ingen AI", "Yahoo · RSS · FI · Wiki", "db · json · csv", "skrivskyddad", "boten", "riskregler", "report.py · artefakt"];
-  const T = "Tick · utan AI · var 15:e minut och synk 08:45", R = "Beslutsrunda · Claude · sex gånger per börsdag";
+  const LANES = ["Schema", "tick.py", "Källor", "Supabase", "q.py", "Claude", "trade.py", "Panelen"];
+  const SUB = ["pg_cron · Claude-appen", "GitHub Actions", "Yahoo · RSS · FI · Wiki", "tabeller · docs", "skrivskyddad", "boten", "riskregler", "report.py · artefakt"];
+  const T = "Tick · utan AI · GitHub Actions · var 15:e minut och synk före öppning", R = "Beslutsrunda · Claude · sex gånger per börsdag";
   const STEPS = [
-    { ph: T, a: 0, b: 1, l: "startar tick.py", t: "launchd startar ticken",
-      d: "Var 15:e minut på vardagar 09–22, och som synk 08:45 före öppning. Är båda börserna stängda avslutar ticken direkt, utom vid synken som körs med --force.",
-      s: "tick.py · tick.py --force" },
+    { ph: T, a: 0, b: 1, l: "väcker GitHub Actions, som kör tick.py", t: "Supabase väcker ticken",
+      d: "Ett pg_cron-jobb i Supabase anropar GitHubs API var 15:e minut på vardagar, och som synk före öppning och på helger. GitHub Actions installerar beroendena och kör tick.py mot databasen. Är båda börserna stängda avslutar ticken direkt, utom vid synken som körs med --force.",
+      s: "cron.job stockbot-tick → workflow tick.yml → tick.py" },
     { ph: T, a: 1, b: 2, l: "hämtar kurser, index och USD/SEK", t: "Kurser först",
       d: "15-minutersstaplar för alla bevakade aktier, OMXS30, S&P 500 och dollarkursen. Yahoo ligger efter, så en aktie utan stapel från i dag räknas som gammal: den får värderas men aldrig fyllas, stoppas eller ge en trigger.",
       s: "bot/data.py · fetch_bars, live_tickers" },
     { ph: T, a: 1, b: 3, l: "fyller väntande order, kollar stopp", t: "Order från förra rundan fylls",
       d: "Ticken läser väntande order och fyller dem på den här körningens kurs, med courtage och växlingsavgift. Sedan kontrolleras stopp, knock-out på minis och förfall på optioner. Det här är enda stället där en affär bokförs.",
-      s: "orders.csv → trades.csv" },
+      s: "tabellen orders → tabellen trades" },
     { ph: T, a: 1, b: 2, l: "nyheter, insyn, blankning, makro, kalender, optioner", t: "Resten av insamlingen",
       d: "Pressmeddelanden och rubriker via RSS, FI:s insyns- och blankningsregister, makro, analytikerändringar, Wikipedia-visningar, ekonomisk kalender och optionsflöde. Varje källa har sin egen cache, så de flesta hämtas en gång i timmen eller mer sällan.",
       s: "bot/data.py · extras.py · edge.py · macrocal.py · optflow.py" },
     { ph: T, a: 1, b: 1, l: "räknar signaler och triggers", t: "Sorteringen görs med regler",
-      d: "Varje aktie får rörelse mot index, volym mot normalt och trend. En trigger skapas när något passerar en tröskel: stor rörelse, hög volym, ny matchad nyhet, insynsköp, analytikerändring, rapport nära, ändrad blankning eller ovanligt optionsflöde. Det som inte passerar en tröskel når aldrig boten.",
+      d: "Varje aktie får rörelse mot index, volym mot normalt (med jättestaplar kapade) och trend. En trigger skapas när något passerar en tröskel: stor rörelse, hög volym, ny matchad nyhet, insynsköp, analytikerändring, rapport nära, ändrad blankning eller ovanligt optionsflöde. Det som inte passerar en tröskel når aldrig boten.",
       s: "trösklar i bot/config.py" },
     { ph: T, a: 1, b: 3, l: "skriver ögonblicksbild och historik", t: "Allt sparas, lite lyfts fram",
-      d: "Alla aktiers nyckeltal, alla triggers och nyheter med brödtext hamnar i databasen. latest.json är en liten ögonblicksbild med det senaste. Portföljvärdet och indexnivåerna läggs till i equity.csv.",
-      s: "yolobot.db · latest.json · equity.csv" },
-    { ph: T, a: 1, b: 5, dash: 1, l: "stark trigger: väcker en extra runda", t: "Ibland väcks boten i förtid",
-      d: "Ett insynsköp över 2 Mkr, en nyhet eller rapport i ett innehav, eller över 4 % mot index på hög volym startar en extra runda. Högst tre per dag, och aldrig nära en schemalagd runda.",
-      s: "bot/wake.py · claude -p" },
+      d: "Alla aktiers nyckeltal, alla triggers och nyheter med brödtext hamnar i tabellerna i Supabase. latest.json är en liten ögonblicksbild med det senaste, sparad i tabellen docs. Portföljvärdet och indexnivåerna läggs till i equity. Allt skrivs under ett lås i databasen.",
+      s: "signals · events · news · docs/latest.json · equity" },
+    { ph: T, a: 1, b: 5, dash: 1, l: "stark trigger: extra runda (pausad)", t: "Väckningen är pausad",
+      d: "Ett insynsköp över 2 Mkr, en nyhet eller rapport i ett innehav, eller över 4 % mot index på hög volym ska starta en extra runda, högst tre per dag. Sedan ticken flyttade till GitHub finns ingen Claude där den körs, så väckningen är avstängd tills den kan gå genom ett API-anrop till molnuppgiften.",
+      s: "bot/wake.py · STOCKBOT_NO_WAKE=1" },
     { ph: R, a: 0, b: 5, l: "startar rundan 09:45, 12:45, 15:45 …", t: "Claude-appen startar boten",
-      d: "Boten börjar utan minne av förra rundan. Det enda den vet står i instruktionen, CLAUDE.md, strategin och dagboken. Är ingen börs öppen avslutar den direkt.",
-      s: "schemalagd uppgift stockbot-beslutsrunda" },
+      d: "Boten börjar utan minne av förra rundan. Det enda den vet står i instruktionen, CLAUDE.md, strategin och dagboken. Är ingen börs öppen avslutar den direkt. Rundan körs än så länge på Eriks Mac. Samma runda är provad i Claudes molnmiljö, där den når databasen över HTTPS.",
+      s: "schemalagd uppgift stockbot-beslutsrunda · docs/molnrunda.md för molnet" },
     { ph: R, a: 5, b: 1, l: "tick.py --force", t: "Färsk data först",
       d: "Boten kör en egen tick så att kurserna är högst någon minut gamla när den bedömer läget. Steg 1 till 6 körs alltså en gång till.",
       s: "tick.py --force" },
     { ph: R, a: 5, b: 4, l: "q.py", t: "Boten frågar efter läget",
-      d: "Boten läser aldrig databasen eller CSV-filerna direkt. q.py är det enda fönstret in, och det svarar alltid kort.",
+      d: "Boten läser aldrig tabellerna rakt av. q.py är det enda fönstret in, och det svarar alltid kort.",
       s: ".venv/bin/python q.py" },
     { ph: R, a: 4, b: 3, l: "läser det senaste", t: "q.py plockar ur lagret",
       d: "Ögonblicksbilden, affärerna, kalendern, learn-resultaten, öppna frågor och de tre senaste dagboksraderna. Ingenting skrivs.",
-      s: "latest.json · trades.csv · econ.json · learn.json · talk.json · journal.md" },
+      s: "docs (latest.json, econ.json, learn.json, talk.json, journal.md) · trades" },
     { ph: R, a: 4, b: 5, l: "läget på ca 35 rader", t: "Det här är allt boten ser först",
       d: "Portfölj och innehav, börser, makro, upp till tio triggers (! = stark), störst rörelse mot index, fem nya nyheter med id, insynsköp, rapporter, kalender, egna affärer mot index, learn, kandidater utanför listan, frågor från Erik och dagboken.",
       s: "Portfölj 10 234 kr · månad +132 av 1 000 kr\n! TSLA: nyhet (Yahoo): …\nKalender: !fre 4/12 14:30 USA jobbrapport" },
@@ -599,10 +632,10 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
       s: 'trade.py mini long TSLA 2 1400 "motivering"' },
     { ph: R, a: 6, b: 3, l: "kontrollerar riskregler, sparar väntande order", t: "Reglerna håller, inte boten",
       d: "trade.py avvisar order som bryter mot riskreglerna: högst 25 % i en aktie, 15 % per derivat, 40 % i derivat totalt, fem innehav och tio köp per vecka. En godkänd order sparas som väntande och fylls i steg 3 i nästa tick.",
-      s: "orders.csv (status väntar)" },
+      s: "tabellen orders (status väntar)" },
     { ph: R, a: 5, b: 6, l: "note · bot · tips · think · answer", t: "Dagbok och det som syns i panelen",
       d: "En dagboksrad med vad den såg och beslutade, nya repliker till maskoten, lästips, rundans tankar och svar på öppna frågor. Dagboken är botens minne till nästa runda.",
-      s: "journal.md · bot.json · tips.json · talk.json" },
+      s: "docs: journal.md · bot.json · tips.json · talk.json" },
     { ph: R, a: 5, b: 7, l: "report.py, publicerar panelen", t: "Panelen uppdateras",
       d: "report.py bygger data.json ur lagret, och boten publicerar artefakten. Extra rundor och frågeläget publicerar inte, så deras resultat syns efter nästa schemalagda runda.",
       s: "report.py → dashboard/data.json → artefakten" },

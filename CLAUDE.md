@@ -12,13 +12,13 @@ Kod: https://github.com/ErikKarlkvist/montyolose (publikt repo, mappen är en gi
 - Det verkliga måttet är att slå OMXS30 och S&P 500 efter avgifter. Jaga inte målet med högre risk än strategin tillåter.
 - Hävstångscertifikat, mini futures och köpta optioner är tillåtna. Utfärdade optioner är inte tillåtna.
 - Varje affär loggas med exakt vad man hade lagt in på Avanza (kolumnen `avanza` i `data/trades.csv`).
-- Erik och Claude går igenom `FEATURE_REQUESTS.md` med jämna mellanrum. Gratisfunktioner får byggas direkt.
+- Erik och Claude går igenom `data/FEATURE_REQUESTS.md` med jämna mellanrum. Gratisfunktioner får byggas direkt.
 
 ## När Erik skriver "Vad vill du göra nu?"
 Gör så här innan du svarar:
 1. `.venv/bin/python q.py` ger hela läget på ca 40 rader: portfölj, börser, makro, triggers, nya nyheter, insyn, rapporter, learn och de tre senaste dagboksraderna. Säger den att datan är gammal och en börs är öppen: kör `.venv/bin/python tick.py --force` och sedan `q.py` igen.
 2. Gräv bara där det behövs: `q.py ticker NVDA`, `q.py read <nyhets-id>`, `q.py events insyn 14`, `q.py journal 10`, `q.py learn`.
-3. Skumma `STRATEGY.md` och toppen av `FEATURE_REQUESTS.md`.
+3. Skumma `data/STRATEGY.md` och toppen av `data/FEATURE_REQUESTS.md`.
 Svara sedan kort med läget (värde, månadens resultat, mot index), vad du vill göra med portföljen nu och varför, och vilken funktion du helst vill bygga härnäst. Lägg order bara om en börs är öppen och strategin säger ja. Skriv alltid en rad i dagboken (`trade.py note`). Om något ändrats: skriv nya repliker (`trade.py bot`), byt lästips om det finns bättre (`trade.py tips`) och uppdatera panelen (se nedan).
 
 ## Hur det körs
@@ -29,7 +29,7 @@ Svara sedan kort med läget (värde, månadens resultat, mot index), vad du vill
 - Mappen heter `stockbot` av historiska skäl. Döp inte om den: launchd-jobben och schemat pekar hit (efter en flytt: kör `schedule.py install` igen).
 
 ## Molnläge (påslaget 2026-12-02)
-Med miljövariabeln `STOCKBOT_DB_URL` (i GitHub Actions) eller filen `~/.config/stockbot/db_url` (på Eriks Mac, utanför repot) satt till Supabases anslutningssträng ("Session pooler") ligger all data i Supabase i stället för i `data/`: `bot/cloud.py`. Utan variabeln är allt som förut. Samma Python-kod körs då av GitHub Actions (`.github/workflows/tick.yml`). Klockan ligger i Supabase: fyra pg_cron-jobb (`stockbot-tick`, `-sync`, `-sync-helg`, `-learn`) väcker körningen genom GitHubs API med en token i Supabase Vault (`github_dispatch_token`), eftersom GitHubs eget schema inte startade. Jobben syns med `q.py sql "SELECT jobname, schedule, active FROM cron.job"`, som går när repovariabeln `STOCKBOT_CLOUD` är `on` (sätt den till `off` för att pausa). Läget `diag` i samma workflow visar vad Yahoo ger GitHubs servrar utan att skriva något. Tabellerna står i `supabase/migrations/`. Tillståndsfilerna (`latest.json`, `bot.json`, `journal.md`, cacharna) hämtas från tabellen `docs` när ett skript startar och skickas tillbaka när det slutar, så `data/` är då bara en arbetskopia.
+Med miljövariabeln `STOCKBOT_DB_URL` (i GitHub Actions) eller filen `~/.config/stockbot/db_url` (på Eriks Mac, utanför repot) satt till Supabases anslutningssträng ("Session pooler") ligger all data i Supabase i stället för i `data/`: `bot/cloud.py`. Utan variabeln är allt som förut. Samma Python-kod körs då av GitHub Actions (`.github/workflows/tick.yml`). Klockan ligger i Supabase: fyra pg_cron-jobb (`stockbot-tick`, `-sync`, `-sync-helg`, `-learn`) väcker körningen genom GitHubs API med en token i Supabase Vault (`github_dispatch_token`), eftersom GitHubs eget schema inte startade. Jobben syns med `q.py sql "SELECT jobname, schedule, active FROM cron.job"`, som går när repovariabeln `STOCKBOT_CLOUD` är `on` (sätt den till `off` för att pausa). Läget `diag` i samma workflow visar vad Yahoo ger GitHubs servrar utan att skriva något. Tabellerna står i `supabase/migrations/`. Tillståndsfilerna (`latest.json`, `bot.json`, `journal.md`, `STRATEGY.md`, `FEATURE_REQUESTS.md`, cacharna) hämtas från tabellen `docs` när ett skript startar och skickas tillbaka när det slutar, så `data/` är då bara en arbetskopia.
 ```bash
 .venv/bin/python -m bot.cloud init      # skapar tabellerna
 .venv/bin/python -m bot.cloud migrate   # laddar upp lokala data/ en gång
@@ -147,7 +147,7 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 | `bot/cloud.py` | Molnläge: Postgres i stället för SQLite och CSV, filerna i tabellen `docs`, lås i databasen. `init`, `migrate`, `status` |
 | `bot/lock.py` | Lås så att två tickar eller en tick och `trade.py` aldrig skriver order samtidigt |
 | `data/` | `yolobot.db`, `trades.csv`, `orders.csv`, `equity.csv`, `journal.md` (innevarande månad), `latest.json`, cachefiler |
-| `STRATEGY.md`, `FEATURE_REQUESTS.md` | Gällande strategi och önskelista |
+| `data/STRATEGY.md`, `data/FEATURE_REQUESTS.md` | Gällande strategi och önskelista. Botens eget tillstånd: synkas som dagboken (i molnläge i Supabase), inte i git. Kör ett skript (t.ex. `q.py`) före läsning så att kopian är färsk, och ett efter en ändring så att den skickas. Startversionerna ligger i `seed/` |
 
 ## Tester
 ```bash
@@ -162,6 +162,6 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 ## Regler för Claude
 - Ändra aldrig CSV- eller JSON-filerna i `data/` för hand. Använd `trade.py`.
 - Ändra riskreglerna i `bot/config.py` bara när Erik och Claude kommit överens om det, och skriv det i dagboken.
-- Bevakningslistan och `STRATEGY.md` är botens egna: listan ändras med `trade.py watch`, strategin högst en gång per vecka med en rad i ändringsloggen.
+- Bevakningslistan och `data/STRATEGY.md` är botens egna: listan ändras med `trade.py watch`, strategin högst en gång per vecka med en rad i ändringsloggen.
 - Var ärlig om resultat, även dåliga. Simulerade derivatkurser är uppskattningar.
 - Skicka aldrig Eriks e-post eller andra personuppgifter till externa tjänster (till exempel SEC:s User-Agent) utan att fråga.

@@ -170,6 +170,23 @@ def test_lokal_andring_skrivs_inte_over_och_radering_foljer_med(pg):
 
 
 @needs_db
+def test_strategin_synkas_och_en_handandring_vinner(pg):
+    f = C.DATA / "STRATEGY.md"
+    f.write_text("v1", encoding="utf-8")
+    os.utime(f, (1_700_000_000, 1_700_000_000))                     # skickad för länge sedan
+    cloud.push()
+    cloud._synced.clear()                                           # en ny körning
+    f.write_text("v2, ändrad för hand", encoding="utf-8")           # rundan redigerar filen mellan två skript
+    cloud.pull()
+    assert f.read_text(encoding="utf-8") == "v2, ändrad för hand"   # nästa skript skriver inte över ändringen
+    assert cloud.push() >= 1
+    f.unlink()
+    cloud._synced.clear()                                           # en ny klon i molnet
+    cloud.pull()
+    assert f.read_text(encoding="utf-8") == "v2, ändrad för hand"
+
+
+@needs_db
 def test_laset_hamtar_och_skickar(pg):
     with lock.held():
         (C.DATA / "talk.json").write_text("{}", encoding="utf-8")

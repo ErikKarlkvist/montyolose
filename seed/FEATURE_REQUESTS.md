@@ -62,6 +62,8 @@ En människa kan inte läsa allt, varje kvart, varje dag, och komma ihåg vad so
 - **[M svår] Panelen på GitHub Pages:** läser `panel.json` ur Supabase (tabellen `docs`) i stället för att publiceras som artefakt av rundan. Kräver en läsväg som inte öppnar hela databasen.
 - **[M svår] MCP-server i TypeScript:** det som i dag är `q.py` och `trade.py` som verktyg i en Supabase-funktion, så att varje användares egen Claude kan köra sin bot.
 - **[M svår] Flera användare:** inloggning och radskydd per portfölj. Marknadsdata och analyser är gemensamma, medan portfölj, order, dagbok och strategi är per användare. I dag ligger alla tillståndsfiler under en portfölj i `docs`: de gemensamma (`latest.json`, cacharna, `learn.json`) behöver skiljas från de egna.
+- **[M lätt] Konkurrentnyheter ska inte bli starka triggers:** en Nio-nyhet (Citi sänker riktkurs) blev stark trigger på TSLA 2026-12-02. Kräv att bolagets eget namn står i rubriken, eller sänk styrkan när ett annat bolag är huvudperson. (Från molnrundan 17:22, som inte kunde spara punkten.)
+- **[M svår] Riktig portfölj via Montrose MCP (Erik, 2026-12-03):** mäklaren blir sanningen för innehav och kassa, och användaren godkänner varje order i MCP:n. Hos oss ligger bara botens minne kvar: dagbok, motiveringar, signalen bakom varje affär och värdekurvan. Att lösa: stoppen (ticken i GitHub kan inte prata med en MCP, så riktiga stopporder eller bevakning i rundorna), och hårda gränser i kod (maxbelopp, bara bevakningslistan). Läs först på vad MCP:n erbjuder.
 - **[L lätt] Gallra gamla nyckeltal:** gratisnivån i Supabase har 500 MB. Tabellen `signals` växer med ca 5 000 rader per dag, så glesa ut till en rad per aktie och dag efter några månader.
 
 ## Gratis (går att bygga nu)
@@ -78,6 +80,8 @@ En människa kan inte läsa allt, varje kvart, varje dag, och komma ihåg vad so
 - **[M lätt] Paritet på mini futures och tydligare avvisning.** En simulerad MINI L TSLA x3 kostar ca 1 400 kr per enhet, så en order på 1 400 kr avvisades vid ticken ("räcker inte till en enhet") och beloppen blir klumpiga mot 15 %-gränsen. Riktiga minis har paritet (t.ex. 10 eller 100). Lägg in paritet i simuleringen och låt trade.py varna direkt när beloppet inte räcker (2026-11-30).
 - **[M lätt] Svenska analytikerrekar som data:** bank, gammal och ny rekommendation och riktkurs för svenska bolag (som analyst.json gör för USA). Di:s "dagens rekar" sparas utan brödtext, så 2/12 gick det inte att se vem som höjde ABB och Boliden eller till vilken riktkurs.
 - **[M lätt] Skilj Volvo Cars från AB Volvo i nyhetsmatchningen:** 2026-12-02 kopplades Volvo Cars (Volvo Car AB) försäljningssiffror till VOLV-B som nyhetstrigger. Uteslut rubriker med "volvo cars" och "volvo car ab" för VOLV-B, och gärna en spärrlista per ticker för namn som delas av två bolag.
+
+- **[M lätt] Fem dagar mot index i översikten:** raden "Mot index" i q.py visar bara dagens avvikelse. Köpregel 3 kräver styrka både idag och över 5 dagar, så varje kandidat måste slås upp med `q.py ticker` (2026-12-02: SAAB-B och LLY). Visa summerad avvikelse mot index över 5 dagar bredvid dagens siffra.
 
 ## Utrett och bortvalt
 - **Montrose MCP (nov 2026).** Ger bara läsning av ens egen riktiga depå (innehav, konton, bevakningslistor, instrumentsökning) och kan skapa orderförslag som man godkänner i appen. Inga kurser, ingen kurshistorik, inga nyheter och ingen demodepå. Hjälper inte papperstradingen. Den kan bli intressant om vi någon gång vill jämföra mot en riktig portfölj, och då bara med läsbehörighet.

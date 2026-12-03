@@ -12,6 +12,15 @@ DASHBOARD = Path(os.environ.get("YOLOBOT_DASHBOARD") or ROOT / "dashboard")
 # Molnläge (YOLOBOT_DB_URL): tillståndsfilerna hämtas från Supabase innan något läser dem. Annars händer inget här.
 from . import cloud  # noqa: E402
 cloud.attach(DATA)
+
+# Strategin och önskelistan är botens egna och ligger med övrigt tillstånd i data/ (i molnläge i Supabase).
+# Finns de inte än kopieras startversionerna från seed/.
+STRATEGY = DATA / "STRATEGY.md"
+FEATURES = DATA / "FEATURE_REQUESTS.md"
+for _f in (STRATEGY, FEATURES):
+    if not _f.exists() and (ROOT / "seed" / _f.name).exists():
+        DATA.mkdir(parents=True, exist_ok=True)
+        _f.write_bytes((ROOT / "seed" / _f.name).read_bytes())
 TZ = ZoneInfo("Europe/Stockholm")       # bokföringens klocka
 
 START_CASH = 10_000.0                   # SEK

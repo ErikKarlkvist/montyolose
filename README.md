@@ -84,8 +84,8 @@ Testerna körs utan nätverk och i en tillfällig datamapp, så de rör aldrig p
 | `bot/` | Konfiguration, öppettider, datakällor, bokföring, derivatsimulering, lagring, väckning |
 | `dashboard/index.html` | Panelen (artefakten) |
 | `CLAUDE.md` | Instruktioner till Claude: regler, kommandon, hur panelen uppdateras |
-| `STRATEGY.md` | Gällande strategi |
-| `FEATURE_REQUESTS.md` | Önskelista |
+| `seed/STRATEGY.md` | Strategins startversion (den gällande ligger i `data/`) |
+| `seed/FEATURE_REQUESTS.md` | Önskelistans startversion (den gällande ligger i `data/`) |
 | `tests/` | Testerna (pytest och Playwright) |
 | `docs/setup.md` | Uppsättningen som Claude följer |
 | `docs/beslutsrunda.md` | Prompten för den schemalagda beslutsrundan |
