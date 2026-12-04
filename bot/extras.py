@@ -2,6 +2,8 @@
 import io
 import json
 import re
+import zipfile
+import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 
 import pandas as pd
@@ -71,6 +73,31 @@ def upcoming_earnings(days: int = 4) -> list[dict]:
 
 # --- blankning ---------------------------------------------------------------------------------------
 
+_T, _O, _TX = ("{urn:oasis:names:tc:opendocument:xmlns:%s:1.0}" % n for n in ("table", "office", "text"))
+
+
+def ods_rows(content: bytes) -> list[list]:
+    """Raderna i första bladet i en ODS-fil: tal som float, datum som text (ÅÅÅÅ-MM-DD...), tomma celler som None.
+    Läses med standardbiblioteket, eftersom odfpy inte går att bygga i Claudes molnmiljö."""
+    root = ET.fromstring(zipfile.ZipFile(io.BytesIO(content)).read("content.xml"))
+    out = []
+    for row in root.find(f".//{_T}table").iter(f"{_T}table-row"):
+        cells = []
+        for c in row:
+            if c.tag not in (f"{_T}table-cell", f"{_T}covered-table-cell"):
+                continue
+            kind = c.get(f"{_O}value-type")
+            if kind in ("float", "percentage", "currency"):
+                v = float(c.get(f"{_O}value"))
+            elif kind == "date":
+                v = c.get(f"{_O}date-value")
+            else:
+                v = "\n".join("".join(par.itertext()) for par in c.iter(f"{_TX}p")) or None
+            cells.extend([v] * min(int(c.get(f"{_T}number-columns-repeated", 1)), 50))   # tomma svansar upprepas i tusental
+        out.append(cells)
+    return out
+
+
 def shorts(force=False) -> dict[str, dict]:
     """Aggregerad blankning (% av aktierna) per bevakad svensk aktie, från FI. Hämtas högst var sjätte timme.
     Sparar föregående värde så att förändringar syns."""
@@ -79,17 +106,16 @@ def shorts(force=False) -> dict[str, dict]:
         return old
     r = requests.get(FI_SHORT_URL, timeout=60, headers={"User-Agent": C.USER_AGENT})
     r.raise_for_status()
-    df = pd.read_excel(io.BytesIO(r.content), engine="odf", header=None, skiprows=6)
-    df = df.iloc[:, :4]
-    df.columns = ["issuer", "lei", "pct", "date"]
     out = {}
-    for _, row in df.dropna(subset=["issuer"]).iterrows():
-        name = str(row["issuer"]).lower()
+    for row in ods_rows(r.content):
+        issuer, _lei, pct, day = (row + [None] * 4)[:4]
+        if not isinstance(issuer, str) or not isinstance(pct, float):
+            continue                                        # rubrikrader och tomma rader
+        name = issuer.lower()
         for t, words in C.WATCHLIST_SE.items():
             if any(re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", name) for w in words):
                 prev = old.get(t, {})
-                pct = float(row["pct"])
-                out[t] = {"pct": pct, "date": str(row["date"])[:10], "issuer": row["issuer"],
+                out[t] = {"pct": pct, "date": str(day)[:10], "issuer": issuer,
                           "prev_pct": prev.get("pct") if prev.get("pct") != pct else prev.get("prev_pct")}
     SHORTS.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     return out

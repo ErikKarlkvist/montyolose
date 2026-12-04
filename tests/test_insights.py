@@ -210,3 +210,45 @@ def test_strategin_och_onskelistan_har_startversioner_och_ligger_i_data():
     assert C.STRATEGY.parent == C.DATA and C.FEATURES.parent == C.DATA
     for name in ("STRATEGY.md", "FEATURE_REQUESTS.md"):
         assert (C.ROOT / "seed" / name).read_text(encoding="utf-8").strip()
+
+
+def _ods(rows_xml):
+    import io, zipfile
+    ns = " ".join(f'xmlns:{n}="urn:oasis:names:tc:opendocument:xmlns:{n}:1.0"' for n in ("office", "table", "text"))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("content.xml", f'<?xml version="1.0" encoding="UTF-8"?><office:document-content {ns}><office:body>'
+                                  f'<office:spreadsheet><table:table table:name="Blad1">{rows_xml}</table:table>'
+                                  f'</office:spreadsheet></office:body></office:document-content>')
+    return buf.getvalue()
+
+
+def _cell(v):
+    if isinstance(v, float):
+        return f'<table:table-cell office:value-type="float" office:value="{v}"><text:p>{v}</text:p></table:table-cell>'
+    if v.startswith("20"):
+        return f'<table:table-cell office:value-type="date" office:date-value="{v}T00:00:00"><text:p>{v}</text:p></table:table-cell>'
+    return f'<table:table-cell office:value-type="string"><text:p>{v}</text:p></table:table-cell>'
+
+
+def test_blankningsregistret_lases_utan_extra_paket(tmp_path, monkeypatch):
+    """FI:s fil är en ODS. Den läses med standardbiblioteket: odfpy gick inte att bygga i Claudes molnmiljö 2026-12-04,
+    vilket fällde hela installationen och därmed alla rundor."""
+    from bot import extras as X
+    rows = "".join(f"<table:table-row>{''.join(_cell(v) for v in r)}</table:table-row>" for r in [
+        ["Aggregerade korta nettopositioner"], ["Publiceringsdatum", "2026-12-04"],
+        ["Emittent", "LEI", "Position i procent", "Datum"],
+        ["Volvo, AB", "549300HGV012CNC8JD22", 1.23, "2026-12-03"],
+        ["Bolaget Som Ingen Bevakar AB", "X", 9.9, "2026-12-03"]])
+    rows += ('<table:table-row table:number-rows-repeated="1000"><table:table-cell table:number-columns-repeated="16384"/>'
+             '</table:table-row>')
+    got = X.ods_rows(_ods(rows))
+    assert got[3][:4] == ["Volvo, AB", "549300HGV012CNC8JD22", 1.23, "2026-12-03T00:00:00"] and len(got[-1]) == 50
+
+    class R:
+        content = _ods(rows)
+        def raise_for_status(self): pass
+    monkeypatch.setattr(X, "SHORTS", tmp_path / "shorts.json")
+    monkeypatch.setattr(X.requests, "get", lambda *a, **k: R())
+    monkeypatch.setattr(C, "WATCHLIST_SE", {"VOLV-B.ST": ["volvo"]})
+    assert X.shorts(force=True) == {"VOLV-B.ST": {"pct": 1.23, "date": "2026-12-03", "issuer": "Volvo, AB", "prev_pct": None}}
