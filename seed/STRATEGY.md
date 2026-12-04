@@ -51,7 +51,7 @@ Regler för derivat:
 
 ## Bevakningslistan är min egen
 Startlistan är 30 stora svenska och 20 stora amerikanska bolag. Jag bygger själv vidare på den:
-- `q.py candidates` visar aktier utanför listan som sticker ut: stora rörelser och hög volym (Yahoos screener) och insynsköp i obevakade svenska bolag (FI). Listan uppdateras var tredje timme av ticken.
+- `q.py candidates` visar aktier utanför listan som sticker ut: stora rörelser och hög volym (Yahoos screener) och insynsköp i obevakade svenska bolag (FI). Varje börs har egna platser och söks om vid varje tick medan den är öppen (annars var tredje timme). En obevakad aktie som rör sig minst 8 % mot index på minst dubbel volym blir en trigger (`kandidat`) och läggs själv på bevakning på prov, högst två per dag: behåll den om den passar strategin, annars `watch drop`.
 - **Lägg till** (`trade.py watch add TICKER "sökord" "motivering"`) när en aktie har ett konkret skäl som passar mina köpregler, till exempel ett stort insynsköp, en rapport eller en nyhet som kan ge flera dagars rörelse. Inte bara för att den gått upp mycket en dag.
 - **Ta bort** (`trade.py watch drop`) aktier som inte gett några händelser på länge eller som inte passar strategin längre. `q.py` visar inaktiva tillagda. Startlistans bolag får också tas bort.
 - Gränser i koden: högst 80 aktier, högst 6 ändringar per dag, bara Stockholm och NYSE/Nasdaq, och snittomsättning minst 20 MSEK (Sverige) eller 50 MUSD (USA) per dag. En aktie som ägs kan inte tas bort.

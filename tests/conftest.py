@@ -120,7 +120,7 @@ def offline(monkeypatch, open_markets):
     monkeypatch.setattr(E, "macro", lambda *a, **k: {})
     monkeypatch.setattr(E, "analyst", lambda *a, **k: [])
     monkeypatch.setattr(E, "attention", lambda *a, **k: {})
-    monkeypatch.setattr(discover, "run", lambda force=False: {})
+    monkeypatch.setattr(discover, "run", lambda *a, **k: {})
     monkeypatch.setattr(MC, "_fetch", lambda now: [])
     monkeypatch.setattr(OF, "_chains", lambda ticker, today: [])
     # learn.py startas annars i bakgrunden vid dagens första tick

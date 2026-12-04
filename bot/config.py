@@ -96,6 +96,12 @@ WATCH_MAX = 80                          # aktier totalt (kostar Yahoo-anrop per 
 WATCH_MAX_CHANGES_PER_DAY = 6           # tillägg + borttag per dag, så listan inte fladdrar
 WATCH_MIN_TURNOVER = {"SE": 20e6, "US": 50e6}   # snittomsättning per dag i lokal valuta (likviditet)
 WATCH_STALE_DAYS = 14                   # tillagd aktie utan händelser så länge föreslås för borttag
+# Kandidater utanför listan (bot/discover.py). En extrem rörelse blir en trigger och aktien bevakas på prov.
+CAND_SLOTS = 10                         # platser per börs, så att den ena börsen inte tränger ut den andra
+CAND_REL_MOVE = 0.08                    # rörelse mot index som gör en obevakad aktie till en trigger
+CAND_VOLUME_RATIO = 2.0                 # och volym mot normalt så här långt in på dagen
+CAND_AUTO_PER_DAY = 2                   # högst så många läggs på prov per dag (räknas av WATCH_MAX_CHANGES_PER_DAY)
+CAND_PROBATION_DAYS = 5                 # på prov utan händelser så länge föreslås för borttag
 
 
 def market_of(ticker: str) -> str:

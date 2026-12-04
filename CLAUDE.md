@@ -42,11 +42,11 @@ Lägg aldrig anslutningssträngen i en fil som committas. Kör aldrig launchd-jo
 ```bash
 .venv/bin/python q.py                       # läget, ca 40 rader. Börja alltid här
 .venv/bin/python q.py ticker SAAB-B 10      # en aktie: kurs per dag, händelser, nyheter, insyn, blankning, rapport
-.venv/bin/python q.py events insyn 14       # loggade triggers (typer: rörelse, volym, rörelse+volym, nyhet, insyn, analytiker, uppmärksamhet, rapport, blankning, optioner)
+.venv/bin/python q.py events insyn 14       # loggade triggers (typer: rörelse, volym, rörelse+volym, kandidat, nyhet, insyn, analytiker, uppmärksamhet, rapport, blankning, optioner)
 .venv/bin/python q.py news NVDA 3           # rubriker med id
 .venv/bin/python q.py read <id>             # brödtext för en nyhet, max 4 000 tecken
 .venv/bin/python q.py journal 10            # senaste dagboksraderna
-.venv/bin/python q.py candidates            # aktier utanför listan som sticker ut (screener + insyn)
+.venv/bin/python q.py candidates            # aktier utanför listan som sticker ut, per börs (screener + insyn)
 .venv/bin/python q.py eval                  # mina egna affärer mot index, per verktyg och skäl
 .venv/bin/python q.py calendar 14           # tunga makrobesked framåt (! = Fed, KPI, jobbrapport, Riksbanken)
 .venv/bin/python q.py options NVDA          # optionsflödet i USA: put/call, volym mot egen median, ovanliga kontrakt
@@ -129,7 +129,7 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 | `learn.py` | Mäter vad som hände efter varje signaltyp |
 | `bot/config.py` | Regler, courtage, trösklar, startlistan (30 SE + 20 US) och gränser för bevakningslistan |
 | `bot/watchlist.py` | Bevakningslistan som boten själv ändrar (`data/watchlist.json`) |
-| `bot/discover.py` | Kandidater utanför listan: Yahoos screener och insynsköp, var 3:e timme (`data/candidates.json`) |
+| `bot/discover.py` | Kandidater utanför listan (`data/candidates.json`): Yahoos screener med egna platser per börs, omsökt varje tick medan börsen är öppen (annars var 3:e timme), och insynsköp. En obevakad aktie som rör sig minst 8 % mot index på minst dubbel volym blir triggertypen `kandidat` och läggs på bevakning på prov, högst 2 per dag (`CAND_*` i `bot/config.py`). Efter 5 dagar utan händelser föreslår `q.py` borttag |
 | `bot/hours.py` | Öppettider och helgdagar, båda börserna |
 | `bot/data.py` | Yahoo-kurser, RSS (MFN, Cision, Di, Yahoo), FI:s insynsregister |
 | `bot/extras.py` | Artikeltext, rapportdatum, FI:s blankningsregister |

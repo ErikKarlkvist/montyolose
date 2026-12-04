@@ -1,54 +1,74 @@
 """Hittar kandidater utanför bevakningslistan: Yahoos screener för Stockholm och USA, plus insynsköp i
-obevakade svenska bolag (FI). Skriver data/candidates.json. Boten avgör själv om något ska in i listan."""
+obevakade svenska bolag (FI). Skriver data/candidates.json. Boten avgör själv om något ska in i listan.
+
+Varje börs har egna platser (CAND_SLOTS) och söks om vid varje tick medan den är öppen, annars var tredje timme.
+Volymen jämförs med normal volym så här långt in på dagen och rörelsen mäts mot index. En obevakad aktie med
+extrem rörelse (CAND_REL_MOVE på CAND_VOLUME_RATIO) blir en trigger och läggs på bevakning på prov: `promote`."""
 import json
+import re
 from datetime import datetime, timedelta
 
 import yfinance as yf
 from yfinance import EquityQuery as Q
 
-from . import config as C, store, watchlist as W
+from . import config as C, hours, store, watchlist as W
 
 OUT = C.DATA / "candidates.json"
-FRESH_H = 3
+TTL_OPEN_MIN = 10                       # öppen börs: ny sökning vid varje tick (ticken går var 15:e minut)
+TTL_CLOSED_H = 3                        # stängd börs och insyn: var tredje timme
 MIN_CAP = {"SE": 5e9, "US": 10e9}       # börsvärde i lokal valuta
+MIN_FRAC = 0.06                         # första halvtimmen räknas som en halvtimme, annars blir volymkvoten orimlig
+US_EXCH = ("NMS", "NYQ", "NGM", "NCM")
 
 
-def _rows(quotes, mkt, why):
+def _rows(quotes, mkt, why, live, bench):
     out = []
     for q in quotes:
         px, avgv = q.get("regularMarketPrice") or 0, q.get("averageDailyVolume3Month") or 0
         turnover = px * avgv
         if turnover < C.WATCH_MIN_TURNOVER[mkt]:
             continue
-        vol = (q.get("regularMarketVolume") or 0) / avgv if avgv else 0
+        frac = 1.0
+        if live:        # Yahoo ligger efter (15 min i Stockholm): räkna andelen av dagen vid kursens klockslag
+            qt = q.get("regularMarketTime")
+            at = datetime.fromtimestamp(qt, C.TZ) if isinstance(qt, (int, float)) and qt > 0 else None
+            frac = max(MIN_FRAC, hours.session_fraction(mkt, at))
+        vol = (q.get("regularMarketVolume") or 0) / (avgv * frac) if avgv else 0
+        chg = (q.get("regularMarketChangePercent") or 0) / 100
         out.append({"ticker": q["symbol"], "name": q.get("shortName") or q.get("longName") or "", "market": mkt,
-                    "chg": round((q.get("regularMarketChangePercent") or 0) / 100, 4), "vol_ratio": round(vol, 2),
-                    "turnover_m": round(turnover / 1e6), "cap_b": round((q.get("marketCap") or 0) / 1e9, 1), "why": why})
+                    "chg": round(chg, 4), "rel": round(chg - bench, 4), "vol_ratio": round(vol, 2), "price": px,
+                    "turnover_m": round(turnover / 1e6), "cap_b": round((q.get("marketCap") or 0) / 1e9, 1),
+                    "why": why, "live": live})
     return out
 
 
-def screen():
+def screen(mkt, live=False, bench=0.0):
+    """En börs i taget. `live`: börsen är öppen, så volymen räknas om till andel av dagen och raderna gäller idag."""
     rows = []
-    se = Q("and", [Q("eq", ["exchange", "STO"]), Q("gt", ["intradaymarketcap", MIN_CAP["SE"]])])
-    for field, why in (("percentchange", "stark dag Stockholm"), ("dayvolume", "hög volym Stockholm")):
-        try:
-            r = yf.screen(se, sortField=field, sortAsc=False, size=25)
-            rows += _rows(r.get("quotes", []), "SE", why)
-        except Exception:
-            pass
-    try:
-        r = yf.screen(se, sortField="percentchange", sortAsc=True, size=15)
-        rows += _rows(r.get("quotes", []), "SE", "svag dag Stockholm")
-    except Exception:
-        pass
-    for name, why in (("day_gainers", "stark dag USA"), ("most_actives", "mest handlad USA"), ("day_losers", "svag dag USA")):
-        try:
-            r = yf.screen(name, count=25)
-            rows += _rows([q for q in r.get("quotes", []) if (q.get("marketCap") or 0) >= MIN_CAP["US"]
-                           and q.get("exchange") in ("NMS", "NYQ", "NGM", "NCM")], "US", why)
-        except Exception:
-            pass
+    if mkt == "SE":
+        se = Q("and", [Q("eq", ["exchange", "STO"]), Q("gt", ["intradaymarketcap", MIN_CAP["SE"]])])
+        for field, asc, size, why in (("percentchange", False, 25, "stark dag Stockholm"),
+                                      ("dayvolume", False, 25, "hög volym Stockholm"),
+                                      ("percentchange", True, 15, "svag dag Stockholm")):
+            try:
+                r = yf.screen(se, sortField=field, sortAsc=asc, size=size)
+                rows += _rows(r.get("quotes", []), "SE", why, live, bench)
+            except Exception:
+                pass
+    else:
+        for name, why in (("day_gainers", "stark dag USA"), ("most_actives", "mest handlad USA"), ("day_losers", "svag dag USA")):
+            try:
+                r = yf.screen(name, count=25)
+                rows += _rows([q for q in r.get("quotes", []) if (q.get("marketCap") or 0) >= MIN_CAP["US"]
+                               and q.get("exchange") in US_EXCH], "US", why, live, bench)
+            except Exception:
+                pass
     return rows
+
+
+def score(r) -> float:
+    """Störst rörelse mot index väger tyngst, och mer med hög volym."""
+    return abs(r.get("rel", r.get("chg", 0))) * (1 + min(r.get("vol_ratio", 0), 3))
 
 
 def insider_unwatched():
@@ -77,46 +97,133 @@ def insider_unwatched():
             hit = None
         if not hit:
             continue        # ingen Stockholmsticker hittad, kan inte bevakas
-        if hit:
-            try:
-                W.check(hit["symbol"])
-            except Exception:
-                continue    # för illikvid eller okänd, kan ändå inte bevakas
-        out.append({"ticker": hit["symbol"] if hit else None, "name": issuer, "market": "SE",
+        try:
+            W.check(hit["symbol"])
+        except Exception:
+            continue        # för illikvid eller okänd, kan ändå inte bevakas
+        out.append({"ticker": hit["symbol"], "name": issuer, "market": "SE",
                     "why": f"insynsköp {val / 1e6:.1f} MSEK senaste 3 dagarna", "insider_kr": round(val)})
     return out
 
 
 def stale_added():
-    """Tillagda aktier utan loggade händelser på WATCH_STALE_DAYS dagar: förslag på borttag."""
+    """Tillagda aktier utan loggade händelser på WATCH_STALE_DAYS dagar (CAND_PROBATION_DAYS för dem som lagts
+    på prov av kandidatsökningen): förslag på borttag."""
     d = W.load()
     out = []
     with store.connect() as db:
         for t, v in d["added"].items():
-            if (datetime.now(C.TZ) - datetime.fromisoformat(v["added"])).days < C.WATCH_STALE_DAYS:
+            days = C.CAND_PROBATION_DAYS if v.get("auto") else C.WATCH_STALE_DAYS
+            if (datetime.now(C.TZ) - datetime.fromisoformat(v["added"])).days < days:
                 continue
-            since = (datetime.now(C.TZ) - timedelta(days=C.WATCH_STALE_DAYS)).date().isoformat()
+            since = (datetime.now(C.TZ) - timedelta(days=days)).date().isoformat()
             n = db.execute("SELECT COUNT(*) FROM events WHERE ticker=? AND date >= ?", (t, since)).fetchone()[0]
             if n == 0:
-                out.append({"ticker": t, "why": f"inga händelser på {C.WATCH_STALE_DAYS} dagar"})
+                out.append({"ticker": t, "why": ("på prov, " if v.get("auto") else "") + f"inga händelser på {days} dagar"})
     return out
 
 
-def run(force=False) -> dict:
-    if not force and OUT.exists() and datetime.now().timestamp() - OUT.stat().st_mtime < FRESH_H * 3600:
+def _load() -> dict:
+    try:
         return json.loads(OUT.read_text(encoding="utf-8"))
-    watched = W.current()
-    seen, cands = set(), []
-    for r in screen() + insider_unwatched():
-        t = r.get("ticker")
-        if t in watched or (t and t in seen):
+    except (OSError, ValueError):
+        return {}
+
+
+def _due(part, ttl_min, now, is_open=None) -> bool:
+    if not part or (is_open is not None and part.get("open") != is_open):
+        return True         # första gången, eller börsen har öppnat eller stängt sedan sist
+    try:
+        return (now - datetime.fromisoformat(part["ts"])).total_seconds() >= ttl_min * 60
+    except (KeyError, ValueError):
+        return True
+
+
+def run(force=False, open_mkts=None, bench_chg=None) -> dict:
+    """Söker om det som är gammalt och skriver candidates.json. `bench_chg`: indexens rörelse idag per börs.
+    Returnerar filens innehåll plus `fresh`: börserna som söktes om nu (bara de får bli triggers, se `promote`)."""
+    now = datetime.now(C.TZ)
+    open_mkts = [m for m in C.MARKETS if hours.is_open(m)] if open_mkts is None else list(open_mkts)
+    bench_chg = bench_chg or {}
+    old = _load()
+    parts = dict(old.get("parts") or {})
+    fresh = []
+    for m in C.MARKETS:
+        is_open = m in open_mkts
+        if not force and not _due(parts.get(m), TTL_OPEN_MIN if is_open else TTL_CLOSED_H * 60, now, is_open):
             continue
-        seen.add(t)
-        cands.append(r)
-    # flera skäl för samma aktie väger tyngst, sedan störst rörelse
-    cands.sort(key=lambda r: (-bool(r.get("insider_kr")), -abs(r.get("chg", 0)) * (1 + min(r.get("vol_ratio", 0), 3))))
-    out = {"ts": datetime.now(C.TZ).strftime("%Y-%m-%d %H:%M"), "candidates": cands[:20], "stale": stale_added()}
+        rows = screen(m, live=is_open, bench=bench_chg.get(m, 0.0) if is_open else 0.0)
+        if rows or m not in parts:      # ett tomt svar (Yahoo nere) skriver inte över det som fanns
+            parts[m] = {"ts": now.isoformat(timespec="seconds"), "open": is_open, "rows": rows}
+            fresh.append(m)
+    if force or _due(parts.get("insider"), TTL_CLOSED_H * 60, now):
+        parts["insider"] = {"ts": now.isoformat(timespec="seconds"), "rows": insider_unwatched()}
+    watched = W.current()
+    cands, seen = [], set()
+    for r in parts["insider"]["rows"]:
+        if r["ticker"] not in watched and r["ticker"] not in seen:
+            seen.add(r["ticker"])
+            cands.append(r)
+    # öppna börser först, och egna platser per börs: gårdagens färdiga rörelser i USA får inte tränga ut Stockholm
+    for m in sorted(C.MARKETS, key=lambda m: m not in open_mkts):
+        best = {}
+        for r in (parts.get(m) or {}).get("rows", []):
+            if r["ticker"] in watched or r["ticker"] in seen:
+                continue
+            if r["ticker"] not in best or score(r) > score(best[r["ticker"]]):
+                best[r["ticker"]] = r
+        cands += sorted(best.values(), key=lambda r: -score(r))[:C.CAND_SLOTS]
+    out = {"ts": now.strftime("%Y-%m-%d %H:%M"), "candidates": cands, "stale": stale_added(), "parts": parts}
     OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {**out, "fresh": fresh}
+
+
+def words_for(name: str, ticker: str) -> list[str]:
+    """Sökord för nyhetsmatchning ur bolagsnamnet. Boten kan byta dem senare (watch drop och add)."""
+    w = re.sub(r"\(publ\)|\b(ab|publ|inc|corp|corporation|holdings?|group|plc|ltd|n\.?v|s\.?a|co|company|class [a-c]|ser\.? ?[a-d])\b|[().,]",
+               " ", name.lower())
+    w = " ".join(w.split())
+    return [w if len(w) >= 3 else ticker.split(".")[0].split("-")[0].lower()]
+
+
+def exact_volume(tickers) -> dict:
+    """Volym mot normal volym vid samma klockslag, räknad på 15-minutersstaplar precis som för bevakade aktier
+    (`data.signals`). Screenerns kvot är grövre: den antar jämn handel över dagen och blir för hög efter öppning."""
+    from . import data as D
+    if not tickers:
+        return {}
+    bars = D.fetch_bars(tickers)
+    live = D.live_tickers(bars)
+    return {s["ticker"]: s["vol_ratio"] for s in D.signals(bars, {}) if s["ticker"] in live and s["vol_ratio"]}
+
+
+def promote(disc: dict) -> list[dict]:
+    """Extrema kandidater på en öppen börs blir triggers av typen `kandidat`, och de främsta läggs på bevakning
+    på prov (högst CAND_AUTO_PER_DAY per dag) så att de får kurser varje tick, nyhetssökning och mäts av learn.
+    Bara de som läggs till är starka triggers: resten syns i läget men väcker ingen runda."""
+    rows = [r for r in disc.get("candidates", [])
+            if r.get("live") and r["market"] in disc.get("fresh", []) and r.get("price")
+            and abs(r["rel"]) >= C.CAND_REL_MOVE and r["vol_ratio"] >= C.CAND_VOLUME_RATIO]
+    try:
+        exact = exact_volume([r["ticker"] for r in rows])
+    except Exception:
+        exact = {}          # Yahoo svarar inte: screenerns kvot får duga
+    out = []
+    for r in rows:
+        vol = exact.get(r["ticker"], r["vol_ratio"])
+        if vol < C.CAND_VOLUME_RATIO:
+            continue
+        why = f"kandidat utanför listan: {r['rel']:+.1%} mot index på {vol:.1f}x volym ({r['name']})"
+        added = False
+        if W.auto_today(W.load()) >= C.CAND_AUTO_PER_DAY:
+            note = f"ej tillagd, redan {C.CAND_AUTO_PER_DAY} på prov idag"
+        else:
+            try:
+                W.add(r["ticker"], words_for(r["name"], r["ticker"]), "På prov: " + why, auto=True)
+                added, note = True, "bevakas på prov"
+            except Exception as ex:
+                note = f"ej tillagd: {ex}"
+        out.append({"ticker": r["ticker"], "why": f"{why}, {note}", "strong": added, "price": r["price"]})
     return out
 
 

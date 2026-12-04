@@ -49,6 +49,17 @@ def is_open(market: str, t: datetime | None = None) -> bool:
     return is_trading_day(market, lt.date()) and m["open"] <= lt.time() <= close_time(market, lt.date())
 
 
+def session_fraction(market: str, t: datetime | None = None) -> float:
+    """Hur stor del av dagens handel som har gått (0–1). Används för att jämföra volym hittills med en hel normaldag."""
+    lt = _local(market, t)
+    if not is_trading_day(market, lt.date()):
+        return 1.0
+    m = MARKETS[market]
+    o = datetime.combine(lt.date(), m["open"], m["tz"])
+    c = datetime.combine(lt.date(), close_time(market, lt.date()), m["tz"])
+    return min(1.0, max(0.0, (lt - o) / (c - o)))
+
+
 def any_open(t=None) -> bool:
     return any(is_open(m, t) for m in MARKETS)
 

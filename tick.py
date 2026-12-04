@@ -191,6 +191,17 @@ def _run(force=False):
         if s_["market"] in open_mkts and s_["ticker"] in live and abs(s_["rel"]) >= C.WAKE_REL_MOVE and (s_["vol_ratio"] or 0) >= C.TRIG_VOLUME_RATIO:
             triggers.append({"ticker": s_["ticker"], "why": f"{s_['rel']:+.1%} mot index på {s_['vol_ratio']}x volym", "strong": True})
 
+    # kandidater utanför listan: öppna börser söks om varje tick, och en extrem rörelse blir en trigger på prov
+    cand_px = {}
+    try:
+        bench_chg = {m: D.day_change(b) for m, b in bench_bars.items() if b is not None and not b.empty and benches[m] in live}
+        for tr in discover.promote(discover.run(open_mkts=open_mkts, bench_chg=bench_chg)):
+            cand_px[tr["ticker"]] = tr.pop("price")
+            triggers.append(tr)
+            log(f"KANDIDAT {tr['ticker']}: {tr['why']}")
+    except Exception as ex:
+        log(f"kandidatsökning misslyckades: {ex}")
+
     snap = L.snapshot(prices, fx, bench_px.get("SE"), bench_px.get("US"))
     markets = {m: {"status": hours.status(m), "hours": hours.hours_today(m), "bench": bench_px.get(m),
                    "bench_name": C.MARKETS[m]["bench_name"]} for m in C.MARKETS}
@@ -208,16 +219,12 @@ def _run(force=False):
                   key=lambda kv: -(kv[1].get("vol_ratio") or 0))[:8])},
               "attention": dict(sorted(attention.items(), key=lambda kv: -kv[1]["ratio"])[:6]), "triggers": triggers}
     (C.DATA / "latest.json").write_text(json.dumps(latest, ensure_ascii=False, indent=1), encoding="utf-8")
-    n_ev = E.log_history(snap["ts"], sig, triggers, prices)
+    n_ev = E.log_history(snap["ts"], sig, triggers, {**cand_px, **prices})
     lj = C.DATA / "learn.json"
     if not cloud.enabled() and (not lj.exists() or datetime.fromtimestamp(lj.stat().st_mtime).date() < datetime.now().date()):
         # missades 22:45-körningen (datorn sov) körs learn.py i bakgrunden vid dagens första tick
         __import__("subprocess").Popen([str(C.ROOT / ".venv/bin/python"), str(C.ROOT / "learn.py")], cwd=C.ROOT,
                                        stdout=open(C.DATA / "cron.log", "a"), stderr=__import__("subprocess").STDOUT)
-    try:
-        disc = discover.run()   # kandidater utanför listan, högst var tredje timme
-    except Exception as ex:
-        log(f"kandidatsökning misslyckades: {ex}")
     if not force and not os.environ.get("STOCKBOT_NO_WAKE"):
         try:
             woke = wake.maybe_wake([t for t in triggers if t.get("strong")], open_mkts)

@@ -32,6 +32,11 @@ def changes_today(d) -> int:
     return sum(1 for e in d["log"] if e["ts"][:10] == today)
 
 
+def auto_today(d) -> int:
+    today = datetime.now(C.TZ).date().isoformat()
+    return sum(1 for e in d["log"] if e["ts"][:10] == today and e.get("auto"))
+
+
 def normalize(t: str) -> str:
     t = t.upper().strip()
     if t in C.SEED_SE or t in C.SEED_US or t.endswith(".ST"):
@@ -62,7 +67,8 @@ def check(t: str) -> dict:
     return {"market": mkt, "turnover": round(turnover), "last": float(hist["Close"].iloc[-1])}
 
 
-def add(t: str, words: list[str], reason: str) -> str:
+def add(t: str, words: list[str], reason: str, auto: bool = False) -> str:
+    """`auto`: tillagd på prov av kandidatsökningen (bot/discover.py), inte av en beslutsrunda."""
     t = normalize(t)
     d = load()
     cur = current()
@@ -80,8 +86,8 @@ def add(t: str, words: list[str], reason: str) -> str:
     if t in d["removed"]:
         d["removed"].pop(t)
     if t not in C.SEED_SE and t not in C.SEED_US:
-        d["added"][t] = {"words": words, "added": now, "reason": reason, "turnover": info["turnover"]}
-    d["log"].append({"ts": now, "op": "add", "ticker": t, "reason": reason})
+        d["added"][t] = {"words": words, "added": now, "reason": reason, "turnover": info["turnover"], **({"auto": True} if auto else {})}
+    d["log"].append({"ts": now, "op": "add", "ticker": t, "reason": reason, **({"auto": True} if auto else {})})
     _save(d)
     cur_ = C.MARKETS[info["market"]]["currency"]
     return f"{t} ({C.MARKETS[info['market']]['name']}, {info['turnover'] / 1e6:.0f} M {cur_}/dag)"

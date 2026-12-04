@@ -147,10 +147,9 @@ def brief():
     cj = C.DATA / "candidates.json"
     if cj.exists():
         cd = json.loads(cj.read_text(encoding="utf-8"))
-        cs = [c for c in cd.get("candidates", []) if c.get("ticker")][:6]
+        cs = cand_line(cd.get("candidates", []))
         if cs:
-            out.append(f"Kandidater utanför listan ({cd['ts'][11:]}, q.py candidates): "
-                       + " · ".join(f"{short(c['ticker'])} {cut(c['why'], 40)}" for c in cs))
+            out.append(f"Kandidater utanför listan ({cd['ts'][11:]}, q.py candidates): " + cs)
         if cd.get("stale"):
             out.append("Inaktiva tillagda (överväg watch drop): " + " · ".join(short(c["ticker"]) for c in cd["stale"]))
     tj = C.DATA / "talk.json"
@@ -231,6 +230,17 @@ def read(nid):
     print((r["text"] or "(ingen text sparad)")[:MAX_TEXT])
 
 
+def cand_line(cands) -> str:
+    """Lägesraden: insynsköp, sedan de tre främsta per börs. En stängd börs visar sin senaste handelsdag."""
+    parts = [f"{short(c['ticker'])} {cut(c['why'], 40)}" for c in cands if "chg" not in c][:2]
+    for m in C.MARKETS:
+        rows = [c for c in cands if "chg" in c and c["market"] == m]
+        if rows:
+            parts.append(C.MARKETS[m]["name"] + ("" if rows[0].get("live") else " (stängd)") + ": "
+                         + ", ".join(f"{short(c['ticker'])} {pct(c.get('rel', c['chg']))} v{c['vol_ratio']:.1f}x" for c in rows[:3]))
+    return " · ".join(parts)
+
+
 def candidates():
     cj = C.DATA / "candidates.json"
     if not cj.exists():
@@ -238,9 +248,19 @@ def candidates():
         return
     cd = json.loads(cj.read_text(encoding="utf-8"))
     print(f"Kandidater {cd['ts']} (bevakar {len(C.WATCHLIST)} av max {C.WATCH_MAX}). Lägg till: trade.py watch add TICKER \"sökord\" \"motivering\"")
-    for c in cd.get("candidates", []):
-        extra = f" {pct(c['chg'])} v{c['vol_ratio']:.1f}x oms {c['turnover_m']} M/dag" if "chg" in c else ""
-        print(f"  {c.get('ticker') or '(ingen ticker)':12} {cut(c['name'], 30):30} {c['why']}{extra}")
+    cands = cd.get("candidates", [])
+    for c in [c for c in cands if "chg" not in c]:
+        print(f"  {c.get('ticker') or '(ingen ticker)':12} {cut(c['name'], 30):30} {c['why']}")
+    for m in C.MARKETS:
+        rows = [c for c in cands if "chg" in c and c["market"] == m]
+        if not rows:
+            continue
+        live = rows[0].get("live")
+        print(f"{C.MARKETS[m]['name']} " + ("idag, mot index, volym mot normalt så här dags:" if live
+                                            else "(stängd), senaste handelsdagen:"))
+        for c in rows:
+            print(f"  {c['ticker']:12} {cut(c['name'], 30):30} {c['why']} {pct(c.get('rel', c['chg']))} "
+                  f"v{c['vol_ratio']:.1f}x oms {c['turnover_m']} M/dag")
     for c in cd.get("stale", []):
         print(f"  inaktiv {c['ticker']}: {c['why']}")
 
