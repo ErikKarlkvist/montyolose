@@ -1,7 +1,7 @@
 """Handelskalender för Nasdaq Stockholm och NYSE/Nasdaq.
 USA 2026–2027 kontrollerat mot NYSE:s officiella kalender (nov 2026). Stockholms halvdagar 2027 kontrollerade mot Cboe:s
 kalender. Stockholms 2027-11-05 (allhelgonaafton) är obekräftad. Nasdaq Stockholm har inte publicerat 2027 officiellt ännu."""
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from .config import MARKETS, TZ
 
@@ -47,6 +47,12 @@ def is_open(market: str, t: datetime | None = None) -> bool:
     lt = _local(market, t)
     m = MARKETS[market]
     return is_trading_day(market, lt.date()) and m["open"] <= lt.time() <= close_time(market, lt.date())
+
+
+def premarket(t: datetime | None = None) -> bool:
+    """Förhandel i USA pågår: handelsdag, mellan 04:00 lokal tid och öppningen."""
+    lt = _local("US", t)
+    return is_trading_day("US", lt.date()) and time(4, 0) <= lt.time() < MARKETS["US"]["open"]
 
 
 def session_fraction(market: str, t: datetime | None = None) -> float:

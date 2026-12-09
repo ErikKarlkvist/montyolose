@@ -114,6 +114,9 @@ def offline(monkeypatch, open_markets):
     from bot import data as D, discover, edge as E, extras as X, macrocal as MC, optflow as OF
     monkeypatch.setattr(D, "fetch_bars", fetch_bars)
     monkeypatch.setattr(D, "fetch_news", lambda: [])
+    monkeypatch.setattr(D, "fetch_ticker_news", lambda *a, **k: [])
+    monkeypatch.setattr(D, "fetch_premarket", lambda *a, **k: {})
+    monkeypatch.setattr(D, "fetch_company_releases", lambda *a, **k: [])
     monkeypatch.setattr(tick, "load_insider", lambda: [])
     monkeypatch.setattr(X, "upcoming_earnings", lambda days=4: [])
     monkeypatch.setattr(X, "shorts", lambda force=False: {})

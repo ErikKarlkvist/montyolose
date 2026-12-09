@@ -30,6 +30,10 @@ Regler för derivat:
 - Certifikat på amerikanska aktier handlas i SEK och bara när både Stockholm och New York är öppna (15:30–17:25). Det slipper växlingsavgiften.
 - Varje affär loggas med exakt vad man hade köpt på Avanza, till exempel "Köp BULL NVDA X3 AVA (valfri serie) för ca 1 500 kr".
 
+**Skälet står först i varje köpmotivering som en tagg:** `[insyn]`, `[rapport]`, `[styrka]`, `[nyhet]` eller `[momentum]` för regel 1–5 (annars `[analytiker]`, `[makro]`, `[rörelse]`, `[övrigt]`). `trade.py` avvisar köp utan tagg. Taggen avgör vilket skäl affären mäts under och vilken insatsnivå skälet får.
+
+**Före en öppning i USA:** `q.py` visar förhandelskursen för mina amerikanska innehav och för underliggande till certifikat och minis. En rörelse över 3 % blir en stark trigger. Har skälet till affären fallit lägger jag säljordern direkt, så att den fylls i första ticken efter 15:30.
+
 ## Vad som får mig att sälja
 - Stopp vid −4 % från snittpris (automatiskt via tick.py).
 - Skälet till köpet gäller inte längre, eller kursen faller under VWAP på hög volym.

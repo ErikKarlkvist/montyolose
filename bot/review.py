@@ -7,6 +7,7 @@ S&P 500 för amerikanska, avläst ur equity.csv vid närmaste tick. S&P räknas 
 men inte i indexets. Hävstångsprodukter jämförs mot index utan hävstång: det är avsikten, risken ska löna sig.
 """
 import json
+import re
 from datetime import datetime, timedelta
 
 from . import config as C, instruments as I, ledger as L
@@ -15,9 +16,15 @@ SKIPS = C.DATA / "skips.json"
 
 KINDS = {"stock": "aktie", "cert": "certifikat", "mini": "mini future", "option": "option"}
 
-# Grov sortering av motiveringen jag själv skrev vid köpet. Första träffen gäller.
+# Skälet står först i motiveringen som en tagg, t.ex. "[rapport] Q2 över förväntan" (trade.py kräver den vid köp).
+# Äldre motiveringar utan tagg sorteras efter "Regel N" i början, och sist efter nyckelord (första träffen gäller).
+TAGS = {"insyn": "insyn", "rapport": "rapport", "styrka": "relativ styrka", "nyhet": "nyhet", "momentum": "nyhetsmomentum",
+        "analytiker": "analytiker", "makro": "makro och råvaror", "rörelse": "rörelse", "övrigt": "övrigt"}
+RULES = {"1": "insyn", "2": "rapport", "3": "relativ styrka", "4": "nyhet", "5": "nyhetsmomentum"}   # köpreglerna i STRATEGY.md
+TAG_RE = re.compile(r"\s*\[([a-zåäö]+)\]")
 REASONS = [
     ("nyhetsmomentum", ("nyhetsmomentum",)),        # regel 5 i strategin: märks med ordet i motiveringen
+    ("relativ styrka", ("relativ styrka",)),
     ("insyn", ("insyn",)),
     ("rapport", ("rapport", "kvartal", "guidance", "prognos")),
     ("analytiker", ("analytiker", "uppgrader", "nedgrader", "riktkurs")),
@@ -29,6 +36,12 @@ REASONS = [
 
 def reason_class(text: str) -> str:
     t = (text or "").lower()
+    m = TAG_RE.match(t)
+    if m and m.group(1) in TAGS:
+        return TAGS[m.group(1)]
+    m = re.match(r"\s*regel (\d)", t)
+    if m and m.group(1) in RULES and not t.lstrip().startswith("nyhetsmomentum"):
+        return RULES[m.group(1)]
     return next((name for name, words in REASONS if any(w in t for w in words)), "övrigt")
 
 

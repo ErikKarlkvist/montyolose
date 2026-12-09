@@ -41,12 +41,12 @@ Lägg aldrig anslutningssträngen i en fil som committas. Kör aldrig launchd-jo
 **Läs aldrig `data/latest.json`, `data/yolobot.db` eller CSV-filerna rakt av.** De är till för skripten och fyller kontexten i onödan. Använd `q.py`, som alltid svarar kort:
 ```bash
 .venv/bin/python q.py                       # läget, ca 40 rader. Börja alltid här
-.venv/bin/python q.py ticker SAAB-B 10      # en aktie: kurs per dag, händelser, nyheter, insyn, blankning, rapport
-.venv/bin/python q.py events insyn 14       # loggade triggers (typer: rörelse, volym, rörelse+volym, kandidat, nyhet, insyn, analytiker, uppmärksamhet, rapport, blankning, optioner)
+.venv/bin/python q.py ticker SAAB-B 10      # en aktie: kurs per dag, dagens kurva per kvart med VWAP, förhandel, händelser, nyheter, insyn, blankning, rapport
+.venv/bin/python q.py events insyn 14       # loggade triggers (typer: rörelse, volym, rörelse+volym, kandidat, förhandel, nyhet, insyn, analytiker, uppmärksamhet, rapport, blankning, optioner)
 .venv/bin/python q.py news NVDA 3           # rubriker med id
-.venv/bin/python q.py read <id>             # brödtext för en nyhet, max 4 000 tecken
+.venv/bin/python q.py read <id>             # brödtext för en nyhet, max 4 000 tecken (hämtas vid läsningen om ticken inte hann)
 .venv/bin/python q.py journal 10            # senaste dagboksraderna
-.venv/bin/python q.py candidates            # aktier utanför listan som sticker ut, per börs (screener + insyn)
+.venv/bin/python q.py candidates            # aktier utanför listan som sticker ut, per börs (screener + insyn), med rubriker för de tre främsta
 .venv/bin/python q.py eval                  # mina egna affärer mot index per verktyg och skäl, insatsnivå per skäl, och avstådda beslut
 .venv/bin/python q.py calendar 14           # tunga makrobesked framåt (! = Fed, KPI, jobbrapport, Riksbanken)
 .venv/bin/python q.py options NVDA          # optionsflödet i USA: put/call, volym mot egen median, ovanliga kontrakt
@@ -59,10 +59,10 @@ Lagring: allt som växer (alla aktiers nyckeltal varje tick, alla triggers, nyhe
 ```bash
 .venv/bin/python tick.py --force                                    # färsk data nu
 .venv/bin/python trade.py status
-.venv/bin/python trade.py buy VOLV-B.ST 10 "motivering"
-.venv/bin/python trade.py cert bull|bear NVDA 3 1500 "motivering"   # Bull/Bear X2/X3/X5, belopp i kr
-.venv/bin/python trade.py mini long|short ^OMX 5 1500 "motivering"  # mini future
-.venv/bin/python trade.py option put|call VOLV-B 310 2026-12 1 "motivering"
+.venv/bin/python trade.py buy VOLV-B.ST 10 "[rapport] motivering"                   # köp måste börja med skälet som tagg: insyn, rapport, styrka, nyhet, momentum, analytiker, makro, rörelse, övrigt
+.venv/bin/python trade.py cert bull|bear NVDA 3 1500 "[nyhet] motivering"   # Bull/Bear X2/X3/X5, belopp i kr
+.venv/bin/python trade.py mini long|short ^OMX 5 1500 "[makro] motivering"  # mini future
+.venv/bin/python trade.py option put|call VOLV-B 310 2026-12 1 "[rapport] motivering"
 .venv/bin/python trade.py sell <ticker|instrument-id> <antal|all> "motivering"
 .venv/bin/python trade.py exit [TICKER --mål 10 --under 640 --över 700 | TICKER clear]  # utgångar som ticken sköter: mål i % från inköp, säljnivå på underliggande
 .venv/bin/python trade.py note "dagboksrad"
@@ -133,7 +133,7 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 | `bot/watchlist.py` | Bevakningslistan som boten själv ändrar (`data/watchlist.json`) |
 | `bot/discover.py` | Kandidater utanför listan (`data/candidates.json`): Yahoos screener med egna platser per börs, omsökt varje tick medan börsen är öppen (annars var 3:e timme), och insynsköp. En obevakad aktie som rör sig minst 8 % mot index på minst dubbel volym blir triggertypen `kandidat` och läggs på bevakning på prov, högst 2 per dag (`CAND_*` i `bot/config.py`). Efter 5 dagar utan händelser föreslår `q.py` borttag |
 | `bot/hours.py` | Öppettider och helgdagar, båda börserna |
-| `bot/data.py` | Yahoo-kurser, RSS (MFN, Cision, Di, Yahoo), FI:s insynsregister |
+| `bot/data.py` | Yahoo-kurser, RSS (MFN, Cision, Di, Yahoo), FI:s insynsregister. MFN matchas på bolaget i länken när rubriken saknar namnet. Förhandelskurs i USA för innehavens underliggande (`fetch_premarket`, triggertypen `förhandel` vid minst 3 %), och rubriker för enskilda aktier (`fetch_ticker_news`, `fetch_company_releases`) |
 | `bot/extras.py` | Artikeltext, rapportdatum, FI:s blankningsregister |
 | `q.py` | Korta svar ur all data, se ovan |
 | `tests/`, `pytest.ini` | Testerna, se Tester |

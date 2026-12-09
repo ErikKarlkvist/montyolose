@@ -119,7 +119,8 @@ def _run(force=False):
         EX.save(plans)
 
     sig = D.signals(bars, bench_bars)
-    news = D.match_news(D.fetch_news())
+    raw_news = D.fetch_news()
+    news = D.match_news(raw_news)
     seen = store.seen_news(n["link"] for n in news)
     new_news, dup = [], set()
     for n in news:
@@ -129,7 +130,10 @@ def _run(force=False):
     insider = load_insider()
     store.put_insider(insider)
 
-    # hela texten för nya, matchade nyheter (max 6 per körning)
+    # hela texten för nya, matchade nyheter (max 6 per körning): innehav först, sedan pressmeddelanden, sist Yahoo.
+    # Resten hämtas när någon läser dem (`q.py read`).
+    held_und = set(pos) | {I.get(t)["underlying"] for t in pos if I.get(t)}
+    new_news.sort(key=lambda n: (n["ticker"] not in held_und, n["source"] == "Yahoo"))
     for n in new_news[:6]:
         try:
             n["full_text"] = X.article_text(n["link"])
@@ -186,7 +190,15 @@ def _run(force=False):
         if v["ratio"] >= 3:
             triggers.append({"ticker": t, "why": f"uppmärksamhet: Wikipedia {v['yesterday']} visningar igår, {v['ratio']}x normalt"})
 
-    held_und = set(pos) | {I.get(t)["underlying"] for t in pos if I.get(t)}
+    # förhandel i USA: ett innehav (eller underliggande till ett certifikat eller en mini) som gapar före öppning
+    premarket = {}
+    us_und = [t for t in held_und if t not in reg and not t.startswith("^") and C.market_of(t) == "US"]
+    if us_und and hours.premarket():
+        premarket = safe(lambda: D.fetch_premarket(us_und), {})
+        for t, v in premarket.items():
+            if abs(v["chg"]) >= C.PREMARKET_TRIG:
+                triggers.append({"ticker": t, "strong": True,
+                                 "why": f"förhandel {v['chg']:+.1%} till {v['price']:.2f} före öppning, och vi har en position"})
     for e in upcoming:
         if e["ticker"] in held_und and e["days"] <= 2:
             triggers.append({"ticker": e["ticker"], "why": f"rapport {e['date']} och vi har en position i den", "strong": True})
@@ -208,10 +220,12 @@ def _run(force=False):
     cand_px = {}
     try:
         bench_chg = {m: D.day_change(b) for m, b in bench_bars.items() if b is not None and not b.empty and benches[m] in live}
-        for tr in discover.promote(discover.run(open_mkts=open_mkts, bench_chg=bench_chg)):
+        disc = discover.run(open_mkts=open_mkts, bench_chg=bench_chg)
+        for tr in discover.promote(disc):
             cand_px[tr["ticker"]] = tr.pop("price")
             triggers.append(tr)
             log(f"KANDIDAT {tr['ticker']}: {tr['why']}")
+        discover.headlines(disc, raw_news)
     except Exception as ex:
         log(f"kandidatsökning misslyckades: {ex}")
 
@@ -226,7 +240,7 @@ def _run(force=False):
               "signals": sorted(sig, key=lambda s: -abs(s["rel"])),
               "quotes": quotes, "news": compact_news, "insider": sorted(net_buys, key=lambda i: -i["value"])[:10],
               "earnings": upcoming, "shorts": dict(sorted(short_pos.items(), key=lambda kv: -kv[1]["pct"])[:8]),
-              "macro": macro, "analyst": analyst[:10], "calendar": calendar,
+              "macro": macro, "analyst": analyst[:10], "calendar": calendar, "premarket": premarket,
               "optflow": {"ts": optflow.get("ts"), "tickers": dict(sorted(
                   ((t, v) for t, v in optflow.get("tickers", {}).items() if v.get("unusual") or v.get("vol_ratio")),
                   key=lambda kv: -(kv[1].get("vol_ratio") or 0))[:8])},

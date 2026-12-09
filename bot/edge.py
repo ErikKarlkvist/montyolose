@@ -50,7 +50,7 @@ def _fresh(path, hours):
 
 def event_type(why: str) -> str:
     w = why.lower()
-    for prefix, t in [("kandidat", "kandidat"), ("nyhet", "nyhet"), ("insynsköp", "insyn"), ("blankning", "blankning"), ("rapport", "rapport"),
+    for prefix, t in [("kandidat", "kandidat"), ("förhandel", "förhandel"), ("nyhet", "nyhet"), ("insynsköp", "insyn"), ("blankning", "blankning"), ("rapport", "rapport"),
                       ("analytiker", "analytiker"), ("uppmärksamhet", "uppmärksamhet"), ("optioner", "optioner"), ("volym", "volym")]:
         if w.startswith(prefix):
             return t

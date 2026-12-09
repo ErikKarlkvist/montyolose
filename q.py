@@ -26,6 +26,7 @@ from datetime import datetime, timedelta
 from bot import cloud, config as C, exits as EX, hours, instruments as I, ledger as L, macrocal as MC, optflow as OF, review, store, wake
 
 MAX_TEXT = 4000
+MIN_TEXT = 300                          # kortare sparad text än så: hämta artikeln på nytt vid läsning
 
 
 def latest():
@@ -101,8 +102,12 @@ def brief():
         ex = EX.describe(plans.get(t), p, EX.underlying(t, reg.get(t)))
         top = (plans.get(t) or {}).get("peak")
         ex += f" · topp {pct(top / p['avg_local'] - 1)}" if top and top > max(px, p["avg_local"]) else ""
+        und = EX.underlying(t, reg.get(t))
+        pm = d.get("premarket", {}).get(und)
+        if pm:
+            ex += f" · FÖRHANDEL {short(und)} {pm['price']:.2f} ({pct(pm['chg'])} mot gårdagens stängning, {pm['ts'][11:]})"
         out.append(f"  innehav {short(t)} [{p['kind']}] {p['qty']} st inköp {p['avg_local']:.2f} nu {px:.2f} ({pct(px / p['avg_local'] - 1)})"
-                   + (f" · {ex}" if ex else ""))
+                   + (f" · {ex.lstrip(' ·')}" if ex else ""))
     for o in L.orders():
         if o["status"] == "väntar":
             out.append(f"  väntar {o['id']} {o['side']} {short(o['ticker'])} {o['amount'] or o['qty']} · {cut(o['reason'], 60)}")
@@ -178,6 +183,29 @@ def brief():
 
 # --- detaljer --------------------------------------------------------------------------------------------
 
+def intraday(pts) -> list[str]:
+    """Dagens kurva ur tickarnas nyckeltal: VWAP, hur länge kursen legat på samma sida om den, lägst och högst,
+    och kursen per kvart (per halvtimme när dagen blivit lång). `pts`: (ts, kurs, mot VWAP, volymkvot) i tidsordning."""
+    pts = [(p[0], p[1], p[2] or 0.0, p[3]) for p in pts if p[1]]
+    if not pts:
+        return []
+    ts, last, vv, _ = pts[-1]
+    side = vv >= 0
+    since_ts = ts
+    for p in reversed(pts):
+        if (p[2] >= 0) != side:
+            break
+        since_ts = p[0]
+    lo, hi = min(pts, key=lambda p: p[1]), max(pts, key=lambda p: p[1])
+    whole = " hela dagen" if since_ts == pts[0][0] and len(pts) > 1 else f" sedan {since_ts[11:]}"
+    out = [f"  intradag {ts[:10]}: kurs {last:.2f} · VWAP {last / (1 + vv):.2f} · {pct(vv)} mot VWAP, "
+           f"{'över' if side else 'under'}{whole} · lägst {lo[1]:.2f} {lo[0][11:]} · högst {hi[1]:.2f} {hi[0][11:]}"]
+    shown = pts if len(pts) <= 14 else pts[:-1][::2] + [pts[-1]]
+    cells = [f"{p[0][11:]} {p[1]:.2f} ({pct(p[2])})" for p in shown]
+    out += ["    " + " | ".join(cells[i:i + 6]) for i in range(0, len(cells), 6)]
+    return out
+
+
 def ticker(t, days=5):
     t = t.upper()
     if t not in C.WATCHLIST and t + ".ST" in C.WATCHLIST:
@@ -190,6 +218,15 @@ def ticker(t, days=5):
         a = con.execute("SELECT last FROM signals WHERE ticker=? AND ts=?", (t, first)).fetchone()[0]
         b = con.execute("SELECT last, chg, rel, vol_ratio FROM signals WHERE ticker=? AND ts=?", (t, last)).fetchone()
         print(f"  {d} {a:.2f} -> {b['last']:.2f} · dag {pct(b['chg'])} · mot index {pct(b['rel'])} · volym {b['vol_ratio'] or 0:.1f}x")
+    # senaste dagen med handel: tickar utanför börsens öppettider visar bara gårdagens stängning och räknas inte
+    mkt = C.market_of(t)
+    pts = [r for r in con.execute("SELECT ts, last, vs_vwap, vol_ratio FROM signals WHERE ticker=? AND ts>=? ORDER BY ts", (t, since(5)))
+           if hours.is_open(mkt, datetime.strptime(r[0], "%Y-%m-%d %H:%M").replace(tzinfo=C.TZ))]
+    if pts:
+        print("\n".join(intraday([r for r in pts if r[0][:10] == pts[-1][0][:10]])))
+    pm = latest().get("premarket", {}).get(t)
+    if pm:
+        print(f"  förhandel {pm['ts'][11:]}: {pm['price']:.2f} ({pct(pm['chg'])} mot gårdagens stängning)")
     for e in con.execute("SELECT ts, type, why FROM events WHERE ticker=? ORDER BY ts DESC LIMIT 8", (t,)):
         print(f"  händelse {e['ts']} [{e['type']}] {cut(e['why'], 90)}")
     for n in con.execute("SELECT id, ts, source, title FROM news WHERE ticker=? ORDER BY ts DESC LIMIT 5", (t,)):
@@ -240,7 +277,17 @@ def read(nid):
     if not r:
         sys.exit("Hittade ingen nyhet med det id:t")
     print(f"{r['title']}\n{r['link']}\n")
-    print((r["text"] or "(ingen text sparad)")[:MAX_TEXT])
+    text = r["text"] or ""
+    if len(text) < MIN_TEXT or text.startswith("(kunde inte"):      # ticken hämtar bara sex texter per körning
+        try:
+            from bot import extras as X
+            fetched = X.article_text(r["link"])
+            if len(fetched) > len(text):
+                text = fetched
+                store.set_news_text(nid, text)
+        except Exception as ex:
+            text = text or f"(kunde inte hämta texten: {ex})"
+    print((text or "(ingen text sparad)")[:MAX_TEXT])
 
 
 def cand_line(cands) -> str:
@@ -262,6 +309,7 @@ def candidates():
     cd = json.loads(cj.read_text(encoding="utf-8"))
     print(f"Kandidater {cd['ts']} (bevakar {len(C.WATCHLIST)} av max {C.WATCH_MAX}). Lägg till: trade.py watch add TICKER \"sökord\" \"motivering\"")
     cands = cd.get("candidates", [])
+    con = store.connect()
     for c in [c for c in cands if "chg" not in c]:
         print(f"  {c.get('ticker') or '(ingen ticker)':12} {cut(c['name'], 30):30} {c['why']}")
     for m in C.MARKETS:
@@ -274,13 +322,17 @@ def candidates():
         for c in rows:
             print(f"  {c['ticker']:12} {cut(c['name'], 30):30} {c['why']} {pct(c.get('rel', c['chg']))} "
                   f"v{c['vol_ratio']:.1f}x oms {c['turnover_m']} M/dag")
+            for n in con.execute("SELECT id, source, title FROM news WHERE ticker=? AND ts>=? "
+                                 "ORDER BY ts DESC, CASE WHEN source='Yahoo' THEN 1 ELSE 0 END LIMIT ?",
+                                 (c["ticker"], since(C.CAND_NEWS_DAYS), C.CAND_NEWS_PER)):
+                print(f"      {n['id']} [{n['source']}] {cut(n['title'], 90)}")
     for c in cd.get("stale", []):
         print(f"  inaktiv {c['ticker']}: {c['why']}")
 
 
 def learn():
     lj = json.loads((C.DATA / "learn.json").read_text(encoding="utf-8")) if (C.DATA / "learn.json").exists() else {}
-    print(f"{lj.get('n_events', 0)} händelser, uppdaterat {lj.get('generated', '–')}")
+    print(f"{lj.get('n_events', 0)} händelser, {lj.get('n_measured', lj.get('n_events', 0))} mätta (en per typ, aktie och dag), uppdaterat {lj.get('generated', '–')}")
     for r in lj.get("types", []):
         cells = "  ".join(f"{k} {pct(r[k]['avg'], 2)} n={r[k]['n']}" if r[k]["avg"] is not None else f"{k} –" for k in ("1h", "eod", "1d", "3d"))
         print(f"  {r['type']:14} {r['n']:>4}  {cells}")

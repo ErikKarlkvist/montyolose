@@ -5,6 +5,8 @@
   python trade.py cert bull|bear NVDA 3 2000 "motivering"             dagligt hävstångscertifikat X2/X3/X5, belopp i kr
   python trade.py mini long|short ^OMX 5 1500 "motivering"            mini future, hävstång, belopp i kr
   python trade.py option put|call ^OMX 3200 2026-12 1 "motivering"    option, lösenpris, förfallomånad, kontrakt
+  Köp måste börja med skälet som tagg, t.ex. "[rapport] Q2 över förväntan": insyn, rapport, styrka, nyhet, momentum,
+  analytiker, makro, rörelse eller övrigt. Taggen avgör vilket skäl affären mäts under i `q.py eval`.
   python trade.py sell <ticker eller instrument-id> <antal|all> "motivering"
   python trade.py cancel <order-id>
   python trade.py exit                                                utgångar som ticken sköter: stopp, vinstskydd, mål, villkor
@@ -472,6 +474,15 @@ def exit_plan(args):
     print(f"exits.json: {tk}: {shown}")
 
 
+def need_tag(reason):
+    """Köp från kommandoraden måste börja med skälet som tagg, så att `q.py eval` mäter rätt skäl och rätt insatsnivå."""
+    m = review.TAG_RE.match(reason.lower())
+    if not m or m.group(1) not in review.TAGS:
+        sys.exit('Nej: börja motiveringen med skälet i hakparentes, t.ex. "[rapport] Q2 över förväntan, 3x volym". '
+                 f"Skäl: {', '.join(review.TAGS)}. Köpregel 1–5 i strategin är insyn, rapport, styrka, nyhet, momentum.")
+    return reason
+
+
 def cancel(oid):
     rows = L.orders()
     for o in rows:
@@ -547,13 +558,13 @@ if __name__ == "__main__":
     # order får inte läggas mitt i en tick som fyller och skriver om orders.csv
     with lock.held() if cmd in ("buy", "cert", "mini", "option", "sell", "cancel", "exit") else nullcontext():
         if cmd == "buy":
-            buy(a[1], int(a[2]), a[3])
+            buy(a[1], int(a[2]), need_tag(a[3]))
         elif cmd == "cert":
-            cert(a[1], a[2], a[3], a[4], a[5])
+            cert(a[1], a[2], a[3], a[4], need_tag(a[5]))
         elif cmd == "mini":
-            mini(a[1], a[2], a[3], a[4], a[5])
+            mini(a[1], a[2], a[3], a[4], need_tag(a[5]))
         elif cmd == "option":
-            option(a[1], a[2], a[3], a[4], a[5], a[6])
+            option(a[1], a[2], a[3], a[4], a[5], need_tag(a[6]))
         elif cmd == "sell":
             sell(a[1], a[2], a[3])
         elif cmd == "cancel":

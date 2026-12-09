@@ -186,6 +186,35 @@ def words_for(name: str, ticker: str) -> list[str]:
     return [w if len(w) >= 3 else ticker.split(".")[0].split("-")[0].lower()]
 
 
+def headlines(disc: dict, nordic=()) -> int:
+    """Rubriker för de främsta kandidaterna på de börser som just söktes om, sparade som nyheter på kandidatens
+    ticker, så att `q.py candidates` visar varför en obevakad aktie rör sig och `q.py read` ger brödtexten.
+    Stockholm: också pressmeddelanden ur de nordiska flödena (`nordic`, redan hämtade) som nämner bolagsnamnet."""
+    from . import data as D, store
+    items, cands = [], disc.get("candidates", [])
+    for m in disc.get("fresh", []):
+        for c in [c for c in cands if "chg" in c and c["market"] == m][:C.CAND_NEWS_TOP]:
+            found = []
+            if m == "SE":
+                words = words_for(c["name"], c["ticker"])
+                found = [n for n in nordic if n.get("link") and n["source"] != "Yahoo"
+                         and (D._has_word(words, n["title"].lower()) or D.mfn_slug(n["link"]) in words)]
+                try:
+                    known = {n["link"] for n in found}
+                    found += [n for n in D.fetch_company_releases(words, C.CAND_NEWS_DAYS) if n["link"] not in known]
+                except Exception:
+                    pass
+            try:
+                found += D.fetch_ticker_news(c["ticker"], C.CAND_NEWS_DAYS)
+            except Exception:
+                pass
+            items += [{**n, "ticker": c["ticker"]} for n in found[:C.CAND_NEWS_PER]]
+    seen = store.seen_news(n["link"] for n in items)
+    new = [n for n in items if n["link"] not in seen]
+    store.put_news(datetime.now(C.TZ).strftime("%Y-%m-%d %H:%M"), new)
+    return len(new)
+
+
 def exact_volume(tickers) -> dict:
     """Volym mot normal volym vid samma klockslag, räknad på 15-minutersstaplar precis som för bevakade aktier
     (`data.signals`). Screenerns kvot är grövre: den antar jämn handel över dagen och blir för hög efter öppning."""

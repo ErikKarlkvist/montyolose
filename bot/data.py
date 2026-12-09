@@ -117,14 +117,87 @@ def fetch_news() -> list[dict]:
     return items
 
 
+def fetch_ticker_news(ticker: str, days: int = 2) -> list[dict]:
+    """Yahoos rubriker för en enskild aktie, även en som inte bevakas (fungerar också för .ST). Bara de senaste dagarna."""
+    url = f"https://feeds.finance.yahoo.com/rss/2.0/headline?s={ticker}&region=US&lang=en-US"
+    r = requests.get(url, timeout=15, headers={"User-Agent": C.USER_AGENT})
+    cutoff = (datetime.utcnow() - timedelta(days=days)).timetuple()
+    out = []
+    for e in feedparser.parse(r.content).entries:
+        when = e.get("published_parsed")
+        if e.get("link") and (when is None or when >= cutoff):
+            out.append({"source": "Yahoo", "title": e.get("title", "").strip(), "link": e["link"],
+                        "published": e.get("published", "")})
+    return out
+
+
+def mfn_slug(link: str) -> str:
+    """Bolaget i en MFN-länk: https://mfn.se/a/atlas-copco/... -> "atlas copco". Rubriken saknar ofta bolagsnamnet
+    ("Delårsrapport Q2 2026/27"), men länken har det alltid."""
+    m = re.search(r"mfn\.se/(?:cis/)?a/([^/]+)/", link or "")
+    return m.group(1).replace("-", " ") if m else ""
+
+
+def _has_word(words, text) -> bool:
+    return any(re.search(r"(?<!\w)" + re.escape(w.strip()) + r"(?!\w)", text) for w in words)
+
+
+def fetch_company_releases(words, days: int = 2) -> list[dict]:
+    """Ett bolags pressmeddelanden på MFN de senaste dagarna (sökflödet), även för bolag som inte bevakas.
+    Sökningen går i hela texten, så bara träffar där bolaget står i länken eller rubriken behålls."""
+    words = [w.strip().lower() for w in words if w.strip()]
+    r = requests.get(C.NEWS_FEEDS["MFN"], params={"query": words[0]}, timeout=15, headers={"User-Agent": C.USER_AGENT})
+    cutoff = (datetime.utcnow() - timedelta(days=days)).timetuple()
+    out = []
+    for e in feedparser.parse(r.content).entries:
+        when, link, title = e.get("published_parsed"), e.get("link", ""), e.get("title", "").strip()
+        if link and (when is None or when >= cutoff) and (mfn_slug(link) in words or _has_word(words, title.lower())):
+            out.append({"source": "MFN", "title": title, "link": link, "published": e.get("published", "")})
+    return out
+
+
+def fetch_premarket(tickers, now=None) -> dict[str, dict]:
+    """Förhandelskurs för amerikanska aktier (Yahoo, 04:00–09:30 i New York): senaste kurs idag före öppning och
+    rörelsen mot gårdagens stängning. Tom när förhandeln inte börjat eller börsen redan öppnat."""
+    tickers = sorted(set(tickers))
+    if not tickers:
+        return {}
+    raw = yf.download(tickers, period="5d", interval="15m", prepost=True, progress=False, group_by="ticker",
+                      auto_adjust=False, threads=False)
+    return premarket_from({t: raw[t] for t in tickers if t in raw.columns.get_level_values(0)}, now)
+
+
+def premarket_from(frames: dict, now=None) -> dict[str, dict]:
+    ny = C.MARKETS["US"]["tz"]
+    today = (now or datetime.now(ny)).astimezone(ny).date()
+    opens, closes = C.MARKETS["US"]["open"], C.MARKETS["US"]["close"]
+    out = {}
+    for t, df in frames.items():
+        df = df.dropna(subset=["Close"])
+        if df.empty:
+            continue
+        idx = df.index.tz_convert(ny)
+        regular = (idx.time >= opens) & (idx.time < closes)
+        prev = df[regular & (idx.date < today)]
+        pre = df[(idx.date == today) & (idx.time < opens)]
+        if prev.empty or pre.empty or (regular & (idx.date == today)).any():
+            continue
+        px, ref = float(pre["Close"].iloc[-1]), float(prev["Close"].iloc[-1])
+        out[t] = {"price": round(px, 2), "chg": round(px / ref - 1, 4),
+                  "ts": pre.index[-1].tz_convert(C.TZ).strftime("%Y-%m-%d %H:%M")}
+    return out
+
+
 def match_news(news: list[dict]) -> list[dict]:
     out = []
     for n in news:
         title = n["title"].lower()
+        slug = mfn_slug(n["link"]) if n["source"] == "MFN" else ""
         # amerikanska bolag matchas bara mot Yahoo, svenska bara mot de nordiska flödena
         wl = C.WATCHLIST_US if n["source"] == "Yahoo" else C.WATCHLIST_SE
         for t, words in wl.items():
-            if any(re.search(r"(?<!\w)" + re.escape(w.strip()) + r"(?!\w)", title) for w in words):
+            # MFN: bolaget står i länken även när rubriken bara säger "Delårsrapport Q2"
+            if _has_word(words, title) or (slug and slug in [w.strip() for w in words]):
                 out.append({**n, "ticker": t})
     return out
 

@@ -57,7 +57,7 @@ def put_signals(ts, rows):
 
 # Signaler som ligger kvar över flera tick loggas bara första gången per dag. Diskreta händelser
 # (en viss nyhet, ett visst insynsköp, en viss analytiker) loggas var för sig.
-CONTINUOUS = {"rörelse", "volym", "rörelse+volym", "uppmärksamhet", "rapport", "blankning", "optioner", "kandidat"}
+CONTINUOUS = {"rörelse", "volym", "rörelse+volym", "uppmärksamhet", "rapport", "blankning", "optioner", "kandidat", "förhandel"}
 
 
 def put_events(rows):
@@ -87,6 +87,11 @@ def put_news(ts, items):
             "INSERT OR IGNORE INTO news VALUES (?,?,?,?,?,?,?)",
             [(news_id(n["link"]), ts, n["source"], n["ticker"], n["title"], n["link"], n.get("full_text") or n.get("text"))
              for n in items if n.get("link")])
+
+
+def set_news_text(nid, text):
+    with connect() as con:
+        con.execute("UPDATE news SET text=? WHERE id=?", (text, nid))
 
 
 def put_insider(rows):

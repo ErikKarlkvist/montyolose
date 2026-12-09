@@ -147,5 +147,7 @@ NEWS_FEEDS = {
 }
 FI_INSIDER_URL = ("https://marknadssok.fi.se/publiceringsklient/sv-SE/Search/Search"
                   "?SearchFunctionType=Insyn&Publiceringsdatum.From={date}&button=export")
+CAND_NEWS_TOP, CAND_NEWS_PER, CAND_NEWS_DAYS = 3, 3, 2   # rubriker för de främsta kandidaterna per börs, antal och ålder
+PREMARKET_TRIG = 0.03                   # förhandel i USA: så stor rörelse i ett innehavs underliggande blir en stark trigger
 USER_AGENT = "Mozilla/5.0 (stockbot paper-trading hobby script)"
 

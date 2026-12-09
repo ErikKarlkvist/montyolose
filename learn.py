@@ -3,6 +3,7 @@
 - 1h och eod: rå rörelse från kursen vid signalen till en timme senare och till dagens stängning.
 - 1d och 3d: från signaldagens stängning till 1 och 3 handelsdagar senare, minus indexets rörelse (OMXS30 eller
   S&P 500), så att en allmän börsuppgång inte räknas som träff.
+Varje typ räknas en gång per aktie och dag (`first_per_day`), så att många rubriker om samma bolag inte väger tyngst.
 Resultatet skrivs till data/learn.json och visas i panelen. Ju längre systemet kör, desto säkrare blir siffrorna.
 
   python learn.py
@@ -17,6 +18,18 @@ import yfinance as yf
 from bot import config as C, store
 
 
+def first_per_day(events):
+    """En händelse per typ, aktie och dag (den första). Samma pressmeddelande kommer ofta från tre källor, och ett
+    bolag i hetluften får tiotals rubriker på en dag: utan detta väger några få aktier tyngst i snittet."""
+    seen, out = set(), []
+    for e in events:
+        k = (e["type"], e["ticker"], e["date"])
+        if k not in seen:
+            seen.add(k)
+            out.append(e)
+    return out
+
+
 def main():
     con = store.connect()
     events = [dict(r) for r in con.execute("SELECT * FROM events ORDER BY ts")]
@@ -24,6 +37,8 @@ def main():
         print("Inga händelser loggade än.")
         (C.DATA / "learn.json").write_text(json.dumps({"generated": str(date.today()), "n_events": 0, "types": []}), encoding="utf-8")
         return
+    n_all = len(events)
+    events = first_per_day(events)
     sig = defaultdict(list)                     # ticker -> [(ts, last)]
     for r in con.execute("SELECT ts, ticker, last FROM signals WHERE ts >= ? ORDER BY ts",
                          (min(e["date"] for e in events),)):
@@ -82,7 +97,7 @@ def main():
                       "hit": round(sum(x > 0 for x in v) / len(v), 2) if v else None}
         types.append(row)
     types.sort(key=lambda r: -r["n"])
-    res = {"generated": datetime.now(C.TZ).strftime("%Y-%m-%d %H:%M"), "n_events": len(events), "types": types}
+    res = {"generated": datetime.now(C.TZ).strftime("%Y-%m-%d %H:%M"), "n_events": n_all, "n_measured": len(events), "types": types}
     (C.DATA / "learn.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     for r in types:
         cells = "  ".join(f"{k}: {r[k]['avg']:+.2%} ({r[k]['n']} st, {r[k]['hit']:.0%} upp)" if r[k]["avg"] is not None else f"{k}: –" for k in ("1h", "eod", "1d", "3d"))
