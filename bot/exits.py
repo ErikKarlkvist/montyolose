@@ -1,0 +1,107 @@
+"""Utgångar som ticken sköter mellan rundorna (data/exits.json), så att en vinst inte hänger på att en runda
+råkar gå i rätt ögonblick:
+
+  - Vinstskydd (alla aktier, certifikat och minis): när posten som mest varit uppe TRAIL_START från inköp flyttas
+    stoppet upp så att minst TRAIL_KEEP av toppvinsten behålls. Före det gäller det vanliga stoppet.
+  - Mål (`trade.py exit TICKER --mål 10`): sälj allt när posten nått +10 % från inköp.
+  - Villkor (`--under 640` / `--över 700`): sälj allt när underliggande aktie (för en aktie: aktien själv) bryter
+    nivån. Ordern läggs direkt och fylls nästa gång instrumentet går att handla, t.ex. 15:30 för ett certifikat
+    på en amerikansk aktie som bröt nivån kvällen före.
+
+Filen håller en rad per innehav: {"opened", "peak", "target", "under", "over"}. Toppen mäts vid varje tick."""
+import json
+
+from . import config as C
+
+FILE = C.DATA / "exits.json"
+KEYS = ("target", "under", "over")
+
+
+def load():
+    try:
+        return json.loads(FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save(plans):
+    C.DATA.mkdir(exist_ok=True)
+    FILE.write_text(json.dumps(plans, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
+
+
+def underlying(tk, spec):
+    return spec["underlying"] if spec else tk
+
+
+def touch(plans, tk, p, px=None):
+    """Planen för ett innehav. En plan från en tidigare omgång i samma aktie nollställs, och toppen följer kursen."""
+    plan = plans.get(tk)
+    if plan is None or plan.get("opened") not in (None, p["opened"]):
+        plan = plans[tk] = {}
+    plan["opened"] = p["opened"]
+    if px is not None:
+        plan["peak"] = round(max(plan.get("peak") or 0, px, p["avg_local"]), 4)
+    return plan
+
+
+def prune(plans, keep):
+    """Tar bort planer för sådant som varken ägs eller väntar på köp."""
+    for tk in [t for t in plans if t not in keep]:
+        del plans[tk]
+
+
+def trail_level(plan, p):
+    """Kursen där vinstskyddet säljer, eller None om posten inte varit tillräckligt högt upp. Inte optioner."""
+    if p["kind"] == "option" or not plan or not plan.get("peak"):
+        return None
+    top = plan["peak"] / p["avg_local"] - 1
+    if top < (C.TRAIL_START if p["kind"] == "stock" else C.TRAIL_START_DERIV):
+        return None
+    return p["avg_local"] * (1 + top * C.TRAIL_KEEP)
+
+
+def stop_level(plan, p):
+    """Gällande stopp: det fasta från inköp, eller vinstskyddet när det ligger högre. Optioner har inget."""
+    if p["kind"] == "option":
+        return None
+    fixed = p["avg_local"] * (1 - (C.STOP_LOSS_PCT if p["kind"] == "stock" else C.STOP_LOSS_DERIV))
+    return max(fixed, trail_level(plan, p) or 0)
+
+
+def check(plan, p, px, can_sell, und, und_px, und_live):
+    """Skäl att sälja nu, eller None. `can_sell`: instrumentet handlas och kursen är dagens. Villkoret på
+    underliggande kräver bara att underliggande handlas: ordern får vänta på instrumentets öppning."""
+    if und_live and und_px is not None:
+        if plan.get("under") is not None and und_px <= plan["under"]:
+            return f"Villkor: {short(und)} {und_px:.2f} under säljnivån {plan['under']:.2f}"
+        if plan.get("over") is not None and und_px >= plan["over"]:
+            return f"Villkor: {short(und)} {und_px:.2f} över säljnivån {plan['over']:.2f}"
+    if not can_sell:
+        return None
+    gain = px / p["avg_local"] - 1
+    if plan.get("target") is not None and gain >= plan["target"]:
+        return f"Mål: {gain:+.1%} från inköp, målet var {plan['target']:+.0%}"
+    lvl = trail_level(plan, p)
+    if lvl is not None and px <= lvl:
+        return (f"Vinstskydd: {px:.2f} under {lvl:.2f}, toppen var {plan['peak'] / p['avg_local'] - 1:+.1%} "
+                f"och minst {C.TRAIL_KEEP:.0%} av den behålls")
+    return None
+
+
+def short(tk):
+    return tk.removesuffix(".ST")
+
+
+def describe(plan, p, und):
+    """Kort text till q.py och status: stopp, mål och villkor för ett innehav."""
+    parts = []
+    stop = stop_level(plan, p)
+    if stop is not None:
+        parts.append(f"{'vinstskydd' if trail_level(plan, p) else 'stopp'} {stop:.2f}")
+    if plan and plan.get("target") is not None:
+        parts.append(f"mål {plan['target']:+.0%}")
+    if plan and plan.get("under") is not None:
+        parts.append(f"säljs om {short(und)} under {plan['under']:g}")
+    if plan and plan.get("over") is not None:
+        parts.append(f"säljs om {short(und)} över {plan['over']:g}")
+    return " · ".join(parts)

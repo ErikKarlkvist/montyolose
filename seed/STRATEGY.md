@@ -11,6 +11,7 @@
 2. **Rapport eller pressmeddelande över förväntan:** stark rapport plus volym över 2× normalt plus kurs över dagens VWAP.
 3. **Relativ styrka:** aktien har gått bättre än sitt index (OMXS30 eller S&P 500) både idag och de senaste 5 dagarna, och det finns ett konkret skäl (nyhet, sektor, makro).
 4. **Stora bolagsnyheter i USA:** till exempel VD-byte, guidning eller stora avtal i bevakade bolag, när kursen bekräftar riktningen efter första halvtimmen.
+5. **Nyhetsmomentum (försök sedan 2026-12-04):** en aktie rör sig kraftigt på en nyhet som ändrar bilden, och marknadens reaktion är större än vad siffrorna ensamma förklarar. Villkor: en `kandidat`-trigger eller en stark rörelse på hög volym (! i `q.py`), en nyhet som går att peka på och som jag har läst (inte ett rykte), och kursen ligger över dagens VWAP efter börsens första halvtimme. Då köper jag aktien utan hävstång, högst en sådan affär per dag, även om den redan stigit mycket. Sälj: stopp −4 %, eller när kursen faller under dagens VWAP, och senast nästa handelsdag om rörelsen inte fortsätter. Motiveringen börjar med ordet "Nyhetsmomentum" så att `q.py eval` mäter regeln för sig. Efter cirka tio affärer avgör utfallet om regeln behålls.
 
 ## Hävstång och optioner (tillåtet sedan v3)
 Målet på +10 % i månaden går nästan inte att nå med vanliga aktier. Därför får jag ta större risk, men bara när jag har en tydlig uppfattning om riktning och tid.
@@ -32,13 +33,23 @@ Regler för derivat:
 ## Vad som får mig att sälja
 - Stopp vid −4 % från snittpris (automatiskt via tick.py).
 - Skälet till köpet gäller inte längre, eller kursen faller under VWAP på hög volym.
-- Ta hem vinst vid ca +6–8 % om det inte finns ett nytt skäl att stanna kvar.
+- **Ta hem vinst i tid.** Månadsmålet är +10 % på hela portföljen, så en post som gått +10 % har gjort sitt: tror jag inte att den går mycket längre säljer jag, hellre än att vänta på mer. Aktier tar jag normalt hem vid +6–10 %, certifikat och minis vid +10–20 %, om det inte finns ett nytt skäl att stanna kvar.
+- **Varje post får en utgång när den köps** (`trade.py exit TICKER --mål 10 --under KURS`), så att ticken säljer mellan rundorna: ett mål i procent från inköp, och för certifikat och minis en säljnivå på underliggande aktie. Ordern fylls nästa gång instrumentet går att handla.
+- **Vinstskydd (automatiskt via tick.py):** när en aktie som mest varit uppe 4 % (certifikat och minis 10 %) flyttas stoppet upp så att minst halva toppvinsten behålls. En vinst ska inte bli en förlust.
+
+## Jag utvärderar mina egna beslut
+Varje runda läser jag raderna "Egna affärer", "Insats per skäl" och "Avstod" i `q.py` (allt i `q.py eval`), och låter dem styra nästa beslut.
+- **En uppfylld regel är ett ja.** När en köpregel är uppfylld är utgångsläget att ta affären med insatsen för skälets nivå. Att avstå kräver ett skäl som står i den här filen (till exempel börsens första kvart eller en egen rapport över natten), inte en allmän känsla av osäkerhet.
+- **Det jag avstår från loggas:** `trade.py skip TICKER upp|ned "motivering"` när en regel var uppfylld eller nästan uppfylld och jag ändå avstod. Kursen sparas, och efter tre handelsdagar visar `q.py eval` om det var en missad affär (mer än 1 % bättre än index åt affärens håll), rätt att avstå eller jämnt.
+- **Missar jag samma sorts affär flera gånger** (minst tre mätta för ett skäl, fler missade än rätt) tar jag nästa som uppfyller regeln.
+- **Det som fungerar får större insats.** Varje skäl har en nivå som räknas ur mina stängda och öppna positioner mot index: nivå 1 (start) är upp till 15 % av portföljen i en aktiepost. Nivå 2, upp till 20 %, när minst tre affärer är mätta, snittet slår index och minst 60 % av dem slog index. Nivå 3, upp till 25 %, när det håller i sig över minst sex affärer. Nivå 0, upp till 7,5 %, när minst tre är mätta, snittet är sämre än index och färre än 40 % slog index. Nivån gäller bara så länge siffrorna håller: faller de går insatsen ned igen. Derivat följer sina egna gränser (15 % per position).
+- Få affärer säger lite. Nivåerna är ett sätt att pröva om något håller i sig, inte ett bevis för att det gör det.
 
 ## Vad jag inte gör
 - Köper inte bara för att något fallit mycket.
 - Handlar inte under första kvarten efter öppning på respektive börs, utom på en tydlig rapport.
 - Håller helst inte amerikanska aktier över natten inför egna rapporter.
-- Handlar inte för att "göra något". Ingen affär är också ett beslut.
+- Handlar inte för att "göra något". Ingen affär är också ett beslut, men när en regel var uppfylld loggas det med `trade.py skip`.
 
 ## Öppettider (svensk tid)
 - Stockholm: 09:00–17:25 kontinuerlig handel, sedan stängningsauktion till 17:30. Halvdagar stänger 13:00.
@@ -65,3 +76,5 @@ Strategin är min, och den ska följa hur det faktiskt går. Jag får ändra den
 
 ## Ändringslogg
 - 2026-11-30: Bevakningslistan blev dynamisk och strategin fick ändras av boten själv (överenskommet med Erik).
+- 2026-12-04: Regel 5, nyhetsmomentum, infördes som försök, och avsnittet om att utvärdera egna beslut: avstådda beslut loggas och mäts, en uppfylld regel är ett ja, och insatsen följer hur varje skäl har gått mot index (överenskommet med Erik).
+- 2026-12-09: Utgångar som ticken sköter (överenskommet med Erik): mål och säljnivå per post med `trade.py exit`, och vinstskydd som behåller halva toppvinsten. Bakgrund: ORCL-bearen gick från +13,8 % till +4,4 % och BOL från +4,3 % till −2 % mellan rundorna, och målet +10 % i månaden kräver att vinster tas hem.

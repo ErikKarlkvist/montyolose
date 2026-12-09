@@ -48,6 +48,19 @@ MAX_POSITIONS = 5
 MAX_BUYS_PER_WEEK = 10
 STOP_LOSS_PCT = 0.04                    # aktier, från inköpspris
 STOP_LOSS_DERIV = 0.20                  # certifikat och minis, från inköpskurs. Optioner har ingen stopp (max förlust = premien)
+# Vinstskydd (bot/exits.py, överenskommet med Erik 2026-12-09): när en post som mest varit uppe så här mycket från
+# inköp flyttas stoppet upp så att minst TRAIL_KEEP av toppvinsten behålls. Före det gäller stoppen ovan.
+TRAIL_START = 0.04                      # aktier
+TRAIL_START_DERIV = 0.10                # certifikat och minis
+TRAIL_KEEP = 0.5
+
+# Insats per skäl efter hur skälet har gått hittills (bot/review.py, `q.py eval`). Andel av portföljen för en ny
+# aktiepost, alltid inom riskreglerna ovan. Nivå 1 är start. Upp när skälet slår index, ned när det inte gör det.
+SIZE_LEVELS = {0: 0.075, 1: 0.15, 2: 0.20, 3: 0.25}
+SIZE_MIN_N = {2: 3, 3: 6}               # mätta positioner som krävs för nivå 2 och 3 (och 3 för att sänkas till 0)
+SIZE_BEAT_UP, SIZE_BEAT_DOWN = 0.6, 0.4 # andel som slog index: minst så för att gå upp, under så för att gå ned
+SKIP_DAYS = 3                           # ett avstått beslut mäts efter så många handelsdagar
+SKIP_EDGE = 0.01                        # mer än så mot index åt rätt håll: missad affär. Åt fel håll: rätt att avstå
 
 # Signaltrösklar som väcker en granskning
 TRIG_REL_MOVE = 0.025                   # rörelse mot marknadens index

@@ -4,7 +4,7 @@ import json
 import re
 from datetime import datetime, timedelta
 
-from bot import cloud, config as C, hours, ledger as L, review
+from bot import cloud, config as C, exits as EX, hours, ledger as L, review
 
 SCRIPTS = [
     ("tick.py", "Var 15:e minut, mån–fre 09–22 via launchd, gör något när Stockholm eller New York är öppen. Hämtar kurser, nyheter och insyn, fyller väntande ordrar, kollar stopp, skriver latest.json. Ingen AI."),
@@ -98,6 +98,7 @@ def main():
     fx = latest.get("fx", {})
     cash, pos = L.state()
     positions = []
+    plans = EX.load()
     for tk, p in pos.items():
         px = prices.get(tk, p["avg_local"])
         val = px * p["qty"] * L.fx_rate(p["currency"], fx)
@@ -105,8 +106,8 @@ def main():
                           "avg": round(p["avg_local"], 2), "last": px, "value": round(val, 2),
                           "pnl": round(val - p["cost_sek"], 2), "pnl_pct": round(val / p["cost_sek"] - 1, 4),
                           "opened": p["opened"],
-                          "stop": None if p["kind"] == "option" else
-                          round(p["avg_local"] * (1 - (C.STOP_LOSS_PCT if p["kind"] == "stock" else C.STOP_LOSS_DERIV)), 2)})
+                          "stop": None if p["kind"] == "option" else round(EX.stop_level(plans.get(tk), p), 2),
+                          "target": (plans.get(tk) or {}).get("target")})
     equity = round(cash + sum(p["value"] for p in positions), 2)
     eq_rows = L.equity_rows()
     month = datetime.now(C.TZ).strftime("%Y-%m")

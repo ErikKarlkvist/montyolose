@@ -1,16 +1,23 @@
-"""Utvärderar mina egna affärer: varje position mot vad index gjorde under samma tid, per verktyg och per skäl.
+"""Utvärderar mina egna beslut: varje position mot vad index gjorde under samma tid, per verktyg och per skäl,
+och varje beslut att avstå (`trade.py skip`) mot vad som hände sedan. Skäl som slår index får större insats (`level`).
 
 En "position" är allt från första köpet tills innehavet är nere på noll (eller fortfarande öppet, då värderat till
 senaste kurs). Resultatet är i kronor efter courtage och växling. Index är OMXS30 för svenska underliggande och
 S&P 500 för amerikanska, avläst ur equity.csv vid närmaste tick. S&P räknas i dollar, så valutan ligger i min siffra
 men inte i indexets. Hävstångsprodukter jämförs mot index utan hävstång: det är avsikten, risken ska löna sig.
 """
+import json
+from datetime import datetime, timedelta
+
 from . import config as C, instruments as I, ledger as L
+
+SKIPS = C.DATA / "skips.json"
 
 KINDS = {"stock": "aktie", "cert": "certifikat", "mini": "mini future", "option": "option"}
 
 # Grov sortering av motiveringen jag själv skrev vid köpet. Första träffen gäller.
 REASONS = [
+    ("nyhetsmomentum", ("nyhetsmomentum",)),        # regel 5 i strategin: märks med ordet i motiveringen
     ("insyn", ("insyn",)),
     ("rapport", ("rapport", "kvartal", "guidance", "prognos")),
     ("analytiker", ("analytiker", "uppgrader", "nedgrader", "riktkurs")),
@@ -89,9 +96,76 @@ def _group(rows, key):
     return sorted(out, key=lambda r: -r["pnl"])
 
 
-def summary(rows):
-    return {"positions": rows, "by_kind": _group(rows, "kind"), "by_why": _group(rows, "why"),
-            "total": _group([{**r, "all": "alla"} for r in rows], "all")[0] if rows else None}
+def level(g) -> int:
+    """Insatsnivå för ett skäl (SIZE_LEVELS): upp när det slagit index tillräckligt ofta, ned när det inte gjort det."""
+    n, alpha = g["measured"], g["alpha"]
+    if alpha is None or n < C.SIZE_MIN_N[2]:
+        return 1
+    share = g["beat"] / n
+    if alpha > 0 and share >= C.SIZE_BEAT_UP:
+        return 3 if n >= C.SIZE_MIN_N[3] else 2
+    return 0 if alpha < 0 and share < C.SIZE_BEAT_DOWN else 1
+
+
+def summary(rows, skips=None):
+    by_why = [{**g, "level": level(g), "size": C.SIZE_LEVELS[level(g)]} for g in _group(rows, "why")]
+    return {"positions": rows, "by_kind": _group(rows, "kind"), "by_why": by_why,
+            "total": _group([{**r, "all": "alla"} for r in rows], "all")[0] if rows else None,
+            "skips": skip_summary(skips or [])}
+
+
+# --- avstådda beslut ------------------------------------------------------------------------------
+
+def load_skips() -> list:
+    try:
+        return json.loads(SKIPS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def daily_closes(tickers, since) -> dict:
+    """Sista loggade kursen per dag och aktie ur signals-tabellen."""
+    from . import store
+    tickers = sorted(set(tickers))
+    if not tickers:
+        return {}
+    with store.connect() as db:
+        rows = db.execute(f"SELECT ticker, ts, last FROM signals WHERE ts >= ? AND ticker IN ({','.join('?' * len(tickers))}) "
+                          "ORDER BY ts", (since, *tickers)).fetchall()
+    out = {}
+    for r in rows:
+        out.setdefault(r[0], {})[r[1][:10]] = float(r[2])
+    return out
+
+
+def skipped(skips, closes, equity_rows):
+    """Vad som hände efter varje beslut att avstå: aktiens rörelse mot index åt det håll affären hade gått,
+    efter SKIP_DAYS handelsdagar (eller så långt det finns kurser). Minst en senare dag krävs."""
+    out = []
+    for s in skips:
+        days = sorted(d for d in closes.get(s["ticker"], {}) if d > s["ts"][:10])
+        if not days or not s.get("price"):
+            continue
+        end = days[min(C.SKIP_DAYS, len(days)) - 1]
+        col = "bench_se" if s["market"] == "SE" else "bench_us"
+        b0, b1 = _bench(equity_rows, col, s["ts"]), _bench(equity_rows, col, end + " 23:59", last=True)
+        if not b0 or not b1:
+            continue
+        move = closes[s["ticker"]][end] / s["price"] - 1
+        edge = s["dir"] * (move - (b1 / b0 - 1))
+        verdict = "missad" if edge > C.SKIP_EDGE else "rätt att avstå" if edge < -C.SKIP_EDGE else "jämnt"
+        out.append({"id": s["id"], "ts": s["ts"], "ticker": s["ticker"], "dir": s["dir"], "why": s["why"], "reason": s["reason"],
+                    "move": round(move, 4), "edge": round(edge, 4), "days": min(C.SKIP_DAYS, len(days)),
+                    "done": len(days) >= C.SKIP_DAYS, "verdict": verdict})
+    return out
+
+
+def skip_summary(rows):
+    def grp(g):
+        return {"n": len(g), "edge": round(sum(r["edge"] for r in g) / len(g), 4),
+                "missed": sum(r["verdict"] == "missad" for r in g), "right": sum(r["verdict"] == "rätt att avstå" for r in g)}
+    by = [{"name": w, **grp([r for r in rows if r["why"] == w])} for w in dict.fromkeys(r["why"] for r in rows)]
+    return {"rows": rows, "by_why": sorted(by, key=lambda g: -g["edge"]), "total": grp(rows) if rows else None}
 
 
 def current(latest: dict):
@@ -103,4 +177,12 @@ def current(latest: dict):
 
 def run(latest: dict):
     marks, fx = current(latest)
-    return summary(positions(L.trades(), L.equity_rows(), marks, fx, I.load()))
+    eq = L.equity_rows()
+    skips = load_skips()
+    since = (datetime.now(C.TZ) - timedelta(days=45)).strftime("%Y-%m-%d")
+    skips = [k for k in skips if k["ts"] >= since]
+    try:
+        measured = skipped(skips, daily_closes([k["ticker"] for k in skips], since), eq)
+    except Exception:
+        measured = []           # databasen svarar inte: affärerna går ändå att visa
+    return summary(positions(L.trades(), eq, marks, fx, I.load()), measured)

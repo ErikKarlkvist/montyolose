@@ -7,7 +7,7 @@ import sys
 from datetime import datetime
 
 from bot import config as C, data as D, edge as E, rotate, store, extras as X, hours, instruments as I, ledger as L, wake
-from bot import cloud, discover, lock, macrocal as MC, optflow as OF
+from bot import cloud, discover, exits as EX, lock, macrocal as MC, optflow as OF
 
 
 
@@ -86,24 +86,37 @@ def _run(force=False):
     _, pos = L.state()
     pending = {(o["ticker"], o["side"]) for o in L.orders() if o["status"] == "väntar"}
     reg = I.load()
+    plans = EX.load()
+    before = json.dumps(plans, sort_keys=True)
+    EX.prune(plans, set(pos) | {t for t, side in pending if side == "KÖP"})
     for tk, p in pos.items():
         px = prices.get(tk)
         if px is None or (tk, "SÄLJ") in pending:
             continue
         spec = reg.get(tk)
-        if spec and spec["kind"] == "option":
-            if I.years_to_expiry(spec) == 0:
-                L.add_order(tk, "SÄLJ", p["qty"], f"Förfall: avräknas till inneboende värde {px:.2f} kr/kontrakt")
-                log(f"FÖRFALL {tk}")
+        is_open = I.tradable(spec, hours.is_open) if spec else p["market"] in open_mkts
+        can_sell = is_open and tk in live
+        plan = EX.touch(plans, tk, p, px if tk in live else None)
+        if spec and spec["kind"] == "option" and I.years_to_expiry(spec) == 0:
+            L.add_order(tk, "SÄLJ", p["qty"], f"Förfall: avräknas till inneboende värde {px:.2f} kr/kontrakt")
+            log(f"FÖRFALL {tk}")
             continue
         if spec and spec.get("knocked") is not None:
             L.add_order(tk, "SÄLJ", p["qty"], "Knock-out: mini future stoppad, restvärde löses in")
             continue
         stop = C.STOP_LOSS_DERIV if spec else C.STOP_LOSS_PCT
-        is_open = I.tradable(spec, hours.is_open) if spec else p["market"] in open_mkts
-        if is_open and tk in live and px <= p["avg_local"] * (1 - stop):
+        if p["kind"] != "option" and can_sell and px <= p["avg_local"] * (1 - stop):
             L.add_order(tk, "SÄLJ", p["qty"], f"Stopp: {px:.2f} under -{stop:.0%} från inköpspris")
             log(f"STOPP utlöst {tk} @ {px:.2f}")
+            continue
+        und = EX.underlying(tk, spec)
+        why = EX.check(plan, p, px, can_sell, und, prices.get(und),
+                       und in live and C.market_of(und) in open_mkts)
+        if why:
+            L.add_order(tk, "SÄLJ", p["qty"], why)
+            log(f"UTGÅNG {tk}: {why}")
+    if json.dumps(plans, sort_keys=True) != before:
+        EX.save(plans)
 
     sig = D.signals(bars, bench_bars)
     news = D.match_news(D.fetch_news())

@@ -47,7 +47,7 @@ Lägg aldrig anslutningssträngen i en fil som committas. Kör aldrig launchd-jo
 .venv/bin/python q.py read <id>             # brödtext för en nyhet, max 4 000 tecken
 .venv/bin/python q.py journal 10            # senaste dagboksraderna
 .venv/bin/python q.py candidates            # aktier utanför listan som sticker ut, per börs (screener + insyn)
-.venv/bin/python q.py eval                  # mina egna affärer mot index, per verktyg och skäl
+.venv/bin/python q.py eval                  # mina egna affärer mot index per verktyg och skäl, insatsnivå per skäl, och avstådda beslut
 .venv/bin/python q.py calendar 14           # tunga makrobesked framåt (! = Fed, KPI, jobbrapport, Riksbanken)
 .venv/bin/python q.py options NVDA          # optionsflödet i USA: put/call, volym mot egen median, ovanliga kontrakt
 .venv/bin/python q.py talk                  # rundans tankar och frågorna till boten med svar
@@ -64,7 +64,9 @@ Lagring: allt som växer (alla aktiers nyckeltal varje tick, alla triggers, nyhe
 .venv/bin/python trade.py mini long|short ^OMX 5 1500 "motivering"  # mini future
 .venv/bin/python trade.py option put|call VOLV-B 310 2026-12 1 "motivering"
 .venv/bin/python trade.py sell <ticker|instrument-id> <antal|all> "motivering"
+.venv/bin/python trade.py exit [TICKER --mål 10 --under 640 --över 700 | TICKER clear]  # utgångar som ticken sköter: mål i % från inköp, säljnivå på underliggande
 .venv/bin/python trade.py note "dagboksrad"
+.venv/bin/python trade.py skip CRM ned "motivering"                  # avstod från en affär (upp|ned): mäts efter 3 handelsdagar i q.py eval
 .venv/bin/python trade.py watch                                    # bevakningslistan (start 30 SE + 20 US, max 80)
 .venv/bin/python trade.py watch add|drop TICKER ["sökord"] "motivering"  # boten bygger själv listan, se STRATEGY.md
 .venv/bin/python trade.py bot "status" "plan" "fx|meme" ...              # 3–5 repliker: status och strategi, högst ett meme
@@ -138,13 +140,14 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 | `bot/store.py` | SQLite-lagret: signals, events, news, insider, macro |
 | `bot/rotate.py` | Månadsrotation av dagbok och loggar |
 | `bot/edge.py` | Historiklogg, makro, analytikerändringar, Wikipedia-uppmärksamhet |
-| `bot/review.py` | Egna affärer mot index under samma tid, per verktyg och skäl (`q.py eval`) |
+| `bot/review.py` | Egna beslut utvärderade (`q.py eval`): affärer mot index under samma tid per verktyg och skäl, avstådda beslut (`trade.py skip`, `data/skips.json`) mot vad som hände sedan, och insatsnivå per skäl (`SIZE_LEVELS` i `bot/config.py`: 7,5, 15, 20 eller 25 % efter hur skälet gått mot index) |
 | `bot/macrocal.py` | Ekonomisk kalender från Yahoo, två gånger per dag (`data/econ.json`). `trade.py` varnar för hävstång dygnet före ett tungt besked |
 | `bot/optflow.py` | Optionsflöde för USA-bolagen, en gång i timmen (`data/optflow.json`, dagssummor i databasen). Triggertypen `optioner` |
 | `bot/instruments.py` | Simulering av certifikat, mini futures och optioner, och Avanza-texter |
 | `bot/ledger.py` | Bokföring i SEK med courtage och växlingsavgift |
 | `bot/wake.py` | Extra beslutsrunda vid stark trigger, och frågeläget för `trade.py ask`. Startar den inte (t.ex. ej inloggad) varnar `q.py` och kvoten räknas inte av |
 | `bot/cloud.py` | Molnläge: Postgres i stället för SQLite och CSV, filerna i tabellen `docs`, lås i databasen. `init`, `migrate`, `status` |
+| `bot/exits.py` | Utgångar mellan rundorna (`data/exits.json`): vinstskydd som flyttar upp stoppet när en post varit uppe 4 % (derivat 10 %) och behåller halva toppvinsten (`TRAIL_*` i `bot/config.py`), mål per post och villkorad försäljning på underliggande nivå (`trade.py exit`). Säljskälen börjar med Vinstskydd, Mål eller Villkor |
 | `bot/lock.py` | Lås så att två tickar eller en tick och `trade.py` aldrig skriver order samtidigt |
 | `data/` | `yolobot.db`, `trades.csv`, `orders.csv`, `equity.csv`, `journal.md` (innevarande månad), `latest.json`, cachefiler |
 | `data/STRATEGY.md`, `data/FEATURE_REQUESTS.md` | Gällande strategi och önskelista. Botens eget tillstånd: synkas som dagboken (i molnläge i Supabase), inte i git. Kör ett skript (t.ex. `q.py`) före läsning så att kopian är färsk, och ett efter en ändring så att den skickas. Startversionerna ligger i `seed/` |

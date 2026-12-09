@@ -7,8 +7,14 @@
   python trade.py option put|call ^OMX 3200 2026-12 1 "motivering"    option, lösenpris, förfallomånad, kontrakt
   python trade.py sell <ticker eller instrument-id> <antal|all> "motivering"
   python trade.py cancel <order-id>
+  python trade.py exit                                                utgångar som ticken sköter: stopp, vinstskydd, mål, villkor
+  python trade.py exit TICKER [--mål 10] [--under 640] [--över 700]   sälj allt vid +10 % från inköp, eller när underliggande
+                                                                      aktie bryter nivån (fylls när instrumentet går att handla)
+  python trade.py exit TICKER clear                                   tar bort mål och villkor (stopp och vinstskydd gäller alltid)
   python trade.py status
   python trade.py note "rad till dagboken"
+  python trade.py skip TICKER upp|ned "motivering"                    jag avstod från en affär som reglerna nästan eller helt
+                                                                      tillät. Mäts efter tre handelsdagar i `q.py eval`
   python trade.py watch                                               bevakningslistan och senaste ändringar
   python trade.py watch add TICKER "sökord,sökord" "motivering"       börja bevaka (likviditet och storlek kontrolleras)
   python trade.py watch drop TICKER "motivering"                      sluta bevaka (inte om den ägs)
@@ -31,7 +37,7 @@ from urllib.parse import urlsplit
 
 from contextlib import nullcontext
 
-from bot import config as C, hours, instruments as I, ledger as L, lock, rotate, store, watchlist as W
+from bot import config as C, exits as EX, hours, instruments as I, ledger as L, lock, review, rotate, store, watchlist as W
 
 JOURNAL = C.DATA / "journal.md"
 
@@ -179,6 +185,33 @@ def note(text):
     rotate.journal()                     # förra månadens dagbok flyttas till data/journal/ÅÅÅÅ-MM.md
     with JOURNAL.open("a", encoding="utf-8") as f:
         f.write(f"\n**{datetime.now(C.TZ):%Y-%m-%d %H:%M}** {text}\n")
+
+
+SKIP_DIRS = {"upp": 1, "long": 1, "bull": 1, "köp": 1, "ned": -1, "short": -1, "bear": -1}
+SKIP_KEEP = 400
+
+
+def skip(tk, direction, reason):
+    """Loggar ett beslut att avstå (data/skips.json) med kursen just nu, så att `q.py eval` kan visa om det var rätt.
+    `upp`: jag hade köpt eller gått lång. `ned`: jag hade tagit en bear, mini short eller put. En rad per aktie,
+    håll och dag: första beslutet gäller."""
+    d = SKIP_DIRS.get(direction.lower())
+    if d is None:
+        sys.exit('Använd: trade.py skip TICKER upp|ned "motivering"')
+    tk = resolve_underlying(tk)
+    prices, _ = latest()
+    if tk not in prices:
+        sys.exit(f"Nej: ingen kurs för {tk} i senaste tick")
+    rows = review.load_skips()
+    ts = datetime.now(C.TZ).strftime("%Y-%m-%d %H:%M")
+    if any(r["ticker"] == tk and r["dir"] == d and r["ts"][:10] == ts[:10] for r in rows):
+        print(f"skips.json: {tk} {direction} är redan loggad idag, första beslutet gäller")
+        return
+    rows.append({"id": max((r["id"] for r in rows), default=0) + 1, "ts": ts, "ticker": tk, "dir": d, "price": prices[tk],
+                 "market": C.market_of(tk), "why": review.reason_class(reason), "reason": reason[:300]})
+    C.DATA.mkdir(exist_ok=True)
+    review.SKIPS.write_text(json.dumps(rows[-SKIP_KEEP:], ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"skips.json: avstod {tk} {'upp' if d > 0 else 'ned'} vid {prices[tk]:.2f} [{review.reason_class(reason)}]")
 
 
 BOT = C.DATA / "bot.json"
@@ -376,6 +409,69 @@ def sell(tk, qty, reason):
     print(f"Order {o['id']} lagd: SÄLJ {qty} {tk}, fylls vid nästa tick")
 
 
+EXIT_FLAGS = {"--mål": "target", "--mal": "target", "--under": "under", "--över": "over", "--over": "over"}
+
+
+def exit_name(tk, names):
+    """RUSTA, rusta.st eller bull-meta-x2-1 -> namnet som innehavet eller det väntande köpet har."""
+    up = tk.upper()
+    for cand in (tk, up, up + ".ST"):
+        if cand in names:
+            return cand
+    sys.exit(f"Nej: {tk} varken ägs eller väntar på köp ({', '.join(sorted(names)) or 'inga innehav'})")
+
+
+def exit_plan(args):
+    """Mål och villkor per innehav (data/exits.json). Ticken säljer allt när ett av dem slår in."""
+    cash, pos = L.state()
+    prices, fx = latest()
+    reg = I.load()
+    plans = EX.load()
+    waiting = {o["ticker"] for o in L.orders() if o["status"] == "väntar" and o["side"] == "KÖP"}
+    if not args:
+        for tk, p in pos.items():
+            und = EX.underlying(tk, reg.get(tk))
+            print(f"  {tk:16} {EX.describe(plans.get(tk), p, und) or 'inget stopp (option)'}")
+        for tk in sorted(waiting - set(pos)):
+            print(f"  {tk:16} väntar på köp")
+        if not pos and not waiting:
+            print("Inga innehav.")
+        return
+    tk = exit_name(args[0], set(pos) | waiting)
+    plan = plans.setdefault(tk, {})
+    if args[1:] == ["clear"]:
+        for k in EX.KEYS:
+            plan.pop(k, None)
+        EX.save(plans)
+        print(f"exits.json: {tk} har inga mål eller villkor kvar. Stopp och vinstskydd gäller som vanligt.")
+        return
+    und = EX.underlying(tk, reg.get(tk))
+    und_px = prices.get(und)
+    rest = args[1:]
+    if not rest or len(rest) % 2:
+        sys.exit("Använd: trade.py exit TICKER [--mål PROCENT] [--under KURS] [--över KURS] | clear")
+    for flag, raw in zip(rest[::2], rest[1::2]):
+        key = EXIT_FLAGS.get(flag.lower())
+        try:
+            val = float(raw.replace(",", ".").rstrip("%"))
+        except ValueError:
+            val = None
+        if key is None or val is None or val <= 0:
+            sys.exit(f"Nej: förstår inte {flag} {raw}")
+        if key == "target":
+            if val > 300:
+                sys.exit("Nej: mål anges i procent från inköp, t.ex. --mål 10")
+            val = round(val / 100, 4)
+        elif und_px is None:
+            sys.exit(f"Nej: ingen kurs för {und} i senaste tick")
+        elif (key == "under" and val >= und_px) or (key == "over" and val <= und_px):
+            sys.exit(f"Nej: {und} står i {und_px:.2f}, så nivån {val:g} skulle sälja direkt. Använd trade.py sell.")
+        plan[key] = val
+    EX.save(plans)
+    shown = EX.describe(plan, pos[tk], und) if tk in pos else ", ".join(f"{k} {plan[k]:g}" for k in EX.KEYS if k in plan)
+    print(f"exits.json: {tk}: {shown}")
+
+
 def cancel(oid):
     rows = L.orders()
     for o in rows:
@@ -432,9 +528,11 @@ def status():
     print(f"Kassa: {cash:.2f} kr   Värde: {cash + L.value(pos, prices, fx):.2f} kr   USD/SEK {fx.get('USD', '?')}")
     for m in C.MARKETS:
         print(f"  {C.MARKETS[m]['name']}: {hours.status(m)} ({hours.hours_today(m)} svensk tid)")
+    plans, reg = EX.load(), I.load()
     for tk, p in pos.items():
         px = prices.get(tk, p["avg_local"])
-        print(f"  {tk:16} {p['kind']:6} {p['qty']:>5} st  inköp {p['avg_local']:.2f} {p['currency']}  nu {px:.2f}  {px / p['avg_local'] - 1:+.2%}")
+        print(f"  {tk:16} {p['kind']:6} {p['qty']:>5} st  inköp {p['avg_local']:.2f} {p['currency']}  nu {px:.2f}  {px / p['avg_local'] - 1:+.2%}"
+              f"  {EX.describe(plans.get(tk), p, EX.underlying(tk, reg.get(tk)))}")
     for o in L.orders():
         if o["status"] == "väntar":
             print(f"  väntar {o['id']} {o['side']} {o['qty']} {o['ticker']}")
@@ -447,7 +545,7 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     cmd = a[0]
     # order får inte läggas mitt i en tick som fyller och skriver om orders.csv
-    with lock.held() if cmd in ("buy", "cert", "mini", "option", "sell", "cancel") else nullcontext():
+    with lock.held() if cmd in ("buy", "cert", "mini", "option", "sell", "cancel", "exit") else nullcontext():
         if cmd == "buy":
             buy(a[1], int(a[2]), a[3])
         elif cmd == "cert":
@@ -460,8 +558,12 @@ if __name__ == "__main__":
             sell(a[1], a[2], a[3])
         elif cmd == "cancel":
             cancel(a[1])
+        elif cmd == "exit":
+            exit_plan(a[1:])
         elif cmd == "note":
             note(a[1])
+        elif cmd == "skip":
+            skip(a[1], a[2], a[3])
         elif cmd == "bot":
             bot(a[1:])
         elif cmd == "tips":
@@ -474,5 +576,7 @@ if __name__ == "__main__":
             answer(a[1], a[2])
         elif cmd == "watch":
             watch(a[1:])
-        else:
+        elif cmd == "status":
             status()
+        else:
+            sys.exit(f"Okänt kommando: {cmd}. Kör trade.py utan argument för hjälp.")

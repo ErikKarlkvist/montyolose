@@ -23,7 +23,7 @@ import sqlite3
 import sys
 from datetime import datetime, timedelta
 
-from bot import cloud, config as C, hours, instruments as I, ledger as L, macrocal as MC, optflow as OF, review, store, wake
+from bot import cloud, config as C, exits as EX, hours, instruments as I, ledger as L, macrocal as MC, optflow as OF, review, store, wake
 
 MAX_TEXT = 4000
 
@@ -95,9 +95,14 @@ def brief():
         out.append(f"VARNING: extra rundor startar inte ({werr['ts']}): {cut(werr['msg'], 90)}")
     out.append(f"Portfölj {eq:,.0f} kr ({pct(eq / C.START_CASH - 1, 2)}) · kassa {cash:,.0f} · månad {eq - m_start:+,.0f} av 1 000 kr"
                f" · OMXS30 {pct(bench_ret('bench_se', 'SE'), 2)} · S&P {pct(bench_ret('bench_us', 'US'), 2)}".replace(",", " "))
+    plans, reg = EX.load(), I.load()
     for t, p in pos.items():
         px = prices.get(t, p["avg_local"])
-        out.append(f"  innehav {short(t)} [{p['kind']}] {p['qty']} st inköp {p['avg_local']:.2f} nu {px:.2f} ({pct(px / p['avg_local'] - 1)})")
+        ex = EX.describe(plans.get(t), p, EX.underlying(t, reg.get(t)))
+        top = (plans.get(t) or {}).get("peak")
+        ex += f" · topp {pct(top / p['avg_local'] - 1)}" if top and top > max(px, p["avg_local"]) else ""
+        out.append(f"  innehav {short(t)} [{p['kind']}] {p['qty']} st inköp {p['avg_local']:.2f} nu {px:.2f} ({pct(px / p['avg_local'] - 1)})"
+                   + (f" · {ex}" if ex else ""))
     for o in L.orders():
         if o["status"] == "väntar":
             out.append(f"  väntar {o['id']} {o['side']} {short(o['ticker'])} {o['amount'] or o['qty']} · {cut(o['reason'], 60)}")
@@ -135,6 +140,14 @@ def brief():
         t = rv["total"]
         out.append(f"Egna affärer (q.py eval): {t['n']} positioner, " + f"{t['pnl']:+,.0f} kr".replace(",", " ")
                    + (f", i snitt {pct(t['alpha'], 2)} mot index, {t['beat']} av {t['measured']} slog index" if t["alpha"] is not None else ""))
+    lv = [g for g in rv["by_why"] if g["level"] != 1]
+    if lv:
+        out.append("Insats per skäl (q.py eval): " + " · ".join(f"{g['name']} nivå {g['level']}, upp till {g['size']:.0%}" for g in lv)
+                   + f" · övriga nivå 1, {C.SIZE_LEVELS[1]:.0%}")
+    sk = rv["skips"]["total"]
+    if sk:
+        out.append(f"Avstod (q.py eval): {sk['n']} mätta, {sk['missed']} missade affärer, {sk['right']} rätt att avstå, "
+                   f"i snitt {pct(sk['edge'], 2)} mot index åt affärens håll")
     att = [f"{short(t)} {v['ratio']}x" for t, v in d.get("attention", {}).items() if v["ratio"] >= 2]
     if att:
         out.append("Wikipedia-uppmärksamhet: " + " · ".join(att))
@@ -279,10 +292,11 @@ def journal(n=5):
 
 
 def evaluate():
-    """Mina egna affärer mot index, per position, verktyg och skäl."""
+    """Mina egna affärer mot index, per position, verktyg och skäl, och besluten att avstå."""
     rv = review.run(latest())
     if not rv["positions"]:
         print("Inga affärer än.")
+        skips(rv)
         return
     print("Positioner (resultat efter avgifter, index under samma tid):")
     for r in rv["positions"]:
@@ -292,8 +306,25 @@ def evaluate():
     for title, key in (("Per verktyg", "by_kind"), ("Per skäl (grovt, ur min egen motivering)", "by_why")):
         print(title + ":")
         for g in rv[key]:
-            print(f"  {g['name']:18} {g['n']} st  {g['pnl']:+8.0f} kr  alfa i snitt {pct(g['alpha'], 2):>8}  slog index {g['beat']} av {g['measured']}")
+            lvl = f"  nivå {g['level']}: insats upp till {g['size']:.0%}" if "level" in g else ""
+            print(f"  {g['name']:18} {g['n']} st  {g['pnl']:+8.0f} kr  alfa i snitt {pct(g['alpha'], 2):>8}  slog index {g['beat']} av {g['measured']}{lvl}")
     print("Få affärer säger lite. S&P 500 räknas i dollar, mina siffror i kronor.")
+    skips(rv)
+
+
+def skips(rv):
+    """Beslut att avstå (trade.py skip) och vad som hände sedan, åt det håll affären hade gått."""
+    sk = rv["skips"]
+    if not sk["rows"]:
+        print("Avstådda beslut: inga mätta än (trade.py skip, mäts från dagen efter).")
+        return
+    print(f"Avstådda beslut (mot index åt affärens håll efter {C.SKIP_DAYS} handelsdagar, * = pågår):")
+    for r in sk["rows"][-12:]:
+        print(f"  {r['ts'][:10]} {short(r['ticker'])[:10]:10} {'upp' if r['dir'] > 0 else 'ned':3} {pct(r['edge'], 2):>8}"
+              f"{' ' if r['done'] else '*'} {r['verdict']:14} [{r['why']}] {cut(r['reason'], 60)}")
+    print("Per skäl:")
+    for g in sk["by_why"]:
+        print(f"  {g['name']:18} {g['n']} st  i snitt {pct(g['edge'], 2):>8}  missade {g['missed']}, rätt att avstå {g['right']}")
 
 
 def calendar(days=14):
