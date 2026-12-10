@@ -62,6 +62,7 @@ SIZE_BEAT_UP, SIZE_BEAT_DOWN = 0.6, 0.4 # andel som slog index: minst så för a
 SKIP_DAYS = 3                           # ett avstått beslut mäts efter så många handelsdagar
 SKIP_EDGE = 0.01                        # mer än så mot index åt rätt håll: missad affär. Åt fel håll: rätt att avstå
 LATE_TAKEN = 0.7                        # q.py eval: ett köp när minst så stor del av dagens rörelse redan skett räknas som sent
+FILL_ROW_MIN = 5                        # q.py eval: underliggandes rad för en fyllning får ligga så här många minuter efter den
 
 # Signaltrösklar som väcker en granskning
 TRIG_REL_MOVE = 0.025                   # rörelse mot marknadens index

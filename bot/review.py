@@ -218,50 +218,105 @@ def underlying(ticker, reg):
     return spec["underlying"], -1 if spec.get("direction") in ("BEAR", "SHORT") else 1
 
 
+POST_CLOSE_MIN = 30     # tickar så här länge efter stängning räknas med: Yahoo ger stängningskursen ca 15–20 min sent
+CLOSE_FIX_TOL = 0.02    # nästa dags gårdagsstängning ersätter dagens sista kurs bara om de ligger så här nära
+LIVE_PREV_TOL = 0.003   # en rad vars egen gårdagsstängning avviker mer än så från dagens bär förra sessionens kurs
+
+
+def _dt(ts):
+    return datetime.strptime(ts[:16], "%Y-%m-%d %H:%M").replace(tzinfo=C.TZ)
+
+
+def _in_session(mkt, ts):
+    """Raden är loggad medan börsen var öppen (eller strax efter stängning). Synken 08:45 och tickarna före öppning
+    sparar förra sessionens kurs och dagsförändring med dagens datum, och de raderna ska inte räknas."""
+    t = _dt(ts)
+    return hours.is_open(mkt, t) or hours.is_open(mkt, t - timedelta(minutes=POST_CLOSE_MIN))
+
+
+def live_rows(rows, mkt):
+    """Dagens levande rader: under börsens öppettid, och med samma gårdagsstängning som dagens sista rad
+    (Yahoo kan ge förra sessionens kurs några minuter in i handeln). `rows` är en dags rader i tidsordning."""
+    rows = [r for r in rows if r[1] and r[2] is not None and r[2] > -1 and _in_session(mkt, r[0])]
+    if not rows:
+        return []
+    prev = rows[-1][1] / (1 + rows[-1][2])
+    return [r for r in rows if abs(r[1] / (1 + r[2]) / prev - 1) <= LIVE_PREV_TOL]
+
+
 def _minutes(a, b):
-    f = "%Y-%m-%d %H:%M"
-    return round((datetime.strptime(b[:16], f) - datetime.strptime(a[:16], f)).total_seconds() / 60)
+    return round((_dt(b) - _dt(a)).total_seconds() / 60)
 
 
 def entry_timing(buys, reg, sig, ev):
     """En rad per köp: hur stor del av dagens rörelse som redan skett, gapet vid öppning, tid och rörelse sedan
     dagens första trigger, och vad som hände efter köpet (till stängning och efter SKIP_DAYS handelsdagar).
-    `sig` är {underliggande: [(ts, last, chg, trend5), ...]} och `ev` {underliggande: [(ts, price), ...]}, sorterade."""
+    `sig` är {underliggande: [(ts, last, chg, trend5), ...]} och `ev` {underliggande: [(ts, price), ...]}, sorterade.
+    Ett köp utan levande kurva för dagen (t.ex. derivat på index, som inte loggas i signals) får `missing`."""
     out = []
     for t in buys:
         und, d = underlying(t["ticker"], reg)
         day, ts = t["ts"][:10], t["ts"][:16]
-        rows = [r for r in sig.get(und, []) if r[0][:10] == day and r[1] and r[2] is not None and r[2] > -1]
+        mkt = C.market_of(und)
+        why = reason_class(t.get("reason", ""))
+        rows = live_rows([r for r in sig.get(und, []) if r[0][:10] == day], mkt)
         if not rows:
+            out.append({"ts": t["ts"], "ticker": t["ticker"], "underlying": und, "why": why, "missing": True})
             continue
-        prev = rows[0][1] / (1 + rows[0][2])                         # gårdagens stängning ur dagsförändringen
-        before = [r for r in rows if r[0][:16] <= ts]
-        at = before[-1] if before else rows[0]
+        prev = rows[-1][1] / (1 + rows[-1][2])                      # gårdagens stängning ur dagens sista rad
+        # Fyllningen får sin tid före ticken loggar signalerna, så samma ticks rad kan ha en minut senare ts.
+        # Ta därför sista raden fram till några minuter efter köpet, och annars dagens första.
+        near = [r for r in rows if _dt(r[0]) <= _dt(ts) + timedelta(minutes=C.FILL_ROW_MIN)]
+        at = near[-1] if near else rows[0]
         # aktier mäts på fyllnadskursen, derivat på underliggande vid fyllnadsticken
         px = float(t["price"]) if und == t["ticker"] else at[1]
         move = d * (px / prev - 1)
         best = max([move] + [d * (r[1] / prev - 1) for r in rows])
         gap = d * (rows[0][1] / prev - 1)
-        close = rows[-1][1]
-        mkt = C.market_of(und)
         later = {}
         for r in sig.get(und, []):
-            if r[0][:10] > day and r[1] and hours.is_trading_day(mkt, date.fromisoformat(r[0][:10])):
-                later[r[0][:10]] = r[1]                              # sista kursen per handelsdag
+            dd = r[0][:10]
+            if dd > day and hours.is_trading_day(mkt, date.fromisoformat(dd)):
+                later.setdefault(dd, []).append(r)
+        # Sista levande kursen per handelsdag efter köpet. En dag räknas när den har en levande rad minst en halvtimme
+        # in i handeln, så att en pågående dag med bara förra sessionens kurs (synken, första tickarna) inte räknas.
+        # Ticken slutar innan Yahoo har gett USA:s stängningskurs, så nästa dags gårdagsstängning ersätter dagens
+        # sista kurs när de ligger nära varandra (Yahoo justerar ibland gårdagen, då behålls den sista kursen).
+        closes, first_prev = {}, {}
+        for dd in sorted(later):
+            lv = live_rows(later[dd], mkt)
+            if any(hours.is_open(mkt, _dt(r[0]) - timedelta(minutes=30)) for r in lv):
+                closes[dd] = lv[-1][1]
+                first_prev[dd] = lv[-1][1] / (1 + lv[-1][2])
+        seq = [day] + sorted(closes)
+        last_px = {day: rows[-1][1], **closes}
+        for a_, b_ in zip(seq, seq[1:]):
+            if abs(first_prev[b_] / last_px[a_] - 1) <= CLOSE_FIX_TOL:
+                last_px[a_] = first_prev[b_]
+        day_close = last_px[day]
+        closes = {dd: last_px[dd] for dd in closes}
         after_n = None
-        if later:
-            days = sorted(later)
-            after_n = d * (later[days[min(C.SKIP_DAYS, len(days)) - 1]] / px - 1)
+        if closes:
+            days = sorted(closes)
+            after_n = d * (closes[days[min(C.SKIP_DAYS, len(days)) - 1]] / px - 1)
+        # Dagens första trigger före köpet. En trigger före öppning (synken 08:45, förhandel) räknas från öppningen:
+        # tiden är den i öppen handel, och rörelsen den sedan första levande kursen.
         first = next((e for e in ev.get(und, []) if e[0][:10] == day and e[0][:16] <= ts), None)
-        out.append({"ts": t["ts"], "ticker": t["ticker"], "underlying": und, "dir": d, "why": reason_class(t.get("reason", "")),
+        lag = since = None
+        pre = False
+        if first:
+            pre = first[0][:16] < rows[0][0][:16]
+            start, ref = (rows[0][0], rows[0][1]) if pre else (first[0], first[1])
+            lag = max(0, _minutes(start, ts))
+            since = round(d * (px / ref - 1), 4) if ref else None
+        out.append({"ts": t["ts"], "ticker": t["ticker"], "underlying": und, "dir": d, "why": why,
                     "move": round(move, 4), "best": round(best, 4), "gap": round(gap, 4),
                     "taken": round(move / best, 2) if best > 0 else None,
-                    "after_close": round(d * (close / px - 1), 4),
+                    "after_close": round(d * (day_close / px - 1), 4),
                     "after_n": None if after_n is None else round(after_n, 4),
-                    "after_days": min(C.SKIP_DAYS, len(later)) if later else 0,
+                    "after_days": min(C.SKIP_DAYS, len(closes)),
                     "trend5": None if at[3] is None else round(d * at[3], 4),
-                    "lag_min": _minutes(first[0], ts) if first else None,
-                    "since_trigger": round(d * (px / first[1] - 1), 4) if first and first[1] else None})
+                    "lag_min": lag, "since_trigger": since, "trigger_pre_open": pre})
     return out
 
 
@@ -274,8 +329,11 @@ def timing_summary(rows):
         return {"n": len(g), "taken": avg(g, "taken"), "gap": avg(g, "gap"), "move": avg(g, "move"),
                 "after_close": avg(g, "after_close"), "after_n": avg(g, "after_n"), "lag_min": avg(g, "lag_min"),
                 "late": sum(1 for r in g if r["taken"] is not None and r["taken"] >= C.LATE_TAKEN)}
+    missing = [r for r in rows if r.get("missing")]
+    rows = [r for r in rows if not r.get("missing")]
     by = [{"name": w, **grp([r for r in rows if r["why"] == w])} for w in dict.fromkeys(r["why"] for r in rows)]
-    return {"rows": rows, "by_why": sorted(by, key=lambda g: -(g["taken"] or 0)), "total": grp(rows) if rows else None}
+    return {"rows": rows, "by_why": sorted(by, key=lambda g: -(g["taken"] or 0)), "total": grp(rows) if rows else None,
+            "missing": missing}
 
 
 def timing_data(buys, reg):
@@ -302,10 +360,8 @@ def timing_data(buys, reg):
                                              None if r[3] is None else float(r[3]), None if r[4] is None else float(r[4])))
         for r in db.execute(f"SELECT ticker, ts, price FROM events WHERE {where} ORDER BY ts", tuple(args)).fetchall():
             ev.setdefault(r[0], []).append((r[1], None if r[2] is None else float(r[2])))
-    for v in sig.values():
-        v.sort()
-    for v in ev.values():
-        v.sort()
+    for v in list(sig.values()) + list(ev.values()):
+        v.sort(key=lambda r: r[0])          # bara på tiden: två händelser i samma tick kan ha pris None
     return sig, ev
 
 

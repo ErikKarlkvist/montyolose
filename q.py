@@ -375,26 +375,27 @@ def late():
     except Exception as e:                                      # databasen svarar inte: resten av eval går ändå
         print(f"Hur sent kom jag in: kunde inte läsa kurvorna ({cut(str(e), 80)}).")
         return
-    if not tm["rows"]:
+    if tm["rows"]:
+        print(f"Hur sent kom jag in (åt affärens håll; taget = del av dagens bästa rörelse vid köpet, sent från {C.LATE_TAKEN:.0%}; "
+              "trigger = tid i öppen handel sedan dagens första, * = före öppning):")
+        for r in tm["rows"][-10:]:
+            taken = "–" if r["taken"] is None else f"{r['taken']:.0%}"
+            trig = (f"{r['lag_min']} min{'*' if r['trigger_pre_open'] else ''} {pct(r['since_trigger'], 1)}"
+                    if r["lag_min"] is not None else "ingen")
+            print(f"  {r['ts'][5:16]} {short(r['ticker'])[:16]:16} [{r['why']}] gap {pct(r['gap'], 1)} köp {pct(r['move'], 1)} "
+                  f"av {pct(r['best'], 1)} = {taken} · trigger {trig} · stängn {pct(r['after_close'], 1)}"
+                  + (f" · +{r['after_days']}d {pct(r['after_n'], 1)}" if r["after_n"] is not None else ""))
+        print("  Per skäl:")
+        for g in tm["by_why"] + [{"name": "alla", **tm["total"]}]:
+            taken = "–" if g["taken"] is None else f"{g['taken']:.0%}"
+            lag = "–" if g["lag_min"] is None else f"{g['lag_min']:.0f} min"
+            print(f"  {g['name']:16} {g['n']} köp, taget {taken} ({g['late']} sena), gap {pct(g['gap'], 1)}, trigger {lag}, "
+                  f"stängn {pct(g['after_close'], 1)}, +{C.SKIP_DAYS}d {pct(g['after_n'], 1)}")
+    else:
         print("Hur sent kom jag in: inga köp med kurva att mäta.")
-        return
-    print("Hur sent kom jag in (underliggande samma dag, åt affärens håll; taget = andel av dagens bästa rörelse "
-          f"som skett vid köpet, efter{C.SKIP_DAYS} = {C.SKIP_DAYS} handelsdagar senare):")
-    for r in tm["rows"][-15:]:
-        taken = "  –  " if r["taken"] is None else f"{r['taken']:5.0%}"
-        trig = f"{r['lag_min']:4d} min, {pct(r['since_trigger'], 1):>7} sedan första trigger" if r["lag_min"] is not None else "ingen trigger före köpet"
-        print(f"  {r['ts'][:16]} {short(r['ticker'])[:18]:18} [{r['why']}] gap {pct(r['gap'], 1):>7} · vid köpet {pct(r['move'], 1):>7} "
-              f"av bästa {pct(r['best'], 1):>7} = {taken} · {trig} · till stängning {pct(r['after_close'], 1):>7}"
-              + (f" · efter{r['after_days']} {pct(r['after_n'], 1):>7}" if r["after_n"] is not None else "")
-              + (f" · 5 dagar före {pct(r['trend5'], 1)}" if r["trend5"] is not None else ""))
-    print("Per skäl:")
-    for g in tm["by_why"] + [{"name": "alla", **tm["total"]}]:
-        taken = "–" if g["taken"] is None else f"{g['taken']:.0%}"
-        lag = "–" if g["lag_min"] is None else f"{g['lag_min']:.0f} min"
-        print(f"  {g['name']:18} {g['n']} köp  taget {taken:>5} (sent {g['late']})  gap {pct(g['gap'], 1):>7}  "
-              f"efter första trigger {lag:>8}  till stängning {pct(g['after_close'], 1):>7}  efter{C.SKIP_DAYS} {pct(g['after_n'], 1):>7}")
-    print(f"Sent = minst {C.LATE_TAKEN:.0%} av dagens rörelse redan skedd. Kurvan har en punkt per tick (ca 15 min), "
-          "och dagens bästa punkt är känd först i efterhand.")
+    if tm["missing"]:
+        print(f"  Utan kurva ({len(tm['missing'])} köp, t.ex. derivat på index, som inte loggas per tick): "
+              + ", ".join(f"{short(r['ticker'])} {r['ts'][5:10]}" for r in tm["missing"][-6:]))
 
 
 def skips(rv):
