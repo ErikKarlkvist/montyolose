@@ -1,0 +1,31 @@
+# Ändringslogg
+
+Ändringar i koden, reglerna och körningen, och varför de gjordes. Nyaste överst. Varje ändring som pushas till main får en rad här i samma commit eller PR.
+
+Det här är projektets logg. Botens egna ändringar av strategin står i ändringsloggen i `data/STRATEGY.md`, och vad den gjort varje runda står i dagboken (`q.py journal`).
+
+## 2026-12-10
+- **Prompten till beslutsrundan läses ur repot.** Den schemalagda uppgiften "stockbot beslutsrunda" säger bara åt rundan att följa `docs/molnrunda.md`. Varför: förut låg en kopia av prompten i uppgiften, och den måste bytas för hand varje gång filen ändrades.
+- **Den här ändringsloggen.** Varför: ändringarna stod bara i commitmeddelanden och dagboken, och skälen var svåra att hitta i efterhand.
+- **Synken före öppning 08:45 svensk tid året runt** (`436e75f`). pg_cron räknar i UTC, och `stockbot-sync` stod på 06:45 UTC, alltså 07:45 svensk vintertid. Nu går den både 06:45 och 07:45 UTC. Måste också läggas in i Supabase (migrationen `20261210000000_sync_tid.sql`).
+- **Veckoreflektion i molnrundan** (`84afa2a`): veckans sista runda tänker om, letar efter var den kom in för sent och skriver hypoteser i `data/REFLECTION.md`. Strategin ändras i första hand där i stället för högst en gång per vecka. Varför: boten reagerade på det som redan hänt, och strategin ändrades för sällan för att lära av det.
+- **Kodsvep** (`24afc9f`): riskreglerna räknar med väntande order, rättelser i insynsdata och optionsförfall, och en panel som tål data som saknas.
+- **Max 5 innehav borttaget, max köp per vecka 20** (`6c6e658`, överenskommet med Erik). Varför: taket stoppade SentinelOne 4/12 trots att regel 5 var uppfylld.
+- **Städad insynsdata och nyhetsmatchning** (`6c6e658`): insyn räknas om till SEK och märks "osäker", "program" eller kluster. Volvo Cars spärras för VOLV-B, och konkurrentnyheter blir aldrig starka. Varför: SKF Vertevo gav triggers på SKF-B, och en Nio-nyhet blev stark trigger på TSLA.
+- **Fem dagar mot index i översikten och paritet på mini futures** (`6c6e658`). Varför: köpregel 3 krävde en extra uppslagning per aktie, och minis kostade ca 1 400 kr per enhet.
+
+## 2026-12-09
+- **Rundans verktyg** (`a300c82`): rubriker för kandidater, dagens kurva per kvart med VWAP, förhandelskurs i USA och skälet som tagg först i varje köp. Varför: insatsnivåerna räknades på felmärkta affärer, och TSLA-gapet 7/12 syntes inte före öppning.
+- **Utgångar som ticken sköter** (`29e7f6c`): vinstskydd, mål och villkorad försäljning mellan rundorna, och avstådda beslut som mäts (`trade.py skip`). Varför: ORCL-bearen gick från +13,8 % till +4,4 % mellan två rundor.
+
+## 2026-12-04
+- **Kandidater per börs, omsökta varje tick** (`4d6d932`), där extrema rörelser blir triggers på prov. Varför: Yubico +22,7 % 3/12 syntes först i kvällsrundan.
+- **Blankningsregistret utan odfpy** (`17d0c4c`), som inte gick att installera i Claudes molnmiljö.
+
+## 2026-12-02 – 2026-12-03
+- **Molnet** (`4f2afde` och framåt): data i Supabase, tick i GitHub Actions väckt av pg_cron, beslutsrundan som schemalagd uppgift i Claude, och rundans SQL som en egen roll utan väg till valvet (`e8f6ef2`). Varför: allt hängde på att Eriks Mac var vaken, och det kostade inget.
+- **Frågeläge, egna affärer mot index, ekonomisk kalender och optionsflöde** (`d9b18ec`).
+- **Heta tips, Fråga boten och tester** (`f5e3adc`).
+
+## 2026-11-26 – 2026-11-30
+- **Start** 26/11 med 10 000 kr. Dynamisk bevakningslista som boten själv bygger (`cb2b1cf`), och panelen som artefakt.
