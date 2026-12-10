@@ -201,3 +201,118 @@ def run(latest: dict):
     except Exception:
         measured = []           # databasen svarar inte: affärerna går ändå att visa
     return summary(positions(L.trades(), eq, marks, fx, I.load()), measured)
+
+
+# --- hur sent kom jag in ----------------------------------------------------------------------------
+# Varje köp läggs mot den underliggande aktiens egen kurva samma dag ur signals-tabellen (en punkt per tick,
+# ungefär var 15:e minut). Allt räknas åt affärens håll, så att en bear, mini short eller put mäts mot ett fall.
+# Dagens bästa punkt är känd först i efterhand: måttet är till för att utvärdera, inte för att köpa på.
+
+def underlying(ticker, reg):
+    """Underliggande aktie och riktning (+1 upp, −1 ned) för ett köpt instrument."""
+    spec = (reg or {}).get(ticker)
+    if not spec:
+        return ticker, 1
+    if spec["kind"] == "option":
+        return spec["underlying"], 1 if spec["right"] == "CALL" else -1
+    return spec["underlying"], -1 if spec.get("direction") in ("BEAR", "SHORT") else 1
+
+
+def _minutes(a, b):
+    f = "%Y-%m-%d %H:%M"
+    return round((datetime.strptime(b[:16], f) - datetime.strptime(a[:16], f)).total_seconds() / 60)
+
+
+def entry_timing(buys, reg, sig, ev):
+    """En rad per köp: hur stor del av dagens rörelse som redan skett, gapet vid öppning, tid och rörelse sedan
+    dagens första trigger, och vad som hände efter köpet (till stängning och efter SKIP_DAYS handelsdagar).
+    `sig` är {underliggande: [(ts, last, chg, trend5), ...]} och `ev` {underliggande: [(ts, price), ...]}, sorterade."""
+    out = []
+    for t in buys:
+        und, d = underlying(t["ticker"], reg)
+        day, ts = t["ts"][:10], t["ts"][:16]
+        rows = [r for r in sig.get(und, []) if r[0][:10] == day and r[1] and r[2] is not None and r[2] > -1]
+        if not rows:
+            continue
+        prev = rows[0][1] / (1 + rows[0][2])                         # gårdagens stängning ur dagsförändringen
+        before = [r for r in rows if r[0][:16] <= ts]
+        at = before[-1] if before else rows[0]
+        # aktier mäts på fyllnadskursen, derivat på underliggande vid fyllnadsticken
+        px = float(t["price"]) if und == t["ticker"] else at[1]
+        move = d * (px / prev - 1)
+        best = max([move] + [d * (r[1] / prev - 1) for r in rows])
+        gap = d * (rows[0][1] / prev - 1)
+        close = rows[-1][1]
+        mkt = C.market_of(und)
+        later = {}
+        for r in sig.get(und, []):
+            if r[0][:10] > day and r[1] and hours.is_trading_day(mkt, date.fromisoformat(r[0][:10])):
+                later[r[0][:10]] = r[1]                              # sista kursen per handelsdag
+        after_n = None
+        if later:
+            days = sorted(later)
+            after_n = d * (later[days[min(C.SKIP_DAYS, len(days)) - 1]] / px - 1)
+        first = next((e for e in ev.get(und, []) if e[0][:10] == day and e[0][:16] <= ts), None)
+        out.append({"ts": t["ts"], "ticker": t["ticker"], "underlying": und, "dir": d, "why": reason_class(t.get("reason", "")),
+                    "move": round(move, 4), "best": round(best, 4), "gap": round(gap, 4),
+                    "taken": round(move / best, 2) if best > 0 else None,
+                    "after_close": round(d * (close / px - 1), 4),
+                    "after_n": None if after_n is None else round(after_n, 4),
+                    "after_days": min(C.SKIP_DAYS, len(later)) if later else 0,
+                    "trend5": None if at[3] is None else round(d * at[3], 4),
+                    "lag_min": _minutes(first[0], ts) if first else None,
+                    "since_trigger": round(d * (px / first[1] - 1), 4) if first and first[1] else None})
+    return out
+
+
+def timing_summary(rows):
+    def avg(g, k):
+        v = [r[k] for r in g if r[k] is not None]
+        return round(sum(v) / len(v), 4) if v else None
+
+    def grp(g):
+        return {"n": len(g), "taken": avg(g, "taken"), "gap": avg(g, "gap"), "move": avg(g, "move"),
+                "after_close": avg(g, "after_close"), "after_n": avg(g, "after_n"), "lag_min": avg(g, "lag_min"),
+                "late": sum(1 for r in g if r["taken"] is not None and r["taken"] >= C.LATE_TAKEN)}
+    by = [{"name": w, **grp([r for r in rows if r["why"] == w])} for w in dict.fromkeys(r["why"] for r in rows)]
+    return {"rows": rows, "by_why": sorted(by, key=lambda g: -(g["taken"] or 0)), "total": grp(rows) if rows else None}
+
+
+def timing_data(buys, reg):
+    """Kurvor och triggers för köpens underliggande, från köpdagen och några dagar framåt, i en fråga var."""
+    from . import store
+    spans = {}
+    for t in buys:
+        und, _ = underlying(t["ticker"], reg)
+        day = t["ts"][:10]
+        end = (date.fromisoformat(day) + timedelta(days=C.SKIP_DAYS + 7)).isoformat()
+        spans.setdefault(und, []).append((day, end))
+    if not spans:
+        return {}, {}
+    cond, args = [], []
+    for und, sp in spans.items():
+        for a, b in sp:
+            cond.append("(ticker = ? AND ts >= ? AND ts < ?)")
+            args += [und, a, b]
+    where = " OR ".join(cond)
+    sig, ev = {}, {}
+    with store.connect() as db:
+        for r in db.execute(f"SELECT ticker, ts, last, chg, trend5 FROM signals WHERE {where} ORDER BY ts", tuple(args)).fetchall():
+            sig.setdefault(r[0], []).append((r[1], None if r[2] is None else float(r[2]),
+                                             None if r[3] is None else float(r[3]), None if r[4] is None else float(r[4])))
+        for r in db.execute(f"SELECT ticker, ts, price FROM events WHERE {where} ORDER BY ts", tuple(args)).fetchall():
+            ev.setdefault(r[0], []).append((r[1], None if r[2] is None else float(r[2])))
+    for v in sig.values():
+        v.sort()
+    for v in ev.values():
+        v.sort()
+    return sig, ev
+
+
+def timing(days=45):
+    """Hur sent kom jag in, för köpen de senaste `days` dagarna."""
+    since = (datetime.now(C.TZ) - timedelta(days=days)).strftime("%Y-%m-%d")
+    buys = [t for t in L.trades() if t["side"] == "KÖP" and t["ts"] >= since]
+    reg = I.load()
+    sig, ev = timing_data(buys, reg)
+    return timing_summary(entry_timing(buys, reg, sig, ev))

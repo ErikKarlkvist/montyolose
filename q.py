@@ -364,7 +364,37 @@ def evaluate():
             lvl = f"  nivå {g['level']}: insats upp till {g['size']:.0%}" if "level" in g else ""
             print(f"  {g['name']:18} {g['n']} st  {g['pnl']:+8.0f} kr  alfa i snitt {pct(g['alpha'], 2):>8}  slog index {g['beat']} av {g['measured']}{lvl}")
     print("Få affärer säger lite. S&P 500 räknas i dollar, mina siffror i kronor.")
+    late()
     skips(rv)
+
+
+def late():
+    """Hur sent kom jag in: varje köp mot den underliggande aktiens kurva samma dag, åt affärens håll."""
+    try:
+        tm = review.timing()
+    except Exception as e:                                      # databasen svarar inte: resten av eval går ändå
+        print(f"Hur sent kom jag in: kunde inte läsa kurvorna ({cut(str(e), 80)}).")
+        return
+    if not tm["rows"]:
+        print("Hur sent kom jag in: inga köp med kurva att mäta.")
+        return
+    print("Hur sent kom jag in (underliggande samma dag, åt affärens håll; taget = andel av dagens bästa rörelse "
+          f"som skett vid köpet, efter{C.SKIP_DAYS} = {C.SKIP_DAYS} handelsdagar senare):")
+    for r in tm["rows"][-15:]:
+        taken = "  –  " if r["taken"] is None else f"{r['taken']:5.0%}"
+        trig = f"{r['lag_min']:4d} min, {pct(r['since_trigger'], 1):>7} sedan första trigger" if r["lag_min"] is not None else "ingen trigger före köpet"
+        print(f"  {r['ts'][:16]} {short(r['ticker'])[:18]:18} [{r['why']}] gap {pct(r['gap'], 1):>7} · vid köpet {pct(r['move'], 1):>7} "
+              f"av bästa {pct(r['best'], 1):>7} = {taken} · {trig} · till stängning {pct(r['after_close'], 1):>7}"
+              + (f" · efter{r['after_days']} {pct(r['after_n'], 1):>7}" if r["after_n"] is not None else "")
+              + (f" · 5 dagar före {pct(r['trend5'], 1)}" if r["trend5"] is not None else ""))
+    print("Per skäl:")
+    for g in tm["by_why"] + [{"name": "alla", **tm["total"]}]:
+        taken = "–" if g["taken"] is None else f"{g['taken']:.0%}"
+        lag = "–" if g["lag_min"] is None else f"{g['lag_min']:.0f} min"
+        print(f"  {g['name']:18} {g['n']} köp  taget {taken:>5} (sent {g['late']})  gap {pct(g['gap'], 1):>7}  "
+              f"efter första trigger {lag:>8}  till stängning {pct(g['after_close'], 1):>7}  efter{C.SKIP_DAYS} {pct(g['after_n'], 1):>7}")
+    print(f"Sent = minst {C.LATE_TAKEN:.0%} av dagens rörelse redan skedd. Kurvan har en punkt per tick (ca 15 min), "
+          "och dagens bästa punkt är känd först i efterhand.")
 
 
 def skips(rv):
