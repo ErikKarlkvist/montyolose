@@ -174,6 +174,8 @@ def test_onskelistan_sorteras_i_fyra_rutor_med_klart_under(site, browser):
     boxes = [page.inner_text(f"#features .prio-grid .pq:nth-child({i})") for i in range(1, 5)]
     assert "Optionsflöde" in boxes[0] and "Flöden" in boxes[0] and "Riktiga kurser" in boxes[1]
     assert "Kluster" in boxes[2] and "Flygdata" in boxes[3]
+    page.click("#tab-reflection")                                                          # veckoreflektionen har en egen flik
+    assert page.locator("#reflection").is_visible() and "veckoreflektion" in page.inner_text("#reflection").lower()
     assert "Gammal punkt" in page.inner_text("#features .pq.loose")                        # utan insats: egen ruta, inget tappas
     rest = page.inner_text("#features .prio-rest")
     assert rest.index("Maskot") < rest.index("Text om framtiden")                          # klart först under rutnätet

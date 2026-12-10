@@ -156,6 +156,7 @@ def main():
                   "courtage": "0,25 %, min 1 kr / 1 USD", "fx_fee": C.FX_FEE, "slippage": C.SLIPPAGE},
         "strategy_md": read(C.STRATEGY),
         "features_md": read(C.FEATURES),
+        "reflection_md": read(C.REFLECTION),
         "journal_md": "\n\n".join(re.split(r"\n(?=\*\*\d{4}-\d\d-\d\d \d\d:\d\d\*\*)", read(C.DATA / "journal.md"))[-40:]),
         "scripts": [{"file": f, "what": w} for f, w in SCRIPTS],
         "bot": json.loads(read(C.DATA / "bot.json") or "null"),

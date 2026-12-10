@@ -529,6 +529,7 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" data-tab="journal" id="tab-journal">Dagbok</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="strategy" id="tab-strategy">Strategi</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="reflection" id="tab-reflection">Veckoreflektion</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="features" id="tab-features">Önskelista</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="scripts" id="tab-scripts">Skript och regler</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="sources" id="tab-sources">Datakällor</button>
@@ -536,6 +537,7 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
     </div>
     <div class="panel md journal" data-panel="journal" id="journal"></div>
     <div class="panel md" data-panel="strategy" id="strategy" hidden></div>
+    <div class="panel md" data-panel="reflection" id="reflection" hidden></div>
     <div class="panel md" data-panel="features" id="features" hidden></div>
     <div data-panel="scripts" id="scripts" hidden></div>
     <div class="panel tbl" data-panel="sources" id="sources" hidden></div>
@@ -666,7 +668,7 @@ try { let mw = 0; new ResizeObserver(() => { const w = $("macro").clientWidth; i
 function render(d) {
   // en data.json från en äldre eller nyare version ska inte släcka hela panelen
   d = { positions: [], trades: [], pending: [], equity_series: [], triggers: [], movers: [], rules: {}, scripts: [],
-        strategy_md: "", journal_md: "", features_md: "", ...d };
+        strategy_md: "", journal_md: "", features_md: "", reflection_md: "", ...d };
   for (const k of ["positions", "trades", "pending", "equity_series", "triggers", "movers", "scripts"]) if (!Array.isArray(d[k])) d[k] = [];
   if (!d.rules || typeof d.rules !== "object") d.rules = {};
   const names = { SE: "Stockholm", US: "New York" };
@@ -752,6 +754,7 @@ function render(d) {
     d.trades, "Inga affärer än.");
   $("journal").innerHTML = journal(d.journal_md);
   $("strategy").innerHTML = md(d.strategy_md);
+  $("reflection").innerHTML = d.reflection_md ? md(d.reflection_md) : '<p class="muted">Ingen veckoreflektion än. Den skrivs i veckans sista runda.</p>';
   $("features").innerHTML = features(d.features_md);
   const r = d.rules, p = v => Math.round(v * 100) + " %";
   $("scripts").innerHTML = `<div class="scripts">${d.scripts.map(s => `<div class="script"><b>${esc(s.file)}</b><span>${esc(s.what)}</span></div>`).join("")}

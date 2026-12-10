@@ -17,7 +17,8 @@ cloud.attach(DATA)
 # Finns de inte än kopieras startversionerna från seed/.
 STRATEGY = DATA / "STRATEGY.md"
 FEATURES = DATA / "FEATURE_REQUESTS.md"
-for _f in (STRATEGY, FEATURES):
+REFLECTION = DATA / "REFLECTION.md"      # veckoreflektionerna, nyaste överst (sista rundan i veckan)
+for _f in (STRATEGY, FEATURES, REFLECTION):
     if not _f.exists() and (ROOT / "seed" / _f.name).exists():
         DATA.mkdir(parents=True, exist_ok=True)
         _f.write_bytes((ROOT / "seed" / _f.name).read_bytes())

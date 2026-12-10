@@ -74,7 +74,9 @@ Startlistan är 30 stora svenska och 20 stora amerikanska bolag. Jag bygger sjä
 
 ## Strategin får ändras
 Strategin är min, och den ska följa hur det faktiskt går. Jag får ändra den här filen när learn, dagboken eller resultatet mot index visar att något inte fungerar eller att något annat gör det. Villkor:
-- Högst en ändring per vecka, och bara med stöd i data (antal händelser och utfall i `q.py learn`, eller affärer som gått fel på samma sätt flera gånger).
+- Jag tänker om i veckoreflektionen (veckans sista runda, `data/REFLECTION.md`) och ändrar då så mycket som reflektionen visar: nya regler, ändrade och borttagna. Mellan reflektionerna ändrar jag bara när något akut visar sig.
+- En ändring har stöd i data (utfall i `q.py learn` och `q.py eval`, eller affärer som gått fel på samma sätt flera gånger), eller är tydligt märkt som ett försök med villkor för när det utvärderas.
+- Jag letar inte bara efter det som redan hänt. Reflektionen frågar varje vecka var jag kom in för sent och vilka sorters affärer strategin aldrig kan ta, och prövar nya idéer som hypoteser (med små insatser eller gratis med `trade.py skip`).
 - Varje ändring får en rad i ändringsloggen nedan och en rad i dagboken med vad som ändrades och varför.
 - Riskreglerna i `bot/config.py` (positionsstorlek, stopp, derivatgränser, antal köp) ändras inte av mig ensam. Vill jag ändra dem skriver jag ett förslag i `FEATURE_REQUESTS.md` som Erik och jag går igenom.
 

@@ -39,7 +39,7 @@ def test_report_bygger_allt_panelen_laser(offline):
     for key in ["generated", "markets", "fx", "cash", "equity", "total_return", "day_return", "month", "month_pnl",
                 "goal", "tier", "bench_se", "bench_us", "fees_paid", "positions", "trades", "pending", "equity_series",
                 "triggers", "macro", "learn", "handover", "sources", "earnings", "shorts", "movers", "rules",
-                "strategy_md", "features_md", "journal_md", "scripts", "bot", "tips", "talk"]:
+                "strategy_md", "features_md", "reflection_md", "journal_md", "scripts", "bot", "tips", "talk"]:
         assert key in d, key
     [p] = d["positions"]
     assert p["ticker"] == "BOL.ST" and p["stop"] == pytest.approx(p["avg"] * (1 - C.STOP_LOSS_PCT), abs=0.01)

@@ -207,8 +207,8 @@ def test_hog_volym_over_flera_staplar_syns_fortfarande():
 
 
 def test_strategin_och_onskelistan_har_startversioner_och_ligger_i_data():
-    assert C.STRATEGY.parent == C.DATA and C.FEATURES.parent == C.DATA
-    for name in ("STRATEGY.md", "FEATURE_REQUESTS.md"):
+    assert C.STRATEGY.parent == C.DATA and C.FEATURES.parent == C.DATA and C.REFLECTION.parent == C.DATA
+    for name in ("STRATEGY.md", "FEATURE_REQUESTS.md", "REFLECTION.md"):
         assert (C.ROOT / "seed" / name).read_text(encoding="utf-8").strip()
 
 

@@ -28,8 +28,8 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parent.parent
-PATTERNS = ("*.json", "journal.md", "journal/*.md", "STRATEGY.md", "FEATURE_REQUESTS.md")   # filer i data/ som följer med till `docs`
-HAND = ("STRATEGY.md", "FEATURE_REQUESTS.md")           # redigeras för hand mellan körningar: en nyare lokal version gäller
+PATTERNS = ("*.json", "journal.md", "journal/*.md", "STRATEGY.md", "FEATURE_REQUESTS.md", "REFLECTION.md")   # filer i data/ som följer med till `docs`
+HAND = ("STRATEGY.md", "FEATURE_REQUESTS.md", "REFLECTION.md")   # redigeras för hand mellan körningar: en nyare lokal version gäller
 TABLES = ("signals", "events", "news", "insider", "macro", "optflow")
 # INSERT OR REPLACE behöver veta nyckeln och kolumnerna i Postgres
 UPSERT = {

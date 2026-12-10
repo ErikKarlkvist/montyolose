@@ -150,7 +150,7 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 | `bot/exits.py` | Utgångar mellan rundorna (`data/exits.json`): vinstskydd som flyttar upp stoppet när en post varit uppe 4 % (derivat 10 %) och behåller halva toppvinsten (`TRAIL_*` i `bot/config.py`), mål per post och villkorad försäljning på underliggande nivå (`trade.py exit`). Säljskälen börjar med Vinstskydd, Mål eller Villkor |
 | `bot/lock.py` | Lås så att två tickar eller en tick och `trade.py` aldrig skriver order samtidigt |
 | `data/` | `yolobot.db`, `trades.csv`, `orders.csv`, `equity.csv`, `journal.md` (innevarande månad), `latest.json`, cachefiler |
-| `data/STRATEGY.md`, `data/FEATURE_REQUESTS.md` | Gällande strategi och önskelista. Botens eget tillstånd: synkas som dagboken (i molnläge i Supabase), inte i git. Kör ett skript (t.ex. `q.py`) före läsning så att kopian är färsk, och ett efter en ändring så att den skickas. Startversionerna ligger i `seed/` |
+| `data/STRATEGY.md`, `data/FEATURE_REQUESTS.md`, `data/REFLECTION.md` | Gällande strategi, önskelista och veckoreflektioner (nyaste överst, fliken Veckoreflektion i panelen). Botens eget tillstånd: synkas som dagboken (i molnläge i Supabase), inte i git. Kör ett skript (t.ex. `q.py`) före läsning så att kopian är färsk, och ett efter en ändring så att den skickas. Startversionerna ligger i `seed/` |
 
 ## Tester
 ```bash
@@ -165,6 +165,6 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 ## Regler för Claude
 - Ändra aldrig CSV- eller JSON-filerna i `data/` för hand. Använd `trade.py`.
 - Ändra riskreglerna i `bot/config.py` bara när Erik och Claude kommit överens om det, och skriv det i dagboken.
-- Bevakningslistan och `data/STRATEGY.md` är botens egna: listan ändras med `trade.py watch`, strategin högst en gång per vecka med en rad i ändringsloggen.
+- Bevakningslistan och `data/STRATEGY.md` är botens egna: listan ändras med `trade.py watch`, strategin i första hand i veckoreflektionen (veckans sista runda, `data/REFLECTION.md`, steg 12 i `docs/molnrunda.md`) och alltid med en rad i ändringsloggen.
 - Var ärlig om resultat, även dåliga. Simulerade derivatkurser är uppskattningar.
 - Skicka aldrig Eriks e-post eller andra personuppgifter till externa tjänster (till exempel SEC:s User-Agent) utan att fråga.
