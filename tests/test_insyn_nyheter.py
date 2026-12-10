@@ -27,10 +27,11 @@ def test_insyn_langt_fran_kursen_ar_osaker():
 def test_insyn_i_annan_valuta_raknas_om_till_sek():
     [r] = D.insider_clean([_row("A", 120.0, volume=600, ticker="AZN.ST", currency="GBP")], {"AZN.ST": 1600.0}, {"GBP": 13.0})
     assert r["value_sek"] == round(600 * 120 * 13.0) and r["flag"] == ""
-    [net] = D.insider_net_buys([r])
-    assert (net["value"], net["currency"]) == (936_000, "SEK")
+    [net] = D.insider_net_buys([r])                              # texten bär postens valuta, tröskeln räknas i SEK
+    assert (net["value"], net["currency"], net["value_sek"]) == (72_000, "GBP", 936_000)
     [u] = D.insider_clean([_row("B", 10.0, currency="JPY")], {}, {})       # okänd valuta: går inte att bedöma
-    assert u["value_sek"] is None and D.insider_net_buys([u]) == []
+    [nu] = D.insider_net_buys([u])
+    assert u["value_sek"] is None and nu["value_sek"] is None and nu["flag"] == "osäker"   # ingen trigger i tick
 
 
 def test_samma_pris_samma_dag_ar_program():

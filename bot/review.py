@@ -8,9 +8,9 @@ men inte i indexets. Hävstångsprodukter jämförs mot index utan hävstång: d
 """
 import json
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
-from . import config as C, instruments as I, ledger as L
+from . import config as C, hours, instruments as I, ledger as L
 
 SKIPS = C.DATA / "skips.json"
 
@@ -156,7 +156,9 @@ def skipped(skips, closes, equity_rows):
     efter SKIP_DAYS handelsdagar (eller så långt det finns kurser). Minst en senare dag krävs."""
     out = []
     for s in skips:
-        days = sorted(d for d in closes.get(s["ticker"], {}) if d > s["ts"][:10])
+        # bara handelsdagar: helgsynken loggar fredagens kurs med lördagens datum
+        days = sorted(d for d in closes.get(s["ticker"], {})
+                      if d > s["ts"][:10] and hours.is_trading_day(s["market"], date.fromisoformat(d)))
         if not days or not s.get("price"):
             continue
         end = days[min(C.SKIP_DAYS, len(days)) - 1]

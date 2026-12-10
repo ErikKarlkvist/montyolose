@@ -159,7 +159,7 @@ def black_scholes(S, K, T, sigma, right):
 
 def years_to_expiry(spec, now=None):
     now = now or datetime.now(C.TZ)
-    exp = datetime.combine(date.fromisoformat(spec["expiry"]), datetime.min.time(), C.TZ).replace(hour=17, minute=30)
+    exp = datetime.combine(date.fromisoformat(spec["expiry"]), datetime.min.time(), C.TZ).replace(hour=17, minute=25)   # Stockholms stängning
     return max(0.0, (exp - now).total_seconds() / (365 * 86400))
 
 

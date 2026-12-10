@@ -76,18 +76,30 @@ def resolve_underlying(u):
     sys.exit(f"Nej: okänd underliggande {u}")
 
 
+def order_cost(o, prices, fx, reg=None):
+    """Ett väntande köp i kr: beloppet, eller antal × kurs. Derivat prissätts i SEK (utan växling),
+    optioner med teoretisk premie när de inte ägs än."""
+    reg = I.load() if reg is None else reg
+    if o.get("amount"):
+        return float(o["amount"])
+    qty = int(o["qty"] or 0)
+    if o["ticker"] in reg:
+        q = prices.get(o["ticker"]) or I.quote(o["ticker"], reg[o["ticker"]], prices, fx or {}) or 0
+        return qty * q
+    return qty * sek(o["ticker"], prices.get(o["ticker"], 0), fx)
+
+
+def pending_for(tk, prices, fx):
+    """Väntande köp i en viss aktie eller ett visst derivat, i kr."""
+    return sum(order_cost(o, prices, fx) for o in L.orders() if o["status"] == "väntar" and o["side"] == "KÖP" and o["ticker"] == tk)
+
+
 def deriv_exposure(pos, prices, fx=None):
     """Derivat som ägs plus väntande derivatköp, i kr."""
     reg = I.load()
     held = sum(p["qty"] * prices.get(t, p["avg_local"]) for t, p in pos.items() if t in reg)
-    pending = 0.0
-    for o in L.orders():
-        if o["status"] == "väntar" and o["side"] == "KÖP" and o["ticker"] in reg:
-            if o.get("amount"):
-                pending += float(o["amount"])
-            else:   # optioner: antal kontrakt × teoretisk premie
-                q = prices.get(o["ticker"]) or I.quote(o["ticker"], reg[o["ticker"]], prices, fx or {}) or 0
-                pending += int(o["qty"] or 0) * q
+    pending = sum(order_cost(o, prices, fx, reg) for o in L.orders()
+                  if o["status"] == "väntar" and o["side"] == "KÖP" and o["ticker"] in reg)
     return held + pending
 
 
@@ -101,20 +113,15 @@ def common_checks(tk, cash, pos, eq, pending_cost, cost):
 def deriv_order(iid, qty, amount, est_cost, reason):
     prices, fx = latest()
     cash, pos = L.state()
-    eq = cash + L.value(pos, prices, fx)
-    pending_cost = pending_buys(prices, fx)
-    if est_cost > eq * C.MAX_DERIV_PCT:
-        sys.exit(f"Nej: {est_cost:.0f} kr > {C.MAX_DERIV_PCT:.0%} av {eq:.0f} kr för en derivatposition")
-    if deriv_exposure(pos, prices, fx) + est_cost > eq * C.MAX_DERIV_TOTAL:
-        sys.exit(f"Nej: derivat totalt skulle överstiga {C.MAX_DERIV_TOTAL:.0%} av portföljen")
-    spec = I.get(iid)
-    unit = I.quote(iid, spec, prices, fx) if amount else None
-    if unit and float(amount) < unit * (1 + I.slippage(spec)):
-        reg = I.load()
-        reg.pop(iid, None)                                   # ordern blir inte av, så instrumentet ska inte ligga kvar
-        I.save(reg)
-        sys.exit(f"Nej: {float(amount):.0f} kr räcker inte till en enhet (ca {unit * (1 + I.slippage(spec)):.0f} kr per enhet)")
-    common_checks(iid, cash, pos, eq, pending_cost, est_cost * 1.01)
+    try:
+        deriv_checks(iid, amount, est_cost, prices, fx, cash, pos)
+    except SystemExit:
+        # ordern blir inte av: ett nytt instrument som varken ägs eller har order ska inte ligga kvar i registret
+        if iid not in pos and not any(o["ticker"] == iid for o in L.orders()):
+            reg = I.load()
+            reg.pop(iid, None)
+            I.save(reg)
+        raise
     spec = I.get(iid)
     o = L.add_order(iid, "KÖP", qty, reason, amount)
     text = I.describe(iid, spec, "KÖP", qty or 0, (est_cost / qty) if qty else 0, est_cost)
@@ -124,6 +131,20 @@ def deriv_order(iid, qty, amount, est_cost, reason):
     warn = calendar_warning()
     if warn:
         print(warn)
+
+
+def deriv_checks(iid, amount, est_cost, prices, fx, cash, pos):
+    eq = cash + L.value(pos, prices, fx)
+    already = pos.get(iid, {}).get("qty", 0) * (prices.get(iid) or pos.get(iid, {}).get("avg_local", 0)) + pending_for(iid, prices, fx)
+    if already + est_cost > eq * C.MAX_DERIV_PCT:
+        sys.exit(f"Nej: {already + est_cost:.0f} kr > {C.MAX_DERIV_PCT:.0%} av {eq:.0f} kr för en derivatposition")
+    if deriv_exposure(pos, prices, fx) + est_cost > eq * C.MAX_DERIV_TOTAL:
+        sys.exit(f"Nej: derivat totalt skulle överstiga {C.MAX_DERIV_TOTAL:.0%} av portföljen")
+    spec = I.get(iid)
+    unit = I.quote(iid, spec, prices, fx) if amount else None
+    if unit and float(amount) < unit * (1 + I.slippage(spec)):
+        sys.exit(f"Nej: {float(amount):.0f} kr räcker inte till en enhet (ca {unit * (1 + I.slippage(spec)):.0f} kr per enhet)")
+    common_checks(iid, cash, pos, eq, pending_buys(prices, fx), est_cost * 1.01)
 
 
 def calendar_warning():
@@ -137,14 +158,8 @@ def calendar_warning():
 
 
 def pending_buys(prices, fx):
-    total = 0.0
-    for o in L.orders():
-        if o["status"] == "väntar" and o["side"] == "KÖP":
-            if o.get("amount"):
-                total += float(o["amount"])
-            else:
-                total += int(o["qty"]) * sek(o["ticker"], prices.get(o["ticker"], 0), fx)
-    return total
+    reg = I.load()
+    return sum(order_cost(o, prices, fx, reg) for o in L.orders() if o["status"] == "väntar" and o["side"] == "KÖP")
 
 
 def cert(direction, und, lev, amount, reason):
@@ -395,7 +410,7 @@ def buy(tk, qty, reason):
     rate = L.fx_rate(C.MARKETS[mkt]["currency"], fx)
     cost = px * qty * (1 + C.SLIPPAGE) * rate
     fees = sum(L.costs(mkt, px * qty, rate))
-    held = pos.get(tk, {}).get("qty", 0) * px * rate
+    held = pos.get(tk, {}).get("qty", 0) * px * rate + pending_for(tk, prices, fx)
     if held + cost > eq * C.MAX_POSITION_PCT:
         sys.exit(f"Nej: {held + cost:.0f} kr > {C.MAX_POSITION_PCT:.0%} av {eq:.0f} kr")
     common_checks(tk, cash, pos, eq, pending_cost, cost + fees)

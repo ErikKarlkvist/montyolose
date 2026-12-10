@@ -81,12 +81,12 @@ def insider_unwatched():
     except Exception:
         rows = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else []
     matched = {r["issuer"] for r in D.match_insider(rows)} if rows else set()
+    # nettoköp i SEK per person, utan makulerade poster och programtilldelningar (samma regler som för listans bolag)
+    clean = D.insider_clean([{**r, "ticker": r["issuer"]} for r in rows if r["issuer"] not in matched and r.get("currency") == "SEK"], {}, {})
     big = {}
-    for r in rows:
-        if r["issuer"] in matched or "förvärv" not in r["type"].lower() or r.get("currency") != "SEK":
-            continue
-        big.setdefault(r["issuer"], 0)
-        big[r["issuer"]] += r["value"]
+    for e in D.insider_net_buys(clean):
+        if not e["flag"]:
+            big[e["ticker"]] = big.get(e["ticker"], 0) + e["value"]
     out = []
     for issuer, val in sorted(big.items(), key=lambda kv: -kv[1])[:6]:
         if val < C.TRIG_INSIDER_KR:

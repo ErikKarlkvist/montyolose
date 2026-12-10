@@ -178,3 +178,38 @@ def test_onskelistan_sorteras_i_fyra_rutor_med_klart_under(site, browser):
     rest = page.inner_text("#features .prio-rest")
     assert rest.index("Maskot") < rest.index("Text om framtiden")                          # klart först under rutnätet
     page.close()
+
+
+def test_gammal_data_json_och_trasiga_installningar_slacker_inte_panelen(site, browser):
+    """En data.json utan några av nycklarna (äldre eller nyare version) och ett trasigt sparat val ska ge en panel som
+    fungerar så långt det går, inte ett tomt blad med "Kunde inte läsa data.json"."""
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    d = json.loads(page.request.get(site + "data.json").text())
+    for k in ["positions", "trades", "triggers", "movers", "rules", "strategy_md", "journal_md", "scripts", "equity_series"]:
+        d.pop(k, None)
+    d["pending"] = [{"side": None, "ticker": "BOL.ST", "qty": "<img src=x onerror=window.hacked=1>", "created": "", "reason": ""}]
+    page.route("**/data.json", lambda r: r.fulfill(content_type="application/json", body=json.dumps(d)))
+    page.add_init_script("localStorage.setItem('yolobot-folds', 'null')")
+    page.goto(site)
+    page.wait_for_function("document.querySelector('#stats .stat') !== null", timeout=10_000)
+    page.wait_for_timeout(500)
+    assert "Kunde inte läsa" not in page.inner_text("#stats") and "10" in page.inner_text("#stats")
+    assert page.evaluate("window.hacked") is None
+    page.close()
+    assert not errors, errors
+
+
+@pytest.mark.parametrize("width", [800, 1000])
+def test_breda_tabeller_rullar_i_widgeten(site, browser, width):
+    """Affärstabellen är bredare än widgeten mellan ca 520 och 1 100 px. Den ska rulla i sidled, inte klippas av sidan."""
+    page = browser.new_page(viewport={"width": width, "height": 900})
+    page.goto(site)
+    page.wait_for_function("document.querySelector('#stats .stat') !== null", timeout=10_000)
+    page.evaluate("document.querySelectorAll('details.fold').forEach(e => e.open = true)")
+    page.wait_for_timeout(200)
+    right = page.evaluate("Math.max(...[...document.querySelectorAll('.tbl')].map(t => t.getBoundingClientRect().right))")
+    assert right <= width + 1                                         # ingen tabellruta sticker ut utanför sidan (de rullar)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.close()

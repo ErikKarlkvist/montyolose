@@ -2,7 +2,7 @@
 hävstång precis före dem. Hämtas högst två gånger per dag och cachas i data/econ.json. Tider är svensk tid."""
 import json
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from . import config as C
 
@@ -63,6 +63,8 @@ def events(force=False, now=None):
     seen, out = set(), []
     for region, name, when, period, expected, last in _fetch(now):
         hit = classify(region, name)
+        if when.tzinfo is None:                     # Yahoo ger UTC utan tidszon; annars tolkas den som maskinens lokala tid
+            when = when.replace(tzinfo=timezone.utc)
         ts = when.astimezone(C.TZ).strftime("%Y-%m-%d %H:%M")
         if not hit or (ts, hit[0]) in seen:
             continue

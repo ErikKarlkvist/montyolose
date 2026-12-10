@@ -251,4 +251,23 @@ def test_blankningsregistret_lases_utan_extra_paket(tmp_path, monkeypatch):
     monkeypatch.setattr(X, "SHORTS", tmp_path / "shorts.json")
     monkeypatch.setattr(X.requests, "get", lambda *a, **k: R())
     monkeypatch.setattr(C, "WATCHLIST_SE", {"VOLV-B.ST": ["volvo"]})
-    assert X.shorts(force=True) == {"VOLV-B.ST": {"pct": 1.23, "date": "2026-12-03", "issuer": "Volvo, AB", "prev_pct": None}}
+    assert X.shorts(force=True) == {"VOLV-B.ST": {"pct": 1.23, "date": "2026-12-03", "issuer": "Volvo, AB", "prev_pct": None, "changed": None}}
+
+
+def test_blankningsandring_syns_bara_samma_dag(tmp_path, monkeypatch):
+    """prev_pct låg förr kvar för alltid när andelen var oförändrad, och då loggades en blankningstrigger varje dag."""
+    from datetime import date, timedelta
+    from bot import extras as X
+    monkeypatch.setattr(X, "SHORTS", tmp_path / "shorts.json")
+    monkeypatch.setattr(X, "ods_rows", lambda content: [["Volvo, AB", "L", pct[0], "2026-12-03"]])
+    monkeypatch.setattr(X.requests, "get", lambda *a, **k: type("R", (), {"content": b"", "raise_for_status": lambda s: None})())
+    monkeypatch.setattr(C, "WATCHLIST_SE", {"VOLV-B.ST": ["volvo"]})
+    pct = [0.4]
+    X.shorts(force=True)
+    pct[0] = 1.0
+    assert X.shorts(force=True)["VOLV-B.ST"]["prev_pct"] == 0.4          # ändrad idag: trigger
+    assert X.shorts(force=True)["VOLV-B.ST"]["prev_pct"] == 0.4          # samma dag, oförändrad: kvar
+    d = json.loads((tmp_path / "shorts.json").read_text())
+    d["VOLV-B.ST"]["changed"] = (date.today() - timedelta(days=1)).isoformat()
+    (tmp_path / "shorts.json").write_text(json.dumps(d))
+    assert X.shorts(force=True)["VOLV-B.ST"]["prev_pct"] is None         # nästa dag: borta

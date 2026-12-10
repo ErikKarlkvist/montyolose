@@ -50,6 +50,11 @@ def _run(force=False):
     bars = D.fetch_bars(list(C.WATCHLIST) + list(benches.values()) + list(C.FX_TICKERS.values())
                          + list(C.INSIDER_FX.values()))
     fx = {cur: float(bars.pop(tk)["Close"].iloc[-1]) for cur, tk in C.FX_TICKERS.items() if tk in bars}
+    missing_fx = sorted(set(C.FX_TICKERS) - set(fx))
+    if missing_fx:                                 # Yahoo gav ingen växelkurs: förra tickens, annars kraschar värderingen
+        old = json.loads((C.DATA / "latest.json").read_text(encoding="utf-8")).get("fx", {}) if (C.DATA / "latest.json").exists() else {}
+        fx = {**{k: v for k, v in old.items() if k in missing_fx}, **fx}
+        log(f"växelkurs saknas för {', '.join(missing_fx)}, använder förra tickens")
     ins_fx = {**fx, **{cur: float(bars.pop(tk)["Close"].iloc[-1]) for cur, tk in C.INSIDER_FX.items() if tk in bars}}
     bench_bars = {m: bars.pop(tk, None) for m, tk in benches.items()}
     bench_px = {m: float(b["Close"].iloc[-1]) if b is not None else None for m, b in bench_bars.items()}
@@ -69,7 +74,7 @@ def _run(force=False):
     reg = I.load()
     active = set(pos) | {o["ticker"] for o in L.orders() if o["status"] == "väntar"}
     for iid in active & set(reg):
-        if I.knockout_check(iid, reg[iid], prices, fx) is not None:
+        if reg[iid]["underlying"] in live and I.knockout_check(iid, reg[iid], prices, fx) is not None:
             reg = I.load()
             log(f"KNOCK-OUT {iid}, restvärde {reg[iid]['knocked']} kr per enhet")
         q = I.quote(iid, reg[iid], prices, fx)
@@ -166,13 +171,15 @@ def _run(force=False):
         triggers.append({"ticker": n["ticker"], "why": f"nyhet ({n['source']}{side}): {n['title'][:90]}"})
     net_buys = D.insider_net_buys(insider)      # förvärv minus avyttringar per person, så att växlingar inte räknas
     for i in net_buys:
-        if i["value"] < C.TRIG_INSIDER_KR or i.get("flag") == "osäker":   # osäker: priset långt från aktiens kurs
+        # osäker: priset långt från aktiens kurs. Texten bär postens egen valuta, så att den inte ändras med växelkursen
+        # varje tick (då skulle samma köp loggas och väcka boten om och om igen)
+        if i["value_sek"] is None or i["value_sek"] < C.TRIG_INSIDER_KR or i.get("flag") == "osäker":
             continue
         if i.get("flag") == "program":                                    # aktieprogram: aldrig en stark signal
             triggers.append({"ticker": i["ticker"], "why": f"insynsprogram: trolig programtilldelning {i['value']:,.0f} "
                                                            f"{i['currency']} av {i['role']}".replace(",", " ")})
         else:
-            triggers.append({"ticker": i["ticker"], "strong": i["value"] >= C.WAKE_INSIDER_KR,
+            triggers.append({"ticker": i["ticker"], "strong": i["value_sek"] >= C.WAKE_INSIDER_KR,
                              "why": f"insynsköp {i['value']:,.0f} {i['currency']} netto av {i['role']}".replace(",", " ")})
 
     def safe(fn, default):
@@ -194,11 +201,15 @@ def _run(force=False):
         if a["date"] >= cutoff and a["action"] in ("up", "down", "init"):
             tgt = f", riktkurs {a['prev_target']:.0f} -> {a['target']:.0f}" if a["target"] else ""
             triggers.append({"ticker": a["ticker"], "why": f"analytiker {a['firm']}: {a['action']} {a['from'] or '–'} -> {a['to']}{tgt}"})
+    # kluster: bara den dag klustret bildas (eller växer), inte varje dag i sju dagar
     hist = D.insider_clean(safe(lambda: store.recent_insider(C.INSIDER_CLUSTER_DAYS), []), prices, ins_fx)
+    today = datetime.now(C.TZ).strftime("%Y-%m-%d")
+    before = {c["ticker"]: c["persons"] for c in D.insider_clusters([r for r in hist if r["published"][:10] < today])}
     for c in D.insider_clusters(hist):
-        triggers.append({"ticker": c["ticker"], "strong": True,
-                         "why": f"insynskluster: {c['persons']} personer har köpt netto på {C.INSIDER_CLUSTER_DAYS} dagar, "
-                                f"totalt {c['value']:,.0f} SEK".replace(",", " ")})
+        if c["persons"] > before.get(c["ticker"], 0):
+            triggers.append({"ticker": c["ticker"], "strong": True,
+                             "why": f"insynskluster: {c['persons']} personer har köpt netto sedan {c['first']}, "
+                                    f"totalt ca {c['value'] / 1e6:.1f} MSEK"})
     for t, v in attention.items():
         if v["ratio"] >= 3:
             triggers.append({"ticker": t, "why": f"uppmärksamhet: Wikipedia {v['yesterday']} visningar igår, {v['ratio']}x normalt"})

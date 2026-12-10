@@ -113,8 +113,12 @@ def shorts(force=False) -> dict[str, dict]:
         name = issuer.lower()
         for t, words in C.WATCHLIST_SE.items():
             if any(re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", name) for w in words):
-                prev = old.get(t, {})
-                out[t] = {"pct": pct, "date": str(day)[:10], "issuer": issuer,
-                          "prev_pct": prev.get("pct") if prev.get("pct") != pct else prev.get("prev_pct")}
+                prev, today = old.get(t, {}), date.today().isoformat()
+                if prev and prev.get("pct") != pct:                 # ändrad nu: syns som trigger resten av dagen
+                    out[t] = {"pct": pct, "date": str(day)[:10], "issuer": issuer, "prev_pct": prev.get("pct"), "changed": today}
+                else:                                               # oförändrad: förra ändringen gäller bara samma dag
+                    keep = prev.get("changed") == today
+                    out[t] = {"pct": pct, "date": str(day)[:10], "issuer": issuer,
+                              "prev_pct": prev.get("prev_pct") if keep else None, "changed": prev.get("changed")}
     SHORTS.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     return out

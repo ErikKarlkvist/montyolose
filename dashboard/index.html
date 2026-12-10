@@ -172,7 +172,7 @@ tbody tr:last-child td { border-bottom: 0; }
 #sources a { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in oklch, var(--accent) 40%, transparent); }
 #sources a:hover { border-bottom-color: var(--accent); }
 /* Hopfällbara sektioner */
-.fold { display: grid; gap: 10px; min-width: 0; }
+.fold { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }   /* breda tabeller rullar i stället för att klippas */
 .fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px;
   padding: 4px 0; user-select: none; }
 .fold > summary::-webkit-details-marker { display: none; }
@@ -555,7 +555,8 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
 <script>
 const kr = (v, d = 0) => v == null ? "–" : Number(v).toLocaleString("sv-SE", { minimumFractionDigits: d, maximumFractionDigits: d }) + " kr";
 const pct = (v, d = 1) => v == null ? "–" : (v = Math.abs(v) < 0.5 * 10 ** -(d + 2) ? 0 : v, (v >= 0 ? "+" : "") + (v * 100).toLocaleString("sv-SE", { minimumFractionDigits: d, maximumFractionDigits: d }) + " %");
-const num = (v, d = 2) => Number(v).toLocaleString("sv-SE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const num = (v, d = 2) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString("sv-SE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const safeUrl = u => /^https?:\/\/[^\s"'<>]+$/i.test(u || "") ? u : "";
 const sign = v => v > 0 ? "up" : v < 0 ? "down" : "";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const $ = id => document.getElementById(id);
@@ -663,9 +664,14 @@ function macroRun() {
 try { let mw = 0; new ResizeObserver(() => { const w = $("macro").clientWidth; if (w !== mw) { mw = w; macroRun(); } }).observe($("macro")); } catch (e) {}
 
 function render(d) {
+  // en data.json från en äldre eller nyare version ska inte släcka hela panelen
+  d = { positions: [], trades: [], pending: [], equity_series: [], triggers: [], movers: [], rules: {}, scripts: [],
+        strategy_md: "", journal_md: "", features_md: "", ...d };
+  for (const k of ["positions", "trades", "pending", "equity_series", "triggers", "movers", "scripts"]) if (!Array.isArray(d[k])) d[k] = [];
+  if (!d.rules || typeof d.rules !== "object") d.rules = {};
   const names = { SE: "Stockholm", US: "New York" };
   $("chips").innerHTML = `<span class="chip tier">Nivå ${esc(d.tier)}</span>` +
-    Object.entries(d.markets || {}).map(([k, m]) => `<span class="chip"><span class="dot${m.status === "öppen" ? " open" : ""}"></span>${names[k] || k} · ${m.status === "öppen" ? esc(m.hours) : esc(m.status)}</span>`).join("") +
+    Object.entries(d.markets || {}).map(([k, m]) => `<span class="chip"><span class="dot${m.status === "öppen" ? " open" : ""}"></span>${esc(names[k] || k)} · ${m.status === "öppen" ? esc(m.hours) : esc(m.status)}</span>`).join("") +
     (d.fx?.USD ? `<span class="chip">USD/SEK ${num(d.fx.USD, 3)}</span>` : "");
   const openNow = Object.entries(d.markets || {}).filter(([, m]) => m.status === "öppen").map(([k]) => names[k] || k);
   $("updated").innerHTML = `<span class="dot${openNow.length ? " open" : ""}"></span>Uppdaterad ${esc(d.generated)}`;
@@ -685,7 +691,7 @@ function render(d) {
   $("chart").innerHTML = chart(d.equity_series, d.start_cash);
   $("positions").innerHTML = table([
     { h: "Instrument", cls: () => "id", f: r => `${kindTag(r.kind)} ${name(r.ticker)}` },
-    { h: "Antal", n: 1, f: r => r.qty }, { h: "Inköp", n: 1, f: r => num(r.avg) + " " + esc(r.currency) }, { h: "Senast", n: 1, f: r => num(r.last) },
+    { h: "Antal", n: 1, f: r => esc(r.qty) }, { h: "Inköp", n: 1, f: r => num(r.avg) + " " + esc(r.currency) }, { h: "Senast", n: 1, f: r => num(r.last) },
     { h: "Värde", n: 1, f: r => kr(r.value) }, { h: "Resultat", n: 1, cls: r => sign(r.pnl), f: r => kr(r.pnl, 2) + " · " + pct(r.pnl_pct) },
     { h: "Stopp", n: 1, f: r => r.stop == null ? "–" : num(r.stop) }], d.positions, "Inga innehav. Allt ligger i kassan.");
   $("pending").innerHTML = table([
@@ -700,26 +706,29 @@ function render(d) {
     { h: "Aktie", cls: () => "id", f: r => name(r.ticker) }, { h: "Senast", n: 1, f: r => num(r.last) + " " + esc(r.currency) },
     { h: "Idag", n: 1, cls: r => sign(r.chg), f: r => pct(r.chg) }, { h: "Mot index", n: 1, cls: r => sign(r.rel), f: r => pct(r.rel) },
     { h: "Volym", n: 1, f: r => r.vol_ratio == null ? "–" : num(r.vol_ratio, 1) + "×" }], d.movers, "Ingen data än.");
-  const calDay = ts => { const t = new Date(ts.replace(" ", "T")), n = new Date(), days = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(n).setHours(0, 0, 0, 0)) / 864e5);
-    return `${days === 0 ? "idag" : days === 1 ? "imorgon" : t.toLocaleDateString("sv-SE", { weekday: "short", day: "numeric", month: "numeric" })} ${ts.slice(11, 16)}`; };
+  // tiderna är svensk tid, så "idag" och "imorgon" räknas mot dagens datum i Stockholm, inte i besökarens tidszon
+  const calDay = ts => { const day = Date.parse(ts.slice(0, 10) + "T00:00Z"),
+      today = Date.parse(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" }) + "T00:00Z"),
+      days = Math.round((day - today) / 864e5);
+    return `${days === 0 ? "idag" : days === 1 ? "imorgon" : new Date(day).toLocaleDateString("sv-SE", { timeZone: "UTC", weekday: "short", day: "numeric", month: "numeric" })} ${ts.slice(11, 16)}`; };
   const cal = (Array.isArray(d.calendar) ? d.calendar : []).filter(e => e && typeof e.ts === "string" && typeof e.label === "string").slice(0, 6)
     .map(e => `<li><span class="tk">${esc(e.label)}</span><span>${esc(calDay(e.ts))}${e.last == null ? "" : ` · förra ${num(e.last, 2)}`}${e.tier === 1 ? " · tungt besked" : ""}</span></li>`).join("");
-  $("earnings").innerHTML = cal + ((d.earnings || []).length ? d.earnings.map(e => `<li><span class="tk">${name(e.ticker)}</span><span>${esc(e.date)} · ${e.days === 0 ? "idag" : e.days === 1 ? "imorgon" : "om " + e.days + " dagar"}</span></li>`).join("") : '<li><span class="tk">–</span><span class="muted">Inga rapporter de närmaste fyra dagarna.</span></li>');
+  $("earnings").innerHTML = cal + ((d.earnings || []).length ? d.earnings.map(e => `<li><span class="tk">${name(e.ticker)}</span><span>${esc(e.date)} · ${e.days === 0 ? "idag" : e.days === 1 ? "imorgon" : "om " + esc(e.days) + " dagar"}</span></li>`).join("") : '<li><span class="tk">–</span><span class="muted">Inga rapporter de närmaste fyra dagarna.</span></li>');
   $("shorts").innerHTML = table([
     { h: "Aktie", cls: () => "id", f: r => name(r.ticker) }, { h: "Blankat", n: 1, f: r => num(r.pct) + " %" },
     { h: "Förändring", n: 1, cls: r => r.prev_pct == null ? "" : sign(r.prev_pct - r.pct), f: r => r.prev_pct == null ? "–" : (r.pct - r.prev_pct >= 0 ? "+" : "") + num(r.pct - r.prev_pct) },
     { h: "Datum", n: 1, f: r => esc(r.date) }], d.shorts || [], "Ingen blankningsdata än.");
   $("macro").innerHTML = `<div class="track">${Object.values(d.macro || {}).map(m => `<div class="m"><span class="n">${esc(m.name)}</span><span class="x">${num(m.last, m.last > 100 ? 0 : 2)} <span class="${sign(m.chg)}">${pct(m.chg)}</span></span></div>`).join("") || '<div class="m"><span class="n">Ingen data än</span></div>'}</div>`;
   macroRun();
-  const L = d.learn || {}, cell = c => !c || c.avg == null ? "–" : `<span class="${sign(c.avg)}">${pct(c.avg, 2)}</span> <span class="muted">${c.n} st · ${Math.round(c.hit * 100)} % upp</span>`;
+  const L = d.learn || {}, cell = c => !c || c.avg == null ? "–" : `<span class="${sign(c.avg)}">${pct(c.avg, 2)}</span> <span class="muted">${esc(c.n)} st${c.hit == null ? "" : ` · ${Math.round(c.hit * 100)} % upp`}</span>`;
   $("learn").innerHTML = table([
-    { h: "Signaltyp", cls: () => "id", f: r => esc(r.type) }, { h: "Händelser", n: 1, f: r => r.n },
+    { h: "Signaltyp", cls: () => "id", f: r => esc(r.type) }, { h: "Händelser", n: 1, f: r => esc(r.n) },
     { h: "1 timme", n: 1, f: r => cell(r["1h"]) }, { h: "Till stängning", n: 1, f: r => cell(r.eod) },
     { h: "+1 dag mot index", n: 1, f: r => cell(r["1d"]) }, { h: "+3 dagar mot index", n: 1, f: r => cell(r["3d"]) }],
     L.types || [], "Inga mätningar än. learn.py körs 22:45 varje vardag och blir bättre ju mer som loggats.");
   const R = d.review || {}, grp = (pre, rows) => (rows || []).map(g => ({ ...g, name: pre + g.name }));
   $("review").innerHTML = table([
-    { h: "Grupp", cls: () => "id", f: r => esc(r.name) }, { h: "Positioner", n: 1, f: r => r.n },
+    { h: "Grupp", cls: () => "id", f: r => esc(r.name) }, { h: "Positioner", n: 1, f: r => esc(r.n) },
     { h: "Resultat", n: 1, cls: r => sign(r.pnl), f: r => krs(r.pnl) },
     { h: "Mot index i snitt", n: 1, cls: r => sign(r.alpha), f: r => pct(r.alpha, 2) },
     { h: "Slog index", n: 1, f: r => r.measured ? `${r.beat} av ${r.measured}` : "–" }],
@@ -727,7 +736,7 @@ function render(d) {
     "Inga affärer än. Varje position jämförs med index under samma tid, efter avgifter.");
   $("handover-text").textContent = d.handover || "";
   $("sources").innerHTML = table([
-    { h: "Källa", cls: () => "id", f: r => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` },
+    { h: "Källa", cls: () => "id", f: r => safeUrl(r.url) ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name) },
     { h: "Vad", cls: () => "wrap", f: r => esc(r.what) },
     { h: "Används till", cls: () => "wrap", f: r => esc(r.use) },
     { h: "Hur ofta", f: r => esc(r.freq) },
@@ -760,6 +769,7 @@ document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click",
 const FOLD_KEY = "yolobot-folds";
 let folds = {};
 try { folds = JSON.parse(localStorage.getItem(FOLD_KEY) || "{}"); } catch (e) {}
+if (!folds || typeof folds !== "object" || Array.isArray(folds)) folds = {};
 const saveFolds = () => { try { localStorage.setItem(FOLD_KEY, JSON.stringify(folds)); } catch (e) {} };
 document.querySelectorAll("details.fold").forEach(el => {
   if (el.id in folds) el.open = folds[el.id];
@@ -1406,7 +1416,7 @@ function fallbackLines(key) {
     out.push({ text: `Portföljen ${kr(d.equity)}, månaden ${krs(m.month)} av ${kr(m.goal)}, ${vs}.` });
     const pos = d.positions || [];
     out.push({ text: pos.length ? "Innehav: " + pos.map(p => `${String(p.ticker).replace(".ST", "")} ${pct(p.pnl_pct)}`).join(", ") + `. Kassa ${Math.round(d.cash / d.equity * 100)} %.` : "Inga innehav, allt ligger i kassan." });
-    if ((d.pending || []).length) out.push({ text: `${d.pending.length} väntande order: ` + d.pending.map(o => `${o.side.toLowerCase()} ${String(o.ticker).replace(".ST", "")}`).join(", ") + "." });
+    if ((d.pending || []).length) out.push({ text: `${d.pending.length} väntande order: ` + d.pending.map(o => `${String(o.side || "").toLowerCase()} ${String(o.ticker).replace(".ST", "")}`).join(", ") + "." });
   }
   const pool = MEMES[key].filter(x => x !== lastLine);
   out.push({ text: pool[Math.floor(Math.random() * pool.length)] || MEMES[key][0], fx: "auto" });
@@ -1468,7 +1478,7 @@ function clock() {
     $("next").textContent = `Väntar på nästa synk · senaste data ${D ? String(D.generated).slice(11) : "–"}`;
     return;
   }
-  if (!ai.lines.length) { $("next").textContent = `Skriptade repliker · data från ${D ? esc(String(D.generated).slice(11)) : "–"}`; return; }
+  if (!ai.lines.length) { $("next").textContent = `Skriptade repliker · data från ${D ? String(D.generated).slice(11) : "–"}`; return; }
   const before = $("next").offsetHeight;
   $("next").innerHTML = `Skrivet av boten ${hm(ai.written)}` + (next ? ` · nästa koll <b>${when(next)}</b>, om ${left(next - Date.now())}` : "");
   if ($("next").offsetHeight !== before) fitFact();

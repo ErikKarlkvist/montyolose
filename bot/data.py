@@ -233,7 +233,7 @@ def fetch_insider(days_back: int = 2) -> list[dict]:
         except ValueError:
             continue
         out.append({
-            "published": row.get("Publiceringsdatum", ""), "issuer": row.get("Emittent", ""),
+            "published": iso_date(row.get("Publiceringsdatum", "")), "issuer": row.get("Emittent", ""),
             "person": row.get("Person i ledande ställning", ""), "role": row.get("Befattning", ""),
             "type": row.get("Karaktär", ""), "volume": vol, "price": price, "currency": row.get("Valuta", ""),
             "value": round(vol * price), "status": row.get("Status", ""),
@@ -279,22 +279,23 @@ def insider_clean(rows: list[dict], prices: dict, fx: dict) -> list[dict]:
 
 
 def insider_net_buys(rows: list[dict]) -> list[dict]:
-    """Nettoköp per aktie och person: förvärv minus avyttringar. Någon som köper och säljer lika mycket samma dag
-    (växling mellan egna depåer, lösen av derivat) har inte ökat sitt innehav. Rader från insider_clean räknas i SEK,
-    och flaggan följer med: "osäker" om någon av personens poster är osäker, annars "program" om någon är det."""
+    """Nettoköp per aktie och person: förvärv minus avyttringar i postens valuta (`value`). Någon som köper och säljer
+    lika mycket samma dag (växling mellan egna depåer, lösen av derivat) har inte ökat sitt innehav. Rader från
+    insider_clean ger också `value_sek` (None om valutan saknar kurs), och flaggan följer med: "osäker" om någon av
+    personens poster är osäker, annars "program" om någon är det. Makulerade poster räknas inte."""
     net: dict[tuple, dict] = {}
     for r in rows:
         typ = r["type"].lower()
         sign = 1 if "förvärv" in typ else -1 if "avyttring" in typ else 0
         if not sign or "makulerad" in (r.get("status") or "").lower():
             continue
-        cleaned = "value_sek" in r
-        if cleaned and r["value_sek"] is None:
-            continue
-        cur = "SEK" if cleaned else r["currency"]
-        e = net.setdefault((r["ticker"], r["person"], cur),
-                           {"ticker": r["ticker"], "person": r["person"], "role": r["role"], "currency": cur, "value": 0, "flag": ""})
-        e["value"] += sign * (r["value_sek"] if cleaned else r["value"])
+        e = net.setdefault((r["ticker"], r["person"], r["currency"]),
+                           {"ticker": r["ticker"], "person": r["person"], "role": r["role"], "currency": r["currency"],
+                            "value": 0, "value_sek": 0, "flag": "", "first": r["published"][:10]})
+        e["value"] += sign * r["value"]
+        sek = r.get("value_sek", r["value"] if r["currency"] == "SEK" else None)
+        e["value_sek"] = None if sek is None or e["value_sek"] is None else e["value_sek"] + sign * sek
+        e["first"] = min(e["first"], r["published"][:10])
         f = r.get("flag", "")
         if f == "osäker" or (f == "program" and not e["flag"]):
             e["flag"] = f
@@ -302,10 +303,19 @@ def insider_net_buys(rows: list[dict]) -> list[dict]:
 
 
 def insider_clusters(rows: list[dict]) -> list[dict]:
-    """Bolag där minst INSIDER_CLUSTER_MIN personer köpt netto (osäkra poster och programköp räknas inte).
-    `rows` är städade poster för de senaste INSIDER_CLUSTER_DAYS dagarna."""
+    """Bolag där minst INSIDER_CLUSTER_MIN personer köpt netto. `rows` är städade poster för de senaste
+    INSIDER_CLUSTER_DAYS dagarna. En person med någon osäker post eller programpost räknas inte alls, så att en
+    bortfiltrerad försäljning inte gör en nettosäljare till köpare."""
+    flagged = {(r["ticker"], r["person"]) for r in rows if r.get("flag")}
     by: dict[str, list] = {}
-    for e in insider_net_buys([r for r in rows if not r.get("flag")]):
-        by.setdefault(e["ticker"], []).append(e)
-    return [{"ticker": t, "persons": len(es), "value": sum(e["value"] for e in es)}
+    for e in insider_net_buys([r for r in rows if (r["ticker"], r["person"]) not in flagged]):
+        if e["value_sek"] is not None:
+            by.setdefault(e["ticker"], []).append(e)
+    return [{"ticker": t, "persons": len(es), "value": sum(e["value_sek"] for e in es), "first": min(e["first"] for e in es)}
             for t, es in by.items() if len(es) >= C.INSIDER_CLUSTER_MIN]
+
+
+def iso_date(s: str) -> str:
+    """FI:s datum till ISO ("2026-12-07 09:30:00"). Klarar redan ISO, "07/12/2026 09:30:00" och "07.12.2026"."""
+    m = re.match(r"\s*(\d{1,2})[./](\d{1,2})[./](\d{4})(.*)", s or "")
+    return f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}{m[4]}" if m else (s or "")

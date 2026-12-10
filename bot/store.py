@@ -94,12 +94,20 @@ def set_news_text(nid, text):
         con.execute("UPDATE news SET text=? WHERE id=?", (text, nid))
 
 
+def _insider_key(r):
+    return f"{r['published']}|{r['person']}|{r['type']}|{r['volume']}|{r['price']}"
+
+
 def put_insider(rows):
+    """Nya poster sparas. En post som FI makulerat tas bort, så att den inte räknas i kluster eller historik."""
+    gone = [r for r in rows if "makulerad" in (r.get("status") or "").lower()]
     with connect() as con:
+        for r in gone:
+            con.execute("DELETE FROM insider WHERE key=?", (_insider_key(r),))
         con.executemany(
             "INSERT OR IGNORE INTO insider VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            [(f"{r['published']}|{r['person']}|{r['type']}|{r['volume']}|{r['price']}", r["published"], r["ticker"],
-              r["issuer"], r["person"], r["role"], r["type"], r["volume"], r["price"], r["currency"], r["value"]) for r in rows])
+            [(_insider_key(r), r["published"], r["ticker"], r["issuer"], r["person"], r["role"], r["type"], r["volume"],
+              r["price"], r["currency"], r["value"]) for r in rows if r not in gone])
 
 
 def recent_insider(days: int) -> list[dict]:

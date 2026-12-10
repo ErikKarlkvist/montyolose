@@ -134,7 +134,8 @@ def fill_pending(prices: dict[str, float], fx: dict) -> list[dict]:
         else:
             mkt = C.market_of(o["ticker"])
             cur, open_ok = C.MARKETS[mkt]["currency"], hours.is_open(mkt)
-        if not open_ok:
+        expired = bool(spec and spec["kind"] == "option" and o["side"] == "SÄLJ" and I.years_to_expiry(spec) == 0)
+        if not open_ok and not expired:            # en förfallen option avräknas på förfallodagens kurs, inte nästa öppning
             o["note"] = "väntar på öppen marknad"
             continue
         px = prices.get(o["ticker"])
