@@ -47,8 +47,10 @@ def _run(force=False):
         return
     L.migrate_equity()
     benches = {m: C.MARKETS[m]["benchmark"] for m in C.MARKETS}
-    bars = D.fetch_bars(list(C.WATCHLIST) + list(benches.values()) + list(C.FX_TICKERS.values()))
+    bars = D.fetch_bars(list(C.WATCHLIST) + list(benches.values()) + list(C.FX_TICKERS.values())
+                         + list(C.INSIDER_FX.values()))
     fx = {cur: float(bars.pop(tk)["Close"].iloc[-1]) for cur, tk in C.FX_TICKERS.items() if tk in bars}
+    ins_fx = {**fx, **{cur: float(bars.pop(tk)["Close"].iloc[-1]) for cur, tk in C.INSIDER_FX.items() if tk in bars}}
     bench_bars = {m: bars.pop(tk, None) for m, tk in benches.items()}
     bench_px = {m: float(b["Close"].iloc[-1]) if b is not None else None for m, b in bench_bars.items()}
     prices = {k: float(v["Close"].iloc[-1]) for k, v in bars.items()}
@@ -127,7 +129,7 @@ def _run(force=False):
         if n["link"] and n["link"] not in seen and (n["link"], n["ticker"]) not in dup:
             dup.add((n["link"], n["ticker"]))
             new_news.append(n)
-    insider = load_insider()
+    insider = D.insider_clean(load_insider(), prices, ins_fx)   # SEK, och flaggan osäker eller program
     store.put_insider(insider)
 
     # hela texten för nya, matchade nyheter (max 6 per körning): innehav först, sedan pressmeddelanden, sist Yahoo.
@@ -160,10 +162,16 @@ def _run(force=False):
         if s["vol_ratio"] and s["vol_ratio"] >= C.TRIG_VOLUME_RATIO:
             triggers.append({"ticker": s["ticker"], "why": f"volym {s['vol_ratio']}x normalt"})
     for n in new_news:
-        triggers.append({"ticker": n["ticker"], "why": f"nyhet ({n['source']}): {n['title'][:90]}"})
+        side = "" if n.get("subject", True) else ", nämns bara"     # ett annat bolag är huvudperson
+        triggers.append({"ticker": n["ticker"], "why": f"nyhet ({n['source']}{side}): {n['title'][:90]}"})
     net_buys = D.insider_net_buys(insider)      # förvärv minus avyttringar per person, så att växlingar inte räknas
     for i in net_buys:
-        if i["value"] >= C.TRIG_INSIDER_KR:
+        if i["value"] < C.TRIG_INSIDER_KR or i.get("flag") == "osäker":   # osäker: priset långt från aktiens kurs
+            continue
+        if i.get("flag") == "program":                                    # aktieprogram: aldrig en stark signal
+            triggers.append({"ticker": i["ticker"], "why": f"insynsprogram: trolig programtilldelning {i['value']:,.0f} "
+                                                           f"{i['currency']} av {i['role']}".replace(",", " ")})
+        else:
             triggers.append({"ticker": i["ticker"], "strong": i["value"] >= C.WAKE_INSIDER_KR,
                              "why": f"insynsköp {i['value']:,.0f} {i['currency']} netto av {i['role']}".replace(",", " ")})
 
@@ -186,6 +194,11 @@ def _run(force=False):
         if a["date"] >= cutoff and a["action"] in ("up", "down", "init"):
             tgt = f", riktkurs {a['prev_target']:.0f} -> {a['target']:.0f}" if a["target"] else ""
             triggers.append({"ticker": a["ticker"], "why": f"analytiker {a['firm']}: {a['action']} {a['from'] or '–'} -> {a['to']}{tgt}"})
+    hist = D.insider_clean(safe(lambda: store.recent_insider(C.INSIDER_CLUSTER_DAYS), []), prices, ins_fx)
+    for c in D.insider_clusters(hist):
+        triggers.append({"ticker": c["ticker"], "strong": True,
+                         "why": f"insynskluster: {c['persons']} personer har köpt netto på {C.INSIDER_CLUSTER_DAYS} dagar, "
+                                f"totalt {c['value']:,.0f} SEK".replace(",", " ")})
     for t, v in attention.items():
         if v["ratio"] >= 3:
             triggers.append({"ticker": t, "why": f"uppmärksamhet: Wikipedia {v['yesterday']} visningar igår, {v['ratio']}x normalt"})
@@ -210,7 +223,7 @@ def _run(force=False):
     for n in new_news:
         if n["ticker"] in held_und:
             for tr in triggers:
-                if tr["ticker"] == n["ticker"] and tr["why"].startswith("nyhet"):
+                if tr["ticker"] == n["ticker"] and tr["why"].startswith("nyhet") and "nämns bara" not in tr["why"]:
                     tr["strong"] = True
     for s_ in sig:
         if s_["market"] in open_mkts and s_["ticker"] in live and abs(s_["rel"]) >= C.WAKE_REL_MOVE and (s_["vol_ratio"] or 0) >= C.TRIG_VOLUME_RATIO:

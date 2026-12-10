@@ -102,6 +102,15 @@ def put_insider(rows):
               r["issuer"], r["person"], r["role"], r["type"], r["volume"], r["price"], r["currency"], r["value"]) for r in rows])
 
 
+def recent_insider(days: int) -> list[dict]:
+    from datetime import datetime, timedelta
+    since = (datetime.now(C.TZ) - timedelta(days=days)).strftime("%Y-%m-%d")
+    with connect() as con:
+        return [dict(r) | {"status": ""} for r in con.execute(
+            "SELECT published, ticker, issuer, person, role, type, volume, price, currency, value FROM insider "
+            "WHERE published >= ? ORDER BY published", (since,))]
+
+
 def put_macro(ts, macro):
     with connect() as con:
         con.executemany("INSERT OR REPLACE INTO macro VALUES (?,?,?,?)",

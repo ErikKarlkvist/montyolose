@@ -29,13 +29,12 @@ def test_max_25_procent_per_aktie(latest):
     assert "KÖP 5 BOL.ST" in (C.DATA / "journal.md").read_text(encoding="utf-8")
 
 
-def test_max_antal_innehav(latest):
-    tks = ["BOL.ST", "ABB.ST", "SAND.ST", "SKF-B.ST", "TELIA.ST", "SAAB-B.ST"]
+def test_inget_tak_pa_antal_innehav(latest):
+    tks = ["BOL.ST", "ABB.ST", "SAND.ST", "SKF-B.ST", "TELIA.ST", "SAAB-B.ST", "VOLV-B.ST"]
     latest({t: 100.0 for t in tks})
-    for t in tks[:C.MAX_POSITIONS]:
+    for t in tks:                                            # sju små poster går bra, kassan och storleken styr
         trade.buy(t, 1, "test")
-    nej(trade.buy, tks[C.MAX_POSITIONS], 1, "test", match="innehav")
-    trade.buy(tks[0], 1, "test")                             # mer i ett befintligt går bra
+    assert len(L.orders()) == len(tks)
 
 
 def test_max_kop_per_vecka(latest):

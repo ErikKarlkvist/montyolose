@@ -92,9 +92,6 @@ def deriv_exposure(pos, prices, fx=None):
 
 
 def common_checks(tk, cash, pos, eq, pending_cost, cost):
-    open_names = set(pos) | {o["ticker"] for o in L.orders() if o["status"] == "väntar" and o["side"] == "KÖP"}
-    if tk not in open_names and len(open_names) >= C.MAX_POSITIONS:
-        sys.exit(f"Nej: redan {len(open_names)} innehav/väntande köp (max {C.MAX_POSITIONS})")
     if buys_this_week() >= C.MAX_BUYS_PER_WEEK:
         sys.exit(f"Nej: max {C.MAX_BUYS_PER_WEEK} köp per vecka")
     if cost + pending_cost > cash:
@@ -110,6 +107,13 @@ def deriv_order(iid, qty, amount, est_cost, reason):
         sys.exit(f"Nej: {est_cost:.0f} kr > {C.MAX_DERIV_PCT:.0%} av {eq:.0f} kr för en derivatposition")
     if deriv_exposure(pos, prices, fx) + est_cost > eq * C.MAX_DERIV_TOTAL:
         sys.exit(f"Nej: derivat totalt skulle överstiga {C.MAX_DERIV_TOTAL:.0%} av portföljen")
+    spec = I.get(iid)
+    unit = I.quote(iid, spec, prices, fx) if amount else None
+    if unit and float(amount) < unit * (1 + I.slippage(spec)):
+        reg = I.load()
+        reg.pop(iid, None)                                   # ordern blir inte av, så instrumentet ska inte ligga kvar
+        I.save(reg)
+        sys.exit(f"Nej: {float(amount):.0f} kr räcker inte till en enhet (ca {unit * (1 + I.slippage(spec)):.0f} kr per enhet)")
     common_checks(iid, cash, pos, eq, pending_cost, est_cost * 1.01)
     spec = I.get(iid)
     o = L.add_order(iid, "KÖP", qty, reason, amount)
@@ -151,7 +155,10 @@ def cert(direction, und, lev, amount, reason):
 
 def mini(direction, und, lev, amount, reason):
     und = resolve_underlying(und)
-    iid = I.make_mini(direction, und, float(lev))
+    prices, fx = latest()
+    S, lev = prices.get(und), float(lev)
+    rate = 1.0 if C.market_of(und) == "SE" else fx.get("USD")
+    iid = I.make_mini(direction, und, lev, S / lev * float(rate) if S and rate else None)
     deriv_order(iid, 0, float(amount), float(amount), reason)
 
 

@@ -56,6 +56,7 @@ def test_insyn_nettokop_raknas_per_person():
 def test_insynstrigger_bygger_pa_netto(offline, monkeypatch):
     rows = [_row("Förvärv", 100_000, 412.23), _row("Avyttring", 100_000, 419.97),
             _row("Förvärv", 10_000, 300.0, ticker="HM-B.ST")]
+    offline.update({"INVE-B.ST": 415.0, "HM-B.ST": 300.0})    # insynspriset måste ligga nära aktiens kurs
     monkeypatch.setattr(tick, "load_insider", lambda: rows)
     tick.main(force=True)
     trig = json.loads((C.DATA / "latest.json").read_text(encoding="utf-8"))["triggers"]

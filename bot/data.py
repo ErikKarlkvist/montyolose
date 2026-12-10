@@ -62,6 +62,7 @@ def capped_volume(today: pd.DataFrame, prev: pd.DataFrame, k: float | None = Non
 def signals(bars: dict[str, pd.DataFrame], benches: dict[str, pd.DataFrame]) -> list[dict]:
     """Dagens nyckeltal per aktie, beräknat på 15-minutersstaplar. Relativ rörelse mäts mot aktiens eget index."""
     bench_chg = {m: day_change(df) if df is not None and not df.empty else 0.0 for m, df in benches.items()}
+    bench_t5 = {m: trend5(df) if df is not None and not df.empty else None for m, df in benches.items()}
     rows = []
     for t, df in bars.items():
         mkt = C.market_of(t)
@@ -81,19 +82,25 @@ def signals(bars: dict[str, pd.DataFrame], benches: dict[str, pd.DataFrame]) -> 
         tv, pv = capped_volume(today, prev)
         past_vol = [pv[g.index].iloc[:n].sum() for g in past_days if len(g) >= n]
         vol_ratio = float(tv.sum() / (sum(past_vol) / len(past_vol))) if past_vol and sum(past_vol) else None
-        # 5-dagars trend
-        closes = [float(g["Close"].iloc[-1]) for g in past_days]
-        trend5 = last / closes[-5] - 1 if len(closes) >= 5 else None
+        t5, b5 = trend5(df), bench_t5.get(mkt)
         rows.append({
             "ticker": t, "market": mkt, "currency": C.MARKETS[mkt]["currency"],
             "last": round(last, 2), "chg": round(chg, 4), "rel": round(chg - bench_chg.get(mkt, 0.0), 4),
             "vwap": round(vwap, 2), "vs_vwap": round(last / vwap - 1, 4),
             "vol_ratio": round(vol_ratio, 2) if vol_ratio else None,
-            "trend5": round(trend5, 4) if trend5 is not None else None,
+            "trend5": round(t5, 4) if t5 is not None else None,
+            "rel5": round(t5 - b5, 4) if t5 is not None and b5 is not None else None,   # 5 dagar mot index (köpregel 3)
             "high": round(float(today["High"].max()), 2), "low": round(float(today["Low"].min()), 2),
             "bar_time": today.index[-1].strftime("%Y-%m-%d %H:%M"),
         })
     return rows
+
+
+def trend5(df: pd.DataFrame) -> float | None:
+    """Rörelsen sedan stängningen fem handelsdagar före dagens."""
+    prev = df[df.index.date < df.index[-1].date()]
+    closes = [float(g["Close"].iloc[-1]) for _, g in prev.groupby(prev.index.date)]
+    return float(df["Close"].iloc[-1]) / closes[-5] - 1 if len(closes) >= 5 else None
 
 
 def day_change(df: pd.DataFrame) -> float:
@@ -188,6 +195,13 @@ def premarket_from(frames: dict, now=None) -> dict[str, dict]:
     return out
 
 
+def is_subject(words, title: str) -> bool:
+    """Är bolaget huvudperson i rubriken? Det ska stå bland de första NEWS_SUBJECT_WORDS orden ("Tesla stock rises",
+    "Why Tesla shares…"). "Nio slides as Citi cuts target on Tesla threat" handlar om Nio och nämner bara Tesla."""
+    head = " ".join(title.lower().split()[:C.NEWS_SUBJECT_WORDS])
+    return _has_word(words, head)
+
+
 def match_news(news: list[dict]) -> list[dict]:
     out = []
     for n in news:
@@ -197,8 +211,11 @@ def match_news(news: list[dict]) -> list[dict]:
         wl = C.WATCHLIST_US if n["source"] == "Yahoo" else C.WATCHLIST_SE
         for t, words in wl.items():
             # MFN: bolaget står i länken även när rubriken bara säger "Delårsrapport Q2"
-            if _has_word(words, title) or (slug and slug in [w.strip() for w in words]):
-                out.append({**n, "ticker": t})
+            if _has_word(C.NEWS_EXCLUDE.get(t, []), title):
+                continue
+            by_slug = bool(slug and slug in [w.strip() for w in words])
+            if by_slug or _has_word(words, title):
+                out.append({**n, "ticker": t, "subject": by_slug or is_subject(words, title)})
     return out
 
 
@@ -234,16 +251,61 @@ def match_insider(rows: list[dict]) -> list[dict]:
     return out
 
 
+def insider_clean(rows: list[dict], prices: dict, fx: dict) -> list[dict]:
+    """Varje insynspost räknas om till SEK (`value_sek`, None när valutan saknar kurs) och får en flagga:
+    "osäker" när priset i SEK ligger mer än INSIDER_PRICE_BAND från aktiens kurs (fel bolag som SKF Vertevo på SKF-B,
+    räntepapper, poster där pris = volym), och "program" när minst INSIDER_PROGRAM_MIN personer förvärvat samma dag
+    till exakt samma pris (aktieprogram, inte fria köp över börsen). Utan kurs på aktien går priset inte att pröva."""
+    rate = {"SEK": 1.0, **{k: v for k, v in (fx or {}).items() if v}}
+    same: dict[tuple, set] = {}
+    for r in rows:
+        if "förvärv" in r["type"].lower():
+            same.setdefault((r["ticker"], r["published"][:10], r["price"]), set()).add(r["person"])
+    out = []
+    for r in rows:
+        k = rate.get((r.get("currency") or "SEK").upper())
+        px = prices.get(r["ticker"])
+        if px and C.market_of(r["ticker"]) == "US":
+            px = px * rate["USD"] if "USD" in rate else None
+        flag = ""
+        if k is None or r["price"] <= 0:
+            flag = "osäker"
+        elif px and abs(r["price"] * k / px - 1) > C.INSIDER_PRICE_BAND:
+            flag = "osäker"
+        elif len(same.get((r["ticker"], r["published"][:10], r["price"]), ())) >= C.INSIDER_PROGRAM_MIN:
+            flag = "program"
+        out.append({**r, "value_sek": round(r["value"] * k) if k is not None else None, "flag": flag})
+    return out
+
+
 def insider_net_buys(rows: list[dict]) -> list[dict]:
-    """Nettoköp per aktie och person: förvärv minus avyttringar i samma valuta. Någon som köper och säljer lika
-    mycket samma dag (växling mellan egna depåer, lösen av derivat) har inte ökat sitt innehav."""
+    """Nettoköp per aktie och person: förvärv minus avyttringar. Någon som köper och säljer lika mycket samma dag
+    (växling mellan egna depåer, lösen av derivat) har inte ökat sitt innehav. Rader från insider_clean räknas i SEK,
+    och flaggan följer med: "osäker" om någon av personens poster är osäker, annars "program" om någon är det."""
     net: dict[tuple, dict] = {}
     for r in rows:
         typ = r["type"].lower()
         sign = 1 if "förvärv" in typ else -1 if "avyttring" in typ else 0
         if not sign or "makulerad" in (r.get("status") or "").lower():
             continue
-        e = net.setdefault((r["ticker"], r["person"], r["currency"]),
-                           {"ticker": r["ticker"], "person": r["person"], "role": r["role"], "currency": r["currency"], "value": 0})
-        e["value"] += sign * r["value"]
+        cleaned = "value_sek" in r
+        if cleaned and r["value_sek"] is None:
+            continue
+        cur = "SEK" if cleaned else r["currency"]
+        e = net.setdefault((r["ticker"], r["person"], cur),
+                           {"ticker": r["ticker"], "person": r["person"], "role": r["role"], "currency": cur, "value": 0, "flag": ""})
+        e["value"] += sign * (r["value_sek"] if cleaned else r["value"])
+        f = r.get("flag", "")
+        if f == "osäker" or (f == "program" and not e["flag"]):
+            e["flag"] = f
     return [e for e in net.values() if e["value"] > 0]
+
+
+def insider_clusters(rows: list[dict]) -> list[dict]:
+    """Bolag där minst INSIDER_CLUSTER_MIN personer köpt netto (osäkra poster och programköp räknas inte).
+    `rows` är städade poster för de senaste INSIDER_CLUSTER_DAYS dagarna."""
+    by: dict[str, list] = {}
+    for e in insider_net_buys([r for r in rows if not r.get("flag")]):
+        by.setdefault(e["ticker"], []).append(e)
+    return [{"ticker": t, "persons": len(es), "value": sum(e["value"] for e in es)}
+            for t, es in by.items() if len(es) >= C.INSIDER_CLUSTER_MIN]

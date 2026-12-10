@@ -44,8 +44,7 @@ SLIPPAGE = 0.0005                       # 0,05 % mot oss på varje fyllning
 MAX_POSITION_PCT = 0.25                 # aktier
 MAX_DERIV_PCT = 0.15                    # per certifikat, mini future eller optionsposition (insatt belopp)
 MAX_DERIV_TOTAL = 0.40                  # alla derivat tillsammans
-MAX_POSITIONS = 5
-MAX_BUYS_PER_WEEK = 10
+MAX_BUYS_PER_WEEK = 20                  # inget tak på antal innehav (borttaget 2026-12-10): storlek per post och kassan räcker
 STOP_LOSS_PCT = 0.04                    # aktier, från inköpspris
 STOP_LOSS_DERIV = 0.20                  # certifikat och minis, från inköpskurs. Optioner har ingen stopp (max förlust = premien)
 # Vinstskydd (bot/exits.py, överenskommet med Erik 2026-12-09): när en post som mest varit uppe så här mycket från
@@ -66,7 +65,11 @@ SKIP_EDGE = 0.01                        # mer än så mot index åt rätt håll:
 TRIG_REL_MOVE = 0.025                   # rörelse mot marknadens index
 TRIG_VOLUME_RATIO = 2.0                 # dagens volym mot normal volym vid samma tid
 VOL_BAR_CAP = 5.0                       # en stapel räknas högst som 5x sin normala volym vid det klockslaget (blockaffärer)
-TRIG_INSIDER_KR = 500_000               # insynsköp (FI) större än så
+TRIG_INSIDER_KR = 500_000               # insynsköp (FI) större än så, omräknat till SEK
+INSIDER_FX = {"EUR": "EURSEK=X", "GBP": "GBPSEK=X", "NOK": "NOKSEK=X", "DKK": "DKKSEK=X", "CHF": "CHFSEK=X"}  # insynsposter i andra valutor
+INSIDER_PRICE_BAND = 0.15               # insynspriset i SEK måste ligga så nära aktiens kurs, annars "osäker" (fel bolag, räntepapper, skräp)
+INSIDER_PROGRAM_MIN = 3                 # så många personer som köper samma dag till exakt samma pris: trolig programtilldelning
+INSIDER_CLUSTER_MIN, INSIDER_CLUSTER_DAYS = 3, 7   # så många personer med nettoköp i samma bolag inom så många dagar: kluster
 
 # Starka triggers väcker en extra beslutsrunda mellan de schemalagda
 WAKE_INSIDER_KR = 2_000_000
@@ -103,6 +106,10 @@ SEED_US = {
     "JPM": ["jpmorgan"], "LLY": ["eli lilly", "lilly"], "V": ["visa"], "COST": ["costco"], "XOM": ["exxon"],
     "ORCL": ["oracle"], "CRM": ["salesforce"], "PLTR": ["palantir"], "UBER": ["uber"], "COIN": ["coinbase"],
 }
+
+# Namn som två bolag delar: en rubrik med något av de här orden kopplas inte till aktien
+NEWS_EXCLUDE = {"VOLV-B.ST": ["volvo cars", "volvo car", "volvo car ab"]}
+NEWS_SUBJECT_WORDS = 5                  # bolaget måste stå bland rubrikens första ord för att en nyhet ska bli stark
 
 WATCH_FILE = DATA / "watchlist.json"
 WATCH_MAX = 80                          # aktier totalt (kostar Yahoo-anrop per tick)

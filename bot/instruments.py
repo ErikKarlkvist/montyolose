@@ -27,6 +27,7 @@ OPT_MULT = 100
 RATE = 0.02
 VOL_PREMIUM = 1.15
 MINI_STOP_BUFFER = 0.03      # knock-out 3 % från finansieringsnivån
+MINI_MAX_UNIT = 200.0        # paritet (1, 10, 100 …) väljs så att en mini kostar högst så här mycket per enhet
 MONTHS_CALL, MONTHS_PUT = "ABCDEFGHIJKL", "MNOPQRSTUVWX"
 NAMES = {"^OMX": "OMXS30"}
 
@@ -81,11 +82,20 @@ def make_cert(direction, und, lev):
     return register(iid, {"kind": "cert", "direction": direction, "underlying": und, "lev": lev})
 
 
-def make_mini(direction, und, lev):
+def parity_for(unit_sek: float | None) -> int:
+    """Riktiga minis har paritet: en MINI L TSLA kan avse en tiondels aktie. Minsta paritet som ger högst MINI_MAX_UNIT kr."""
+    p = 1
+    while unit_sek and unit_sek / p > MINI_MAX_UNIT and p < 10_000:
+        p *= 10
+    return p
+
+
+def make_mini(direction, und, lev, unit_sek=None):
+    """unit_sek: värdet av en mini med paritet 1, i kr (underliggande / hävstång). Avgör pariteten."""
     direction = direction.upper()
     assert direction in ("LONG", "SHORT") and 1.5 <= lev <= 10, "LONG/SHORT och hävstång 1,5–10"
     iid = _next_id(f"MINI{'L' if direction == 'LONG' else 'S'}-{short(und).replace(' ', '')}")
-    return register(iid, {"kind": "mini", "direction": direction, "underlying": und, "lev": lev})
+    return register(iid, {"kind": "mini", "direction": direction, "underlying": und, "lev": lev, "parity": parity_for(unit_sek)})
 
 
 def third_friday(y, m):
@@ -185,12 +195,13 @@ def quote(iid, spec, prices, fx):
     if k == "mini":
         if "knocked" in spec:
             return spec["knocked"]
+        par = spec.get("parity", 1)
         if "fill" not in spec:
-            return round(S / spec["lev"] * _fx(und, fx), 4)
+            return round(S / spec["lev"] * _fx(und, fx) / par, 4)
         F = spec["fill"]["financing"]
         days = (date.today() - date.fromisoformat(spec["fill"]["date"])).days
         intrinsic = (S - F) if spec["direction"] == "LONG" else (F - S)
-        return round(max(0.0, intrinsic) * _fx(und, fx) * (1 - DAILY_FEE) ** days, 4)
+        return round(max(0.0, intrinsic) * _fx(und, fx) * (1 - DAILY_FEE) ** days / par, 4)
     raise ValueError(k)
 
 
@@ -204,7 +215,7 @@ def knockout_check(iid, spec, prices, fx):
     hit = S is not None and ((spec["direction"] == "LONG" and S <= stop) or (spec["direction"] == "SHORT" and S >= stop))
     if not hit:
         return None
-    residual = round(abs(stop - F) * _fx(spec["underlying"], fx) * 0.5, 4)   # emittenten löser in under stoppnivån
+    residual = round(abs(stop - F) * _fx(spec["underlying"], fx) * 0.5 / spec.get("parity", 1), 4)   # emittenten löser in under stoppnivån
     reg = load()
     reg[iid]["knocked"] = residual
     save(reg)
@@ -251,8 +262,9 @@ def describe(iid, spec, side, qty, price, gross):
     if spec["kind"] == "mini":
         f = spec.get("fill", {})
         lvl = f" med finansieringsnivå nära {f['financing']:.2f} {und_currency(spec['underlying'])}" if f else ""
+        par = f", paritet {spec['parity']}" if spec.get("parity", 1) > 1 else ""
         return (f"{verb} MINI {'L' if spec['direction'] == 'LONG' else 'S'} {und.upper().replace(' ', '')} AVA{lvl} "
-                f"(hävstång ca {spec['lev']:g}) för ca {_kr(gross)} kr")
+                f"(hävstång ca {spec['lev']:g}{par}) för ca {_kr(gross)} kr")
     if spec["kind"] == "option":
         exp = date.fromisoformat(spec["expiry"])
         typ = "säljoption" if spec["right"] == "PUT" else "köpoption"

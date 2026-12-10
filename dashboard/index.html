@@ -676,7 +676,7 @@ function render(d) {
     <div class="stat"><span class="label">Portföljvärde</span><span class="v">${kr(d.equity)}</span><span class="s ${sign(d.total_return)}">${pct(d.total_return, 2)} sedan start</span></div>
     <div class="stat"><span class="label">OMXS30 samma period</span><span class="v ${sign(d.bench_se)}">${pct(d.bench_se, 2)}</span><span class="s">${vs(d.bench_se)}</span></div>
     <div class="stat"><span class="label">S&amp;P 500 samma period</span><span class="v ${sign(d.bench_us)}">${pct(d.bench_us, 2)}</span><span class="s">${vs(d.bench_us)}</span></div>
-    <div class="stat"><span class="label">Kassa</span><span class="v">${kr(d.cash)}</span><span class="s">${d.positions.length} av ${d.rules.max_positions} innehav</span></div>
+    <div class="stat"><span class="label">Kassa</span><span class="v">${kr(d.cash)}</span><span class="s">${d.positions.length} innehav</span></div>
     <div class="stat"><span class="label">Betalda avgifter</span><span class="v down">${kr(d.fees_paid, 2)}</span><span class="s">${d.trades.length} affärer</span></div>
     <div class="stat goal"><span class="label">Månadsmål ${esc(d.month)} · ${kr(d.goal)} vinst låser upp 100 kr/mån</span>
       <div class="goal-row"><span class="v ${sign(d.month_pnl)}">${(d.month_pnl > 0 ? "+" : "") + kr(d.month_pnl, 2)}</span><span class="s">av ${kr(d.goal)} · ${Math.round(Math.max(0, prog) * 100)} %</span></div>
@@ -746,7 +746,7 @@ function render(d) {
   $("features").innerHTML = features(d.features_md);
   const r = d.rules, p = v => Math.round(v * 100) + " %";
   $("scripts").innerHTML = `<div class="scripts">${d.scripts.map(s => `<div class="script"><b>${esc(s.file)}</b><span>${esc(s.what)}</span></div>`).join("")}
-    <div class="script"><b>Riskregler</b><span>Aktier max ${p(r.max_position)} per bolag, stopp −${p(r.stop)}. Derivat max ${p(r.max_deriv)} per position och ${p(r.max_deriv_total)} totalt, stopp −${p(r.stop_deriv)} (inte optioner). Max ${r.max_positions} innehav och ${r.max_buys_week} köp per vecka. Courtage ${esc(r.courtage)}, växling ${num(r.fx_fee * 100)} % i USD, slippage ${num(r.slippage * 100)} % på aktier.</span></div></div>`;
+    <div class="script"><b>Riskregler</b><span>Aktier max ${p(r.max_position)} per bolag, stopp −${p(r.stop)}. Derivat max ${p(r.max_deriv)} per position och ${p(r.max_deriv_total)} totalt, stopp −${p(r.stop_deriv)} (inte optioner). Max ${r.max_buys_week} köp per vecka, inget tak på antal innehav. Courtage ${esc(r.courtage)}, växling ${num(r.fx_fee * 100)} % i USD, slippage ${num(r.slippage * 100)} % på aktier.</span></div></div>`;
   mascot(d);
   hotTips(d);
   talk(d);

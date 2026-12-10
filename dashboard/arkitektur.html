@@ -361,7 +361,7 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
 <section>
   <h2>Gränser som koden håller</h2>
   <div class="cols">
-    <div class="card"><h3>Riskregler i trade.py</h3><p>Högst 25 % i en aktie, 15 % per derivat och 40 % i derivat totalt, fem innehav och tio köp per vecka. En order som bryter mot dem avvisas innan den skrivs.</p></div>
+    <div class="card"><h3>Riskregler i trade.py</h3><p>Högst 25 % i en aktie, 15 % per derivat och 40 % i derivat totalt och 20 köp per vecka. En order som bryter mot dem avvisas innan den skrivs.</p></div>
     <div class="card"><h3>Bara dagens kurser</h3><p>En aktie utan stapel från i dag fylls inte och löser inte ut stopp. Yahoo ligger 15 minuter efter i Stockholm, så första ticken har annars gårdagens stängning.</p></div>
     <div class="card"><h3>En skrivare i taget</h3><p>Ett lås i databasen gör att två tickar, eller en tick och en order, aldrig skriver samtidigt, oavsett om de körs på GitHub, på Macen eller i Claudes moln. Samma order kan inte fyllas två gånger.</p></div>
     <div class="card"><h3>Liten kontext</h3><p>Claude läser aldrig tabellerna rakt av. <code>q.py</code> svarar alltid kort, så en runda börjar på ungefär 40 rader.</p></div>
@@ -631,7 +631,7 @@ footer { color: var(--fg-faint); font-size: 12px; font-family: var(--font-mono);
       d: "Boten anger vad, hur mycket och varför. Motiveringen sparas och används senare när affärerna utvärderas mot index.",
       s: 'trade.py mini long TSLA 2 1400 "motivering"' },
     { ph: R, a: 6, b: 3, l: "kontrollerar riskregler, sparar väntande order", t: "Reglerna håller, inte boten",
-      d: "trade.py avvisar order som bryter mot riskreglerna: högst 25 % i en aktie, 15 % per derivat, 40 % i derivat totalt, fem innehav och tio köp per vecka. En godkänd order sparas som väntande och fylls i steg 3 i nästa tick.",
+      d: "trade.py avvisar order som bryter mot riskreglerna: högst 25 % i en aktie, 15 % per derivat, 40 % i derivat totalt och 20 köp per vecka. En godkänd order sparas som väntande och fylls i steg 3 i nästa tick.",
       s: "tabellen orders (status väntar)" },
     { ph: R, a: 5, b: 6, l: "note · bot · tips · think · answer", t: "Dagbok och det som syns i panelen",
       d: "En dagboksrad med vad den såg och beslutade, nya repliker till maskoten, lästips, rundans tankar och svar på öppna frågor. Dagboken är botens minne till nästa runda.",

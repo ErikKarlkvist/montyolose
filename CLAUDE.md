@@ -42,7 +42,7 @@ Lägg aldrig anslutningssträngen i en fil som committas. Kör aldrig launchd-jo
 ```bash
 .venv/bin/python q.py                       # läget, ca 40 rader. Börja alltid här
 .venv/bin/python q.py ticker SAAB-B 10      # en aktie: kurs per dag, dagens kurva per kvart med VWAP, förhandel, händelser, nyheter, insyn, blankning, rapport
-.venv/bin/python q.py events insyn 14       # loggade triggers (typer: rörelse, volym, rörelse+volym, kandidat, förhandel, nyhet, insyn, analytiker, uppmärksamhet, rapport, blankning, optioner)
+.venv/bin/python q.py events insyn 14       # loggade triggers (typer: rörelse, volym, rörelse+volym, kandidat, förhandel, nyhet, insyn, insynskluster, insynsprogram, analytiker, uppmärksamhet, rapport, blankning, optioner)
 .venv/bin/python q.py news NVDA 3           # rubriker med id
 .venv/bin/python q.py read <id>             # brödtext för en nyhet, max 4 000 tecken (hämtas vid läsningen om ticken inte hann)
 .venv/bin/python q.py journal 10            # senaste dagboksraderna
@@ -133,7 +133,7 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 | `bot/watchlist.py` | Bevakningslistan som boten själv ändrar (`data/watchlist.json`) |
 | `bot/discover.py` | Kandidater utanför listan (`data/candidates.json`): Yahoos screener med egna platser per börs, omsökt varje tick medan börsen är öppen (annars var 3:e timme), och insynsköp. En obevakad aktie som rör sig minst 8 % mot index på minst dubbel volym blir triggertypen `kandidat` och läggs på bevakning på prov, högst 2 per dag (`CAND_*` i `bot/config.py`). Efter 5 dagar utan händelser föreslår `q.py` borttag |
 | `bot/hours.py` | Öppettider och helgdagar, båda börserna |
-| `bot/data.py` | Yahoo-kurser, RSS (MFN, Cision, Di, Yahoo), FI:s insynsregister. MFN matchas på bolaget i länken när rubriken saknar namnet. Förhandelskurs i USA för innehavens underliggande (`fetch_premarket`, triggertypen `förhandel` vid minst 3 %), och rubriker för enskilda aktier (`fetch_ticker_news`, `fetch_company_releases`) |
+| `bot/data.py` | Yahoo-kurser, RSS (MFN, Cision, Di, Yahoo), FI:s insynsregister. MFN matchas på bolaget i länken när rubriken saknar namnet. Rubriker med ett annat bolags namn spärras per aktie (`NEWS_EXCLUDE`, t.ex. Volvo Cars för VOLV-B), och en nyhet där bolaget inte står bland rubrikens första fem ord blir "nämns bara" och aldrig stark. Insynsposter räknas om till SEK, märks "osäker" när priset ligger mer än 15 % från aktiens kurs (ingen trigger) och "program" när minst tre personer köpt samma dag till samma pris (triggertypen `insynsprogram`, aldrig stark). Minst tre personer med nettoköp i samma bolag på sju dagar ger triggertypen `insynskluster` (`INSIDER_*` i `bot/config.py`). `rel5` i signalerna är fem dagar mot index. Förhandelskurs i USA för innehavens underliggande (`fetch_premarket`, triggertypen `förhandel` vid minst 3 %), och rubriker för enskilda aktier (`fetch_ticker_news`, `fetch_company_releases`) |
 | `bot/extras.py` | Artikeltext, rapportdatum, FI:s blankningsregister |
 | `q.py` | Korta svar ur all data, se ovan |
 | `tests/`, `pytest.ini` | Testerna, se Tester |
@@ -143,7 +143,7 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 | `bot/review.py` | Egna beslut utvärderade (`q.py eval`): affärer mot index under samma tid per verktyg och skäl, avstådda beslut (`trade.py skip`, `data/skips.json`) mot vad som hände sedan, och insatsnivå per skäl (`SIZE_LEVELS` i `bot/config.py`: 7,5, 15, 20 eller 25 % efter hur skälet gått mot index) |
 | `bot/macrocal.py` | Ekonomisk kalender från Yahoo, två gånger per dag (`data/econ.json`). `trade.py` varnar för hävstång dygnet före ett tungt besked |
 | `bot/optflow.py` | Optionsflöde för USA-bolagen, en gång i timmen (`data/optflow.json`, dagssummor i databasen). Triggertypen `optioner` |
-| `bot/instruments.py` | Simulering av certifikat, mini futures och optioner, och Avanza-texter |
+| `bot/instruments.py` | Simulering av certifikat, mini futures och optioner, och Avanza-texter. Minis får paritet (1, 10, 100 …) så att en enhet kostar högst 200 kr, och `trade.py` avvisar direkt ett belopp som inte räcker till en enhet |
 | `bot/ledger.py` | Bokföring i SEK med courtage och växlingsavgift |
 | `bot/wake.py` | Extra beslutsrunda vid stark trigger, och frågeläget för `trade.py ask`. Startar den inte (t.ex. ej inloggad) varnar `q.py` och kvoten räknas inte av |
 | `bot/cloud.py` | Molnläge: Postgres i stället för SQLite och CSV, filerna i tabellen `docs`, lås i databasen. `init`, `migrate`, `status` |

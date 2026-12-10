@@ -122,14 +122,17 @@ def brief():
     open_m = {m for m, v in d.get("markets", {}).items() if v.get("status") == "öppen"}
     movers = [s for s in d.get("signals", []) if s["market"] in open_m][:6]
     if movers:
-        out.append("Mot index: " + " · ".join(f"{short(s['ticker'])} {pct(s['rel'])} (v{s['vol_ratio'] or 0:.1f}x)" for s in movers))
+        out.append("Mot index idag / 5 dagar: " + " · ".join(
+            f"{short(s['ticker'])} {pct(s['rel'])}" + (f" / {pct(s['rel5'])}" if s.get("rel5") is not None else "")
+            + f" (v{s['vol_ratio'] or 0:.1f}x)" for s in movers))
     news = [n for n in d.get("news", []) if n.get("new")][:5]
     if news:
         out.append("Nya nyheter (q.py read ID):")
         out += [f"  {n['id']} {short(n['ticker'])} [{n['source']}] {cut(n['title'], 90)}" for n in news]
     ins = d.get("insider", [])[:3]
     if ins:
-        out.append("Insynsköp: " + " · ".join(f"{short(i['ticker'])} {i['role']} {i['value']:,.0f} {i['currency']}".replace(",", " ") for i in ins))
+        out.append("Insynsköp: " + " · ".join(f"{short(i['ticker'])} {i['role']} {i['value']:,.0f} {i['currency']}".replace(",", " ")
+                                          + (f" ({i['flag']})" if i.get("flag") else "") for i in ins))
     if d.get("earnings"):
         out.append("Rapporter: " + " · ".join(f"{short(e['ticker'])} {e['date']}" for e in d["earnings"]))
     cal = MC.upcoming(MC.cached(), days=7)
