@@ -4,7 +4,6 @@ Kräver Playwright och Chrome (finns på GitHub Actions ubuntu-latest). Hoppas a
 import functools
 import http.server
 import json
-import shutil
 import threading
 from datetime import datetime
 from pathlib import Path

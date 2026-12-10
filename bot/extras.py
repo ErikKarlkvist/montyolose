@@ -6,7 +6,6 @@ import zipfile
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 
-import pandas as pd
 import requests
 import yfinance as yf
 from bs4 import BeautifulSoup

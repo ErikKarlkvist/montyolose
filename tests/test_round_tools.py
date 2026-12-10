@@ -10,7 +10,7 @@ import learn
 import q
 import tick
 import trade
-from bot import config as C, data as D, discover, extras as X, hours, ledger as L, review, store
+from bot import config as C, data as D, discover, extras as X, hours, review, store
 
 
 # --- skälet som tagg -------------------------------------------------------------------------------
