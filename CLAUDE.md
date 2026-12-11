@@ -47,7 +47,7 @@ Lägg aldrig anslutningssträngen i en fil som committas. Kör aldrig launchd-jo
 .venv/bin/python q.py read <id>             # brödtext för en nyhet, max 4 000 tecken (hämtas vid läsningen om ticken inte hann)
 .venv/bin/python q.py journal 10            # senaste dagboksraderna
 .venv/bin/python q.py candidates            # aktier utanför listan som sticker ut, per börs (screener + insyn), med rubriker för de tre främsta
-.venv/bin/python q.py eval                  # mina egna affärer mot index per verktyg och skäl, insatsnivå per skäl, och avstådda beslut
+.venv/bin/python q.py eval                  # mina egna affärer mot index per verktyg och skäl, insatsnivå per skäl, hur sent jag kom in, och avstådda beslut
 .venv/bin/python q.py calendar 14           # tunga makrobesked framåt (! = Fed, KPI, jobbrapport, Riksbanken)
 .venv/bin/python q.py options NVDA          # optionsflödet i USA: put/call, volym mot egen median, ovanliga kontrakt
 .venv/bin/python q.py talk                  # rundans tankar och frågorna till boten med svar
@@ -140,7 +140,7 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 | `bot/store.py` | SQLite-lagret: signals, events, news, insider, macro |
 | `bot/rotate.py` | Månadsrotation av dagbok och loggar |
 | `bot/edge.py` | Historiklogg, makro, analytikerändringar, Wikipedia-uppmärksamhet |
-| `bot/review.py` | Egna beslut utvärderade (`q.py eval`): affärer mot index under samma tid per verktyg och skäl, avstådda beslut (`trade.py skip`, `data/skips.json`) mot vad som hände sedan, och insatsnivå per skäl (`SIZE_LEVELS` i `bot/config.py`: 7,5, 15, 20 eller 25 % efter hur skälet gått mot index) |
+| `bot/review.py` | Egna beslut utvärderade (`q.py eval`): affärer mot index under samma tid per verktyg och skäl, avstådda beslut (`trade.py skip`, `data/skips.json`) mot vad som hände sedan, insatsnivå per skäl (`SIZE_LEVELS` i `bot/config.py`: 7,5, 15, 20 eller 25 % efter hur skälet gått mot index), och hur sent varje köp kom in: den underliggande aktiens kurva samma dag ur `signals` åt affärens håll (gap vid öppning, andel av dagens bästa rörelse som redan skett, tid och rörelse sedan dagens första trigger, utfall till stängning och efter `SKIP_DAYS` handelsdagar; sent = minst `LATE_TAKEN`). Bara rader under börsens öppettid räknas, eftersom synken och tickarna före öppning sparar förra sessionens kurs med dagens datum. Derivat på index saknar kurva i `signals` och visas som bortfall |
 | `bot/macrocal.py` | Ekonomisk kalender från Yahoo, två gånger per dag (`data/econ.json`). `trade.py` varnar för hävstång dygnet före ett tungt besked |
 | `bot/optflow.py` | Optionsflöde för USA-bolagen, en gång i timmen (`data/optflow.json`, dagssummor i databasen). Triggertypen `optioner` |
 | `bot/instruments.py` | Simulering av certifikat, mini futures och optioner, och Avanza-texter. Minis får paritet (1, 10, 100 …) så att en enhet kostar högst 200 kr, och `trade.py` avvisar direkt ett belopp som inte räcker till en enhet |

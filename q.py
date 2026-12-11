@@ -364,7 +364,38 @@ def evaluate():
             lvl = f"  nivå {g['level']}: insats upp till {g['size']:.0%}" if "level" in g else ""
             print(f"  {g['name']:18} {g['n']} st  {g['pnl']:+8.0f} kr  alfa i snitt {pct(g['alpha'], 2):>8}  slog index {g['beat']} av {g['measured']}{lvl}")
     print("Få affärer säger lite. S&P 500 räknas i dollar, mina siffror i kronor.")
+    late()
     skips(rv)
+
+
+def late():
+    """Hur sent kom jag in: varje köp mot den underliggande aktiens kurva samma dag, åt affärens håll."""
+    try:
+        tm = review.timing()
+    except Exception as e:                                      # databasen svarar inte: resten av eval går ändå
+        print(f"Hur sent kom jag in: kunde inte läsa kurvorna ({cut(str(e), 80)}).")
+        return
+    if tm["rows"]:
+        print(f"Hur sent kom jag in (åt affärens håll; taget = del av dagens bästa rörelse vid köpet, sent från {C.LATE_TAKEN:.0%}; "
+              "trigger = tid i öppen handel sedan dagens första, * = före öppning):")
+        for r in tm["rows"][-10:]:
+            taken = "–" if r["taken"] is None else f"{r['taken']:.0%}"
+            trig = (f"{r['lag_min']} min{'*' if r['trigger_pre_open'] else ''} {pct(r['since_trigger'], 1)}"
+                    if r["lag_min"] is not None else "ingen")
+            print(f"  {r['ts'][5:16]} {short(r['ticker'])[:16]:16} [{r['why']}] gap {pct(r['gap'], 1)} köp {pct(r['move'], 1)} "
+                  f"av {pct(r['best'], 1)} = {taken} · trigger {trig} · stängn {pct(r['after_close'], 1)}"
+                  + (f" · +{r['after_days']}d {pct(r['after_n'], 1)}" if r["after_n"] is not None else ""))
+        print("  Per skäl:")
+        for g in tm["by_why"] + [{"name": "alla", **tm["total"]}]:
+            taken = "–" if g["taken"] is None else f"{g['taken']:.0%}"
+            lag = "–" if g["lag_min"] is None else f"{g['lag_min']:.0f} min"
+            print(f"  {g['name']:16} {g['n']} köp, taget {taken} ({g['late']} sena), gap {pct(g['gap'], 1)}, trigger {lag}, "
+                  f"stängn {pct(g['after_close'], 1)}, +{C.SKIP_DAYS}d {pct(g['after_n'], 1)}")
+    else:
+        print("Hur sent kom jag in: inga köp med kurva att mäta.")
+    if tm["missing"]:
+        print(f"  Utan kurva ({len(tm['missing'])} köp, t.ex. derivat på index, som inte loggas per tick): "
+              + ", ".join(f"{short(r['ticker'])} {r['ts'][5:10]}" for r in tm["missing"][-6:]))
 
 
 def skips(rv):
