@@ -5,6 +5,7 @@
 Det här är projektets logg. Botens egna ändringar av strategin står i ändringsloggen i `data/STRATEGY.md`, och vad den gjort varje runda står i dagboken (`q.py journal`).
 
 ## 2026-12-11
+- **Derivat på en enskild aktie högst 10 % per post** (`MAX_DERIV_PCT_STOCK` i `bot/config.py`, överenskommet med Erik). Index behåller 15 %, och taket för alla derivat är kvar på 40 %. Varför: en enskild aktie kan gapa förbi stoppen på −20 %. TSLA-minin (15 %) gav −462 kr när Tesla öppnade −11 % 7/12, och med 10 % hade förlusten blivit ca −310 kr. Poster som redan ägs påverkas inte.
 - **Veckoreflektion 2026-V50 med regelförslag** (`docs/veckoreflektioner/2026-V50.md`). Bara förslag, inga ändringar i koden. Varför: veckan blev −7,3 % mot OMXS30 −2,4 % och S&P 500 −2,8 %. Två mönster syns: hävstång på en obekräftad uppgift (TSLA-minin, −462 kr) och rapportköp långt efter gapet. Dessutom räknar learn inte åt triggerns håll, och BLUE.ST ger falska kandidattriggers varje morgon. Förslagen: högst 10 % per derivatpost på en enskild aktie (riskregel, kräver Eriks ja), tre punkter till botens strategi, och fyra gratisverktyg.
 
 ## 2026-12-10

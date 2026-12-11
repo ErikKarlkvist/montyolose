@@ -51,17 +51,29 @@ def test_kassan_raknar_med_vantande_kop(latest):
     nej(trade.buy, "NVDA", 1, "test", match="kassa")         # 2 000 kr till räcker inte
 
 
-def test_certifikat_max_15_procent(latest):
+def test_certifikat_pa_aktie_max_10_procent(latest):
     latest({"NVDA": 150.0})
-    nej(trade.cert, "bull", "NVDA", "3", "1600", "test", match="15%")
-    trade.cert("bull", "NVDA", "3", "1500", "test")
+    nej(trade.cert, "bull", "NVDA", "3", "1100", "test", match="10%")
+    trade.cert("bull", "NVDA", "3", "1000", "test")
+
+
+def test_certifikat_pa_index_max_15_procent(latest):
+    latest({"^OMX": 2500.0})
+    nej(trade.cert, "bull", "^OMX", "3", "1600", "test", match="15%")
+    trade.cert("bull", "^OMX", "3", "1500", "test")
+
+
+def test_mini_pa_aktie_max_10_procent(latest):
+    latest({"TSLA": 400.0})
+    nej(trade.mini, "long", "TSLA", "5", "1400", "test", match="10%")   # som TSLA-minin 30/11
 
 
 def test_derivat_totalt_max_40_procent_raknar_vantande(latest):
-    latest({"NVDA": 150.0, "AAPL": 200.0, "MSFT": 400.0})
-    trade.cert("bull", "NVDA", "3", "1500", "test")
-    trade.cert("bull", "AAPL", "3", "1500", "test")
-    nej(trade.cert, "bull", "MSFT", "3", "1500", "test", match="40%")   # 4 500 kr > 4 000 kr
+    latest({"NVDA": 150.0, "AAPL": 200.0, "MSFT": 400.0, "^OMX": 2500.0})
+    trade.cert("bull", "NVDA", "3", "1000", "test")
+    trade.cert("bull", "AAPL", "3", "1000", "test")
+    trade.cert("bull", "^OMX", "3", "1500", "test")
+    nej(trade.cert, "bull", "MSFT", "3", "1000", "test", match="40%")   # 4 500 kr > 4 000 kr
 
 
 def test_okand_underliggande(latest):

@@ -28,7 +28,7 @@ def test_derivattaket_raknar_vantande_order_i_samma_instrument(latest):
     iid = I.make_cert("bull", "BOL.ST", 2)
     L.add_order(iid, "KÖP", 0, "test", amount=1000)
     cash, pos = L.state()
-    nej(trade.deriv_checks, iid, 1000, 1000.0, *trade.latest(), cash, pos, match="15%")
+    nej(trade.deriv_checks, iid, 1000, 1000.0, *trade.latest(), cash, pos, match="10%")
 
 
 def test_vantande_option_kostar_premien_i_kronor_utan_vaxling(latest):
@@ -40,7 +40,7 @@ def test_vantande_option_kostar_premien_i_kronor_utan_vaxling(latest):
 
 def test_avvisad_derivatorder_lamnar_inget_instrument_kvar(latest):
     latest({"BOL.ST": 480.0})
-    nej(trade.cert, "bull", "BOL.ST", 2, 2000, "[nyhet] test", match="15%")
+    nej(trade.cert, "bull", "BOL.ST", 2, 2000, "[nyhet] test", match="10%")
     assert not [v for v in I.load().values() if v["kind"] == "cert"]
 
 
