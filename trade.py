@@ -133,14 +133,24 @@ def deriv_order(iid, qty, amount, est_cost, reason):
         print(warn)
 
 
+def deriv_cap(spec):
+    """Tak per derivatposition: index (^OMX, ^GSPC) har MAX_DERIV_PCT, en enskild aktie det lägre MAX_DERIV_PCT_STOCK,
+    eftersom en aktie kan gapa förbi stoppen på en nyhet över natten."""
+    und = (spec or {}).get("underlying", "")
+    if und.startswith("^"):
+        return C.MAX_DERIV_PCT, "på index"
+    return C.MAX_DERIV_PCT_STOCK, "på en enskild aktie"
+
+
 def deriv_checks(iid, amount, est_cost, prices, fx, cash, pos):
     eq = cash + L.value(pos, prices, fx)
     already = pos.get(iid, {}).get("qty", 0) * (prices.get(iid) or pos.get(iid, {}).get("avg_local", 0)) + pending_for(iid, prices, fx)
-    if already + est_cost > eq * C.MAX_DERIV_PCT:
-        sys.exit(f"Nej: {already + est_cost:.0f} kr > {C.MAX_DERIV_PCT:.0%} av {eq:.0f} kr för en derivatposition")
+    spec = I.get(iid)
+    cap, what = deriv_cap(spec)
+    if already + est_cost > eq * cap:
+        sys.exit(f"Nej: {already + est_cost:.0f} kr > {cap:.0%} av {eq:.0f} kr för en derivatposition {what}")
     if deriv_exposure(pos, prices, fx) + est_cost > eq * C.MAX_DERIV_TOTAL:
         sys.exit(f"Nej: derivat totalt skulle överstiga {C.MAX_DERIV_TOTAL:.0%} av portföljen")
-    spec = I.get(iid)
     unit = I.quote(iid, spec, prices, fx) if amount else None
     if unit and float(amount) < unit * (1 + I.slippage(spec)):
         sys.exit(f"Nej: {float(amount):.0f} kr räcker inte till en enhet (ca {unit * (1 + I.slippage(spec)):.0f} kr per enhet)")

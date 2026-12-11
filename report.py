@@ -151,7 +151,7 @@ def main():
         "earnings": latest.get("earnings", []),
         "shorts": sorted(({"ticker": t, **v} for t, v in latest.get("shorts", {}).items()), key=lambda r: -r["pct"])[:8],
         "movers": movers(latest),
-        "rules": {"max_position": C.MAX_POSITION_PCT, "max_deriv": C.MAX_DERIV_PCT, "max_deriv_total": C.MAX_DERIV_TOTAL,
+        "rules": {"max_position": C.MAX_POSITION_PCT, "max_deriv": C.MAX_DERIV_PCT, "max_deriv_stock": C.MAX_DERIV_PCT_STOCK, "max_deriv_total": C.MAX_DERIV_TOTAL,
                   "stop_deriv": C.STOP_LOSS_DERIV, "max_buys_week": C.MAX_BUYS_PER_WEEK, "stop": C.STOP_LOSS_PCT,
                   "courtage": "0,25 %, min 1 kr / 1 USD", "fx_fee": C.FX_FEE, "slippage": C.SLIPPAGE},
         "strategy_md": read(C.STRATEGY),

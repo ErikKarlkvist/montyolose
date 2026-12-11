@@ -43,7 +43,8 @@ SLIPPAGE = 0.0005                       # 0,05 % mot oss på varje fyllning
 
 # Riskregler
 MAX_POSITION_PCT = 0.25                 # aktier
-MAX_DERIV_PCT = 0.15                    # per certifikat, mini future eller optionsposition (insatt belopp)
+MAX_DERIV_PCT = 0.15                    # per certifikat, mini future eller optionsposition på index (insatt belopp)
+MAX_DERIV_PCT_STOCK = 0.10              # samma på en enskild aktie, som kan gapa förbi stoppen (TSLA-minin 7/12, med Erik 11/12)
 MAX_DERIV_TOTAL = 0.40                  # alla derivat tillsammans
 MAX_BUYS_PER_WEEK = 20                  # inget tak på antal innehav (borttaget 2026-12-10): storlek per post och kassan räcker
 STOP_LOSS_PCT = 0.04                    # aktier, från inköpspris
