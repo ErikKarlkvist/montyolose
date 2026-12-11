@@ -25,7 +25,7 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-display: var(--font-mono); --dsize: 1; --radius-chip: 0; --pos: var(--accent);
 }
-/* Fyra botar, fyra teman. Samma variabelnamn som Ink, så allt i panelen följer med. */
+/* Fem botar, fem teman: att välja bot byter både data och utseende. Samma variabelnamn som Ink, så allt i panelen följer med. */
 [data-skin=pixel] {
   --bg: #0b0a1f; --bg-panel: #141233; --bg-hover: #1d1a45; --grid: #0f0d29; --border: #2a2660; --border-strong: #3d3885;
   --fg: #f3f1ff; --fg-body: #d6d2f5; --fg-muted: #a39dd6; --fg-faint: #7770ab;
@@ -48,6 +48,14 @@
   --plan: oklch(0.8 0.1 300); --added: oklch(0.82 0.1 165); --pos: oklch(0.6 0.2 2); --wine: #4a0e24;
   --font-display: "Archivo", var(--font-sans); --dsize: 1.05; --radius: 16px; --radius-chip: 999px;
   --shadow: none;
+}
+[data-skin=valv] {
+  --bg: #080d0b; --bg-panel: #111a16; --bg-hover: #19251f; --grid: #0c1310; --border: #22332b; --border-strong: #35503f;
+  --fg: #f1f4ee; --fg-body: #d2dccf; --fg-muted: #9bab9d; --fg-faint: #718476;
+  --accent: oklch(0.82 0.11 82); --on-accent: #0b0f0c; --warn: oklch(0.78 0.15 50); --danger: oklch(0.68 0.19 25);
+  --plan: oklch(0.78 0.11 300); --added: oklch(0.78 0.1 215); --pos: oklch(0.76 0.15 150);
+  --font-display: var(--font-sans); --dsize: 1; --radius: 4px; --radius-chip: 4px;
+  --shadow: 0 3px 0 rgb(0 0 0 / 45%);
 }
 * { box-sizing: border-box; }
 ::selection { background: var(--selection); }
@@ -317,6 +325,7 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
   background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
   background-size: 32px 32px; background-position: -1px -1px; }
 [data-skin=klot] .botbox { background-image: radial-gradient(circle at 20% 30%, #fff3 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, #fff2 1px, transparent 1.5px), radial-gradient(circle at 40% 80%, #fff2 1px, transparent 1.5px); background-size: 90px 90px, 130px 130px, 70px 70px; }
+[data-skin=valv] .botbox { background: radial-gradient(ellipse at 50% 0%, color-mix(in oklch, var(--accent) 10%, transparent) 0%, transparent 65%), var(--bg-panel); }
 [data-skin=rose] .botbox { background: radial-gradient(ellipse at 30% 15%, #3a0d1f 0%, transparent 60%), linear-gradient(160deg, #24070f, #0c0306); }
 .say { position: relative; z-index: 3; margin: 0; font: 500 13px/1.45 var(--font-mono); color: var(--fg); background: var(--bg); border: 1px solid var(--border-strong);
   border-left: 2px solid var(--mc, var(--accent)); padding: 10px 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 0; overflow: hidden; grid-column: 2; grid-row: 1; }
@@ -462,6 +471,11 @@ body.sizing, body.sizing * { cursor: ew-resize !important; user-select: none !im
 .lg-card p { margin: 6px 0 0; font-size: 12px; color: var(--fg-body); overflow-wrap: anywhere; }
 .lg-card ul { margin: 6px 0 0; padding-left: 16px; font-size: 12px; color: var(--fg-body); }
 .lg-card li { overflow-wrap: anywhere; }
+.lg-card .show { font: inherit; font-family: var(--font-mono); font-size: 11px; margin-top: 8px; padding: 6px 10px; min-height: 32px; cursor: pointer;
+  background: transparent; color: var(--fg); border: 1px solid var(--border-strong); border-radius: var(--radius-chip); }
+.lg-card .show:hover { border-color: var(--c); }
+.lg-card .show:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lg-card .show[aria-pressed=true] { background: var(--c); color: var(--bg); border-color: var(--c); }
 </style>
 
 <main class="wrap">
@@ -667,7 +681,7 @@ function chart(series, start) {
     <rect x="${x(last) - 4}" y="${y(eq[last]) - 4}" width="8" height="8" fill="var(--accent)"/>${lab}</svg>`;
 }
 
-// Botligan: alla botar från sin egen start på 10 000 kr. Färgerna är temats variabler, så alla fyra teman följer med.
+// Botligan: alla botar från sin egen start på 10 000 kr. Färgerna är temats variabler, så alla fem teman följer med.
 const LEAGUE_C = { main: "var(--accent)", fri: "var(--plan)", tes: "var(--added)", momentum: "var(--warn)", index: "var(--fg-muted)" };
 function leagueChart(bots, start) {
   const live = bots.filter(b => Array.isArray(b.series) && b.series.length);
@@ -715,7 +729,10 @@ function league(d) {
       <p>${esc(b.strategy || "")}</p>
       ${b.error ? `<p class="muted">Fel: ${esc(b.error)}</p>` : (b.lines || []).length ? `<ul>${b.lines.slice(0, 3).map(l => `<li>${esc(l)}</li>`).join("")}</ul>`
         : b.last_note ? `<p class="muted">${esc(String(b.last_note).replace(/^\*\*(.+?)\*\*\s*/, "$1 · ").slice(0, 220))}</p>` : ""}
+      <button type="button" class="show" data-bot="${esc(b.id)}" aria-pressed="${skinById(skinId).botId === b.id}">Visa ${esc(b.name)}s portfölj och tankar</button>
     </article>`).join("");
+  $("league-cards").querySelectorAll(".show").forEach(btn => btn.addEventListener("click", () => {
+    choose(skinOfBot(btn.dataset.bot).id); $("stats").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); }));
 }
 
 function table(cols, rows, empty) {
@@ -743,7 +760,9 @@ function render(d) {
   for (const k of ["positions", "trades", "pending", "equity_series", "triggers", "movers", "scripts"]) if (!Array.isArray(d[k])) d[k] = [];
   if (!d.rules || typeof d.rules !== "object") d.rules = {};
   const names = { SE: "Stockholm", US: "New York" };
-  $("chips").innerHTML = `<span class="chip tier">Nivå ${esc(d.tier)}</span>` +
+  const who = d.view_missing ? `<span class="chip">Ingen data för ${esc(skinById(skinId).bot)} än · visar Termy</span>`
+    : d.view && d.view !== "main" ? `<span class="chip">Visar ${esc(d.view_name)} · ${d.view_kind === "regel" ? "regelbot" : "LLM-bot"}</span>` : "";
+  $("chips").innerHTML = who + `<span class="chip tier">Nivå ${esc(d.tier)}</span>` +
     Object.entries(d.markets || {}).map(([k, m]) => `<span class="chip"><span class="dot${m.status === "öppen" ? " open" : ""}"></span>${esc(names[k] || k)} · ${m.status === "öppen" ? esc(m.hours) : esc(m.status)}</span>`).join("") +
     (d.fx?.USD ? `<span class="chip">USD/SEK ${num(d.fx.USD, 3)}</span>` : "");
   const openNow = Object.entries(d.markets || {}).filter(([, m]) => m.status === "öppen").map(([k]) => names[k] || k);
@@ -757,7 +776,7 @@ function render(d) {
     <div class="stat"><span class="label">S&amp;P 500 samma period</span><span class="v ${sign(d.bench_us)}">${pct(d.bench_us, 2)}</span><span class="s">${vs(d.bench_us)}</span></div>
     <div class="stat"><span class="label">Kassa</span><span class="v">${kr(d.cash)}</span><span class="s">${d.positions.length} innehav</span></div>
     <div class="stat"><span class="label">Betalda avgifter</span><span class="v down">${kr(d.fees_paid, 2)}</span><span class="s">${d.trades.length} affärer</span></div>
-    <div class="stat goal"><span class="label">Månadsmål ${esc(d.month)} · ${kr(d.goal)} vinst låser upp 100 kr/mån</span>
+    <div class="stat goal"><span class="label">Månadsmål ${esc(d.month)} · ${kr(d.goal)} vinst${d.view && d.view !== "main" ? " (bara Termys månad låser upp nivån)" : " låser upp 100 kr/mån"}</span>
       <div class="goal-row"><span class="v ${sign(d.month_pnl)}">${(d.month_pnl > 0 ? "+" : "") + kr(d.month_pnl, 2)}</span><span class="s">av ${kr(d.goal)} · ${Math.round(Math.max(0, prog) * 100)} %</span></div>
       <div class="meter" aria-label="Framsteg mot månadsmålet"><i class="${prog < 0 ? "neg" : ""}" style="width:${Math.abs(prog) * 100}%"></i></div>
       <div class="ticks"><span>0</span><span>250</span><span>500</span><span>750</span><span>1 000 kr</span></div></div>`;
@@ -1061,7 +1080,7 @@ const LEVELS = [
 const level = s => LEVELS.find(l => s >= l.min);
 
 const SKINS = [
-  { id: "terminal", bot: "Termy", name: "Terminal", desc: "Originalet. En CRT-terminal på larvfötter, limegrön skärm med scanlines, ledade armar med gripklor.",
+  { id: "terminal", bot: "Termy", botId: "main", name: "Terminal", desc: "Termy, vårt regelverk med hävstång. En CRT-terminal på larvfötter, limegrön skärm med scanlines, ledade armar med gripklor.",
     g: { ex: [72, 110], ey: 82, ew: 18, eh: 18, erx: 3, browY: 74, mouthX: 100, mouthY: 116, mouthW: 22, sw: 4, cap: "round", tear: [80, 102], sweat: [166, 50], shRx: 50, look: 0.9,
       arms: { L: [52, 170], R: [148, 170] }, base: 12 },
     defs: p => `<radialGradient id="${p}scr" cx=".5" cy=".45" r=".7"><stop offset="0" style="stop-color:color-mix(in oklch, var(--accent) 16%, #050605)"/><stop offset="1" style="stop-color:#020302"/></radialGradient>
@@ -1103,7 +1122,7 @@ const SKINS = [
     <path d="M54,64 H90 Q62,70 56,96 Z" fill="#fff" opacity=".07"/>
     <text x="55" y="132" font-family="var(--font-mono)" font-size="7" fill="var(--accent)" opacity=".55">&gt;_</text>` },
 
-  { id: "rose", bot: "Monty", name: "Rosé", desc: "Inspirerad av Montrose. Retrorobot i stål och hallon på mörkt aubergine, med laxrosa text och vinröda pillerknappar.",
+  { id: "rose", bot: "Momo", botId: "momentum", name: "Rosé", desc: "Momo, regelboten som köper de starkaste aktierna. Inspirerad av Montrose: retrorobot i stål och hallon på mörkt aubergine, med laxrosa text och vinröda pillerknappar.",
     g: { ex: [70, 112], ey: 54, ew: 18, eh: 20, erx: 9, browY: 49, mouthX: 100, mouthY: 84, mouthW: 15, sw: 3.5, cap: "round", tear: [79, 74], sweat: [172, 26], shRx: 50, look: 0.8,
       arms: { L: [62, 120], R: [138, 120] }, base: 20 },
     back: p => { const O = `stroke="#2a0f1a" stroke-width="3" stroke-linejoin="round"`, M = "#a7b4c6", D = "#76849a", Rr = "oklch(0.56 0.2 2)";
@@ -1131,7 +1150,7 @@ const SKINS = [
     <rect x="46" y="96" width="108" height="5" rx="2.5" fill="${D}" opacity=".6"/>
     <rect x="54" y="42" width="92" height="52" rx="9" fill="#1a0710" ${O}/>
     <rect x="60" y="46" width="22" height="4" rx="2" fill="#fff" opacity=".12"/>`; } },
-  { id: "pixel", bot: "Archy", name: "Arkad", desc: "8-bitars spelfigur med pixelarmar som rör sig i hack. Mörk indigo, lila och myntgul accent.",
+  { id: "pixel", bot: "Fritz", botId: "fri", name: "Arkad", desc: "Fritz, LLM-boten med helt eget omdöme. 8-bitars spelfigur med pixelarmar som rör sig i hack. Mörk indigo, lila och myntgul accent.",
     g: { ex: [70, 110], ey: 86, ew: 20, eh: 20, erx: 0, browY: 78, mouthX: 100, mouthY: 122, mouthW: 22, sw: 6, cap: "square", tear: [78, 110], sweat: [168, 52], shRx: 0, arms: { L: [50, 172], R: [150, 172] }, base: 10, step: 22.5 }, crisp: true,
     back: p => { const m = "oklch(0.62 0.19 295)", d = "oklch(0.34 0.12 285)";
       const arm = (id, x, peace) => `<g id="${p}${id}"><rect x="${x - 5}" y="170" width="10" height="20" fill="${d}"/><rect x="${x - 5}" y="190" width="10" height="10" fill="${m}"/>
@@ -1146,7 +1165,7 @@ const SKINS = [
     <rect x="60" y="160" width="80" height="40" fill="${m}"/><rect x="50" y="170" width="100" height="20" fill="${m}"/>
         <rect x="70" y="174" width="10" height="10" id="${p}led1"/><rect x="95" y="174" width="10" height="10" id="${p}led2"/><rect x="120" y="174" width="10" height="10" id="${p}led3"/>`; } },
 
-  { id: "klot", bot: "Spacy", name: "Rymd", desc: "Rund vit astronautrobot med mörkblått visir. Gestikulerar fritt med båda armarna. Djupblått, cyan och rundade hörn.",
+  { id: "klot", bot: "Tessa", botId: "tes", name: "Rymd", desc: "Tessa, LLM-boten med en tes per innehav. Rund vit astronautrobot med mörkblått visir. Gestikulerar fritt med båda armarna. Djupblått, cyan och rundade hörn.",
     g: { ex: [73, 111], ey: 78, ew: 16, eh: 17, erx: 8, browY: 71, mouthX: 100, mouthY: 104, mouthW: 12, sw: 3.5, cap: "round", tear: [81, 98], sweat: [170, 40], shRx: 50, look: 0.8, arms: { L: [66, 164], R: [134, 164] }, base: 0 },
     defs: p => `<linearGradient id="${p}vis" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1250"/><stop offset="1" stop-color="#2a44c9"/></linearGradient>`,
     back: p => { const O = `stroke="#16205c" stroke-width="4" stroke-linejoin="round"`, W = "#f5f7ff", S = "#c6cbef";
@@ -1165,10 +1184,32 @@ const SKINS = [
     <path d="M46,104 Q100,152 154,104 Q150,138 100,140 Q50,138 46,104Z" fill="${S}"/>
     <rect x="54" y="52" width="92" height="66" rx="31" fill="url(#${p}vis)" stroke="#16205c" stroke-width="3"/>
     <ellipse cx="74" cy="62" rx="12" ry="4" fill="#fff" opacity=".18"/>`; } },
+  { id: "valv", bot: "Indy", botId: "index", name: "Valv", desc: "Indy, regelboten som köper index och behåller. Ett kassaskåp på fötter med mässingsratt, mörkgrönt och mässing.",
+    g: { ex: [70, 112], ey: 80, ew: 18, eh: 18, erx: 3, browY: 72, mouthX: 100, mouthY: 114, mouthW: 20, sw: 4, cap: "round", tear: [79, 100], sweat: [170, 44], shRx: 50, look: 0.8,
+      arms: { L: [30, 112], R: [170, 112] }, base: 12 },
+    defs: p => `<linearGradient id="${p}safe" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:color-mix(in oklch, var(--border-strong) 70%, #fff)"/><stop offset="1" style="stop-color:var(--border-strong)"/></linearGradient>`,
+    back: p => { const S = `stroke="#050806" stroke-opacity=".6" stroke-width="3"`, A = "var(--accent)", K = "var(--border)";
+      const arm = (id, x, peace) => `<g id="${p}${id}"><rect x="${x - 4}" y="${112}" width="8" height="26" rx="3" fill="${K}" ${S}/>
+        ${peace ? `<g id="${p}peace" opacity="0"><rect x="${x - 7}" y="150" width="5" height="13" rx="2" fill="${A}"/><rect x="${x + 2}" y="150" width="5" height="13" rx="2" fill="${A}"/></g>` : ""}
+        <rect x="${x - 8}" y="136" width="16" height="14" rx="4" fill="${A}" ${S}/><circle cx="${x}" cy="112" r="6" fill="${A}" ${S}/></g>`;
+      return `${arm("armL", 30, false)}${arm("armR", 170, true)}
+    <rect x="54" y="184" width="26" height="16" rx="4" fill="${K}" ${S}/><rect x="120" y="184" width="26" height="16" rx="4" fill="${K}" ${S}/>
+    <rect x="96" y="20" width="8" height="16" fill="${K}"/><circle cx="100" cy="18" r="7" class="lamp" data-mc="fill" ${S}/>
+    <rect x="36" y="34" width="128" height="154" rx="9" fill="url(#${p}safe)" ${S}/>
+    <rect x="30" y="58" width="9" height="22" rx="3" fill="${A}" ${S}/><rect x="30" y="144" width="9" height="22" rx="3" fill="${A}" ${S}/>
+    <rect x="45" y="43" width="110" height="136" rx="6" fill="var(--bg-hover)" ${S}/>
+    <rect x="54" y="56" width="92" height="74" rx="5" fill="#050806" stroke="${A}" stroke-opacity=".5" stroke-width="2"/>
+    <rect x="54" y="56" width="92" height="74" rx="5" data-mc="fill" opacity=".07"/>
+    <rect x="112" y="138" width="8" height="6" rx="1.5" id="${p}led1"/><rect x="124" y="138" width="8" height="6" rx="1.5" id="${p}led2"/><rect x="136" y="138" width="8" height="6" rx="1.5" id="${p}led3"/>
+    <circle cx="78" cy="158" r="15" fill="${A}" ${S}/><circle cx="78" cy="158" r="9" fill="var(--bg-hover)" stroke="#050806" stroke-opacity=".5" stroke-width="2"/>
+    ${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<line x1="78" y1="145" x2="78" y2="148" stroke="#050806" stroke-opacity=".6" stroke-width="2" transform="rotate(${a} 78 158)"/>`).join("")}
+    <rect x="110" y="154" width="34" height="8" rx="4" fill="${A}" ${S}/>
+    <text x="110" y="176" font-family="var(--font-mono)" font-size="7" font-weight="700" letter-spacing="1.5" fill="var(--fg-faint)">INDY</text>`; } },
 ];
-const ORDER = ["terminal", "pixel", "klot", "rose"];
+const ORDER = ["terminal", "pixel", "klot", "rose", "valv"];
 SKINS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 const skinById = id => SKINS.find(s => s.id === id) || SKINS[0];
+const skinOfBot = b => SKINS.find(s => s.botId === b) || SKINS[0];
 
 function botSVG(p, cls, sk) {
   const g = sk.g;
@@ -1369,6 +1410,10 @@ const FX_POOL = { extatisk: ["rocket", "stonks", "rainUp"], glad: ["stonks", "ra
 const SKIN_KEY = "yolobot-skin", TZS = "Europe/Stockholm";
 let skinId = "terminal";
 try { skinId = localStorage.getItem(SKIN_KEY) || skinId; } catch (e) {}
+let RAW = null;                                  // hela data.json: Termy överst, de andra botarna i views
+// Den valda botens del ovanpå den gemensamma datan. Saknas den (äldre data.json, eller en bot som inte kört) visas Termy.
+const view = raw => { const b = skinById(skinId).botId; if (!raw || b === "main") return raw;
+  const v = raw.views && raw.views[b]; return v ? { ...raw, ...v } : { ...raw, view_missing: true }; };
 let big, D = null, thinking = false, typer = 0, lastLine = "", lastMood = "", lastFx = "", pollTimer = 0;
 let mstate = { score: 0, sleep: false, stop: false, market: "closed", month: 0, alpha: 0, day: 0, goal: 1000 };
 let ai = { lines: [], i: 0, written: null, next: null };
@@ -1527,6 +1572,9 @@ function choose(id) {
   try { localStorage.setItem(SKIN_KEY, skinId); } catch (e) {}
   document.querySelectorAll("#pick button").forEach(b => b.setAttribute("aria-pressed", b.dataset.pick === skinId));
   buildBots(); pushState();
+  const b = skinById(skinId).botId;
+  document.querySelectorAll("#league-cards .show").forEach(x => x.setAttribute("aria-pressed", x.dataset.bot === b));
+  if (RAW) render(view(RAW));
 }
 SKINS.forEach(sk => {
   const b = document.createElement("button"), dot = document.createElement("i");
@@ -1560,7 +1608,7 @@ function clock() {
 }
 
 function mascot(d) {
-  const fresh = !D || d.generated !== D.generated;
+  const fresh = !D || d.generated !== D.generated || d.view !== D.view;   // ny data, eller en annan bot vald
   D = d; mstate = moodFrom(d);
   const b = botBlock(d), sameBlock = b && ai.written && +b.written === +ai.written;
   if (!sameBlock) ai = b || { lines: [], i: 0, written: null, next: null };
@@ -1587,7 +1635,7 @@ if (!reduce) requestAnimationFrame(loop);
 
 function load() {
   return fetch("data.json", { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(d => { if (!D || d.generated !== D.generated) render(d); })
+    .then(d => { if (!RAW || d.generated !== RAW.generated) { RAW = d; render(view(d)); } })
     .catch(e => { if (!D) $("stats").innerHTML = `<div class="stat goal"><span class="label">Ingen data</span><span class="s">Kunde inte läsa data.json (${esc(e.message)}). Den skapas av report.py och publiceras med sidan.</span></div>`; });
 }
 load();

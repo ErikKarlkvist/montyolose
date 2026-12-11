@@ -44,7 +44,7 @@ from urllib.parse import urlsplit
 
 from contextlib import nullcontext
 
-from bot import bots as B, config as C, exits as EX, hours, instruments as I, ledger as L, lock, review, rotate, store, watchlist as W
+from bot import bots as B, config as C, data as D, exits as EX, hours, instruments as I, ledger as L, lock, review, rotate, store, watchlist as W
 
 JOURNAL = C.BotPath("journal.md")
 
@@ -60,6 +60,7 @@ def latest():
         if v.get("bench"):
             prices[C.MARKETS[m]["benchmark"]] = v["bench"]
     prices.update(d.get("extra") or {})          # de andra botarnas innehav utanför bevakningslistan
+    prices.update(_OUTSIDE)                      # kurser som den här körningen hämtat utanför listan (outside)
     fx = d.get("fx", {})
     reg = I.load()
     _, pos = L.state()
@@ -68,6 +69,32 @@ def latest():
         if q is not None:
             prices[iid] = q
     return prices, fx
+
+
+_OUTSIDE = {}
+OUTSIDE_RE = re.compile(r"^[A-Z0-9][A-Z0-9-]{0,9}(\.ST)?$")     # Stockholm (.ST) eller USA (ingen ändelse)
+
+
+def outside(tk):
+    """Andra botar än Termy får handla aktier utanför bevakningslistan, som är Termys. Kursen hämtas från Yahoo nu,
+    och ticken hämtar sedan kurser för allt de äger eller väntar på (tick.other_tickers). Ger kursen, eller None."""
+    if B.current() == "main" or not OUTSIDE_RE.match(tk):
+        return None
+    if tk not in _OUTSIDE:
+        try:
+            df = D.fetch_bars([tk], period="5d").get(tk)
+        except Exception:
+            df = None
+        if df is None or not len(df):
+            return None
+        _OUTSIDE[tk] = float(df["Close"].iloc[-1])
+    return _OUTSIDE[tk]
+
+
+def not_listed(tk):
+    if B.current() == "main":
+        return f"Nej: {tk} finns inte i bevakningslistan"
+    return f"Nej: Yahoo har ingen kurs för {tk}. Svenska aktier skrivs med .ST (t.ex. EVO.ST), amerikanska utan ändelse (t.ex. COST)"
 
 
 def resolve_underlying(u):
@@ -79,7 +106,9 @@ def resolve_underlying(u):
         return u
     if u + ".ST" in C.WATCHLIST:
         return u + ".ST"
-    sys.exit(f"Nej: okänd underliggande {u}")
+    if outside(u) is not None:                    # andra botar: även utanför listan, skrivet exakt som hos Yahoo
+        return u
+    sys.exit(f"Nej: okänd underliggande {u}" + ("" if B.current() == "main" else ". " + not_listed(u)[4:]))
 
 
 def order_cost(o, prices, fx, reg=None):
@@ -415,8 +444,8 @@ def answer(qid, text):
 
 
 def buy(tk, qty, reason):
-    if tk not in C.WATCHLIST:
-        sys.exit(f"Nej: {tk} finns inte i bevakningslistan")
+    if tk not in C.WATCHLIST and outside(tk) is None:
+        sys.exit(not_listed(tk))
     prices, fx = latest()
     px = prices.get(tk)
     if px is None:
@@ -536,7 +565,8 @@ def cancel(oid):
 
 def watch(args):
     if args and B.current() != "main":
-        sys.exit("Nej: bevakningslistan är gemensam grunddata och ändras bara av Termy. Du kan handla allt som står på den.")
+        sys.exit("Nej: bevakningslistan är gemensam grunddata och ändras bara av Termy. Du kan ändå handla aktier utanför den "
+                 "(svenska med .ST, amerikanska utan ändelse), men de får inga signaler, nyheter eller triggers.")
     if not args:
         d = W.load()
         cur = W.current()

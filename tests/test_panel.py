@@ -1,4 +1,4 @@
-"""Röktest av panelen: laddar dashboard/index.html med en data.json från testkedjan i alla fyra teman.
+"""Röktest av panelen: laddar dashboard/index.html med en data.json från testkedjan i alla fem teman (ett per bot).
 Failar på JavaScript-fel och på att något av det viktigaste saknas. Skärmdumpar hamnar i tests/screenshots/.
 Kräver Playwright och Chrome (finns på GitHub Actions ubuntu-latest). Hoppas annars över."""
 import functools
@@ -12,17 +12,24 @@ import pytest
 
 import report
 import tick
-from bot import config as C, ledger as L
+from bot import bots as B, config as C, ledger as L
 
 sync_api = pytest.importorskip("playwright.sync_api")
 SHOTS = Path(__file__).parent / "screenshots"
-SKINS = ["terminal", "pixel", "klot", "rose"]
+SKINS = ["terminal", "pixel", "klot", "rose", "valv"]
+BOT_OF = {"terminal": "Termy", "pixel": "Fritz", "klot": "Tessa", "rose": "Momo", "valv": "Indy"}
 
 
 @pytest.fixture
 def site(offline, tmp_path, monkeypatch):
     offline["BOL.ST"] = 480.0
     L.add_order("BOL.ST", "KÖP", 5, "test")
+    with B.use("fri"):                            # Fritz äger något annat och har egna repliker och tankar
+        L.add_order("ABB.ST", "KÖP", 3, "[övrigt] fri")
+        (C.bot_dir() / "bot.json").write_text(json.dumps({"written": "2099-01-01T09:00:00+01:00", "next_check": "2099-01-01T12:45:00+01:00",
+                                                          "lines": [{"text": "Fritz egen replik."}]}), encoding="utf-8")
+        (C.bot_dir() / "talk.json").write_text(json.dumps({"thoughts": {"written": datetime.now().astimezone().isoformat(),
+            "considered": "Fritz övervägde AVGO", "rejected": "inget", "wish": "SPYM"}, "questions": []}), encoding="utf-8")
     tick.main(force=True)
     (C.DATA / "bot.json").write_text(json.dumps({
         "written": "2099-01-01T09:00:00+01:00", "next_check": "2099-01-01T12:45:00+01:00",
@@ -88,25 +95,34 @@ def test_panelen_laddar_utan_fel(site, browser, skin):
     page.wait_for_function("document.querySelector('#stats .stat') !== null", timeout=10_000)
     page.wait_for_timeout(500)
     assert page.evaluate("document.documentElement.dataset.skin") == skin
-    assert "10" in page.inner_text("#stats")                         # portföljvärdet syns
-    assert "BOL" in page.inner_text("#f-stats #positions")           # innehav och väntande order ligger i Läget
-    assert page.locator("#f-stats #pending").is_visible() and page.locator("#f-positions, #f-pending").count() == 0
-    texts = page.evaluate("ai.lines.map(l => [l.text, l.fx])")
-    assert ["Krabbmarknad i kassan. 🦀", "crab"] in texts               # effekten tolkas, syns inte som text
-    assert page.inner_text("#moodtag").strip()
-    tips = page.locator("#tips-list a")
-    assert tips.count() == 5 and "Farlig" not in page.inner_text("#tips")     # bara http(s)-länkar ritas
-    assert tips.first.get_attribute("href") == "https://example.com/0" and "noopener" in tips.first.get_attribute("rel")
-    assert page.evaluate("(e => e.scrollHeight > e.clientHeight)(document.getElementById('tips-list'))")   # listan rullar
-    cal = page.inner_text("#earnings")
-    assert "Fed räntebesked" in cal and "20:00" in cal and "tungt besked" in cal and "USA <i>KPI</i>" in cal
-    rev = page.text_content("#review")                                # BOL köptes i fixturen: en öppen aktieposition
-    assert "Alla" in rev and "Verktyg: aktie" in rev and "Skäl: övrigt" in rev
-    talk = page.inner_text("#talk")
-    assert "NVDA på ryktet" in talk and "Optionsflöde i USA <b>fet</b>" in talk      # text, aldrig HTML
-    qa = page.locator("#talk .qa")
-    assert qa.count() == 2 and "väntar på nästa runda" in qa.nth(0).inner_text()     # nyaste frågan först, obesvarad
-    assert "Kopparn håller" in qa.nth(1).inner_text() and page.locator("#talk .qa.open").count() == 1
+    assert " kr" in page.inner_text("#stats .stat .v")                 # portföljvärdet syns
+    pos = page.inner_text("#f-stats #positions")
+    if skin != "terminal":                                           # de andra temana visar sin egen bot
+        assert f"Visar {BOT_OF[skin]}" in page.inner_text("#chips") and "BOL" not in pos
+        assert page.locator(f'#league-cards .show[aria-pressed="true"]').inner_text().endswith(f"{BOT_OF[skin]}s portfölj och tankar")
+    if skin == "pixel":
+        assert "ABB" in pos
+        assert ["Fritz egen replik.", None] in page.evaluate("ai.lines.map(l => [l.text, l.fx || null])")
+        assert "Fritz övervägde AVGO" in page.inner_text("#talk") and "NVDA" not in page.inner_text("#talk")
+    if skin == "terminal":
+        assert "BOL" in page.inner_text("#f-stats #positions")           # innehav och väntande order ligger i Läget
+        assert page.locator("#f-stats #pending").is_visible() and page.locator("#f-positions, #f-pending").count() == 0
+        texts = page.evaluate("ai.lines.map(l => [l.text, l.fx])")
+        assert ["Krabbmarknad i kassan. 🦀", "crab"] in texts               # effekten tolkas, syns inte som text
+        assert page.inner_text("#moodtag").strip()
+        tips = page.locator("#tips-list a")
+        assert tips.count() == 5 and "Farlig" not in page.inner_text("#tips")     # bara http(s)-länkar ritas
+        assert tips.first.get_attribute("href") == "https://example.com/0" and "noopener" in tips.first.get_attribute("rel")
+        assert page.evaluate("(e => e.scrollHeight > e.clientHeight)(document.getElementById('tips-list'))")   # listan rullar
+        cal = page.inner_text("#earnings")
+        assert "Fed räntebesked" in cal and "20:00" in cal and "tungt besked" in cal and "USA <i>KPI</i>" in cal
+        rev = page.text_content("#review")                                # BOL köptes i fixturen: en öppen aktieposition
+        assert "Alla" in rev and "Verktyg: aktie" in rev and "Skäl: övrigt" in rev
+        talk = page.inner_text("#talk")
+        assert "NVDA på ryktet" in talk and "Optionsflöde i USA <b>fet</b>" in talk      # text, aldrig HTML
+        qa = page.locator("#talk .qa")
+        assert qa.count() == 2 and "väntar på nästa runda" in qa.nth(0).inner_text()     # nyaste frågan först, obesvarad
+        assert "Kopparn håller" in qa.nth(1).inner_text() and page.locator("#talk .qa.open").count() == 1
     lg = page.inner_text("#league")
     assert all(n in lg for n in ("Termy", "Fritz", "Tessa", "Momo", "Indy"))
     assert page.locator("#league-chart svg path").count() == 5
@@ -223,3 +239,22 @@ def test_breda_tabeller_rullar_i_widgeten(site, browser, width):
     assert right <= width + 1                                         # ingen tabellruta sticker ut utanför sidan (de rullar)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.close()
+
+
+def test_knappen_i_botligan_byter_bot_och_tema(site, browser):
+    page = browser.new_page(viewport={"width": 1400, "height": 1000})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.add_init_script("localStorage.setItem('yolobot-skin', 'terminal')")
+    page.goto(site)
+    page.wait_for_function("document.querySelector('#f-stats #positions') && document.querySelector('#league-cards .show')", timeout=10_000)
+    assert "BOL" in page.inner_text("#f-stats #positions")
+    page.locator('#league-cards .show[data-bot="fri"]').click()
+    page.wait_for_timeout(300)
+    assert page.evaluate("document.documentElement.dataset.skin") == "pixel"
+    assert "ABB" in page.inner_text("#f-stats #positions") and "BOL" not in page.inner_text("#f-stats #positions")
+    page.locator('#league-cards .show[data-bot="main"]').click()
+    page.wait_for_timeout(300)
+    assert "BOL" in page.inner_text("#f-stats #positions") and "Visar" not in page.inner_text("#chips")
+    page.close()
+    assert not errors, errors

@@ -70,7 +70,7 @@ Order fylls vid nästa tick när marknaden är öppen, med 0,05 % slippage, Avan
 .venv/bin/python -m pytest
 ```
 
-Testerna körs utan nätverk och i en tillfällig datamapp, så de rör aldrig portföljen. De täcker bokföring och avgifter, riskreglerna, bevakningslistan, botens repliker, öppettider och helgdagar, hela kedjan från tick till `data.json` med falsk kursdata, och panelen i alla fyra teman i en riktig webbläsare. GitHub Actions kör dem vid varje push, och `git config core.hooksPath .githooks` kör dem före varje commit lokalt.
+Testerna körs utan nätverk och i en tillfällig datamapp, så de rör aldrig portföljen. De täcker bokföring och avgifter, riskreglerna, bevakningslistan, botens repliker, öppettider och helgdagar, hela kedjan från tick till `data.json` med falsk kursdata, och panelen i alla fem teman i en riktig webbläsare. GitHub Actions kör dem vid varje push, och `git config core.hooksPath .githooks` kör dem före varje commit lokalt.
 
 ## Filer
 

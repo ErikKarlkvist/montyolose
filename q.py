@@ -446,7 +446,11 @@ def talk():
 
 def sql(q):
     con = cloud.connect(readonly=True) if cloud.enabled() else sqlite3.connect(f"file:{store.DB}?mode=ro", uri=True)
-    cur = con.execute(q)
+    try:
+        cur = con.execute(q)
+    except Exception as ex:                       # ett fel i frågan: en rad, inte en lång traceback
+        msg = str(ex).strip().splitlines()[0] if str(ex).strip() else type(ex).__name__
+        sys.exit(f"SQL-fel: {msg}. Tabellerna och kolumnerna står i supabase/migrations/ och bot/store.py")
     cols = [c[0] for c in cur.description]
     print(" | ".join(cols))
     for row in cur.fetchmany(50):

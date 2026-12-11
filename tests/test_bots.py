@@ -313,3 +313,42 @@ def test_rundmarkoren_i_trade_py():
     assert not (C.DATA / "journal.md").exists()                     # Termys dagbok orörd
     assert run("--bot", "tes", "note", "rätt").returncode == 0
     assert "rätt" in (C.DATA / "bots" / "tes" / "journal.md").read_text(encoding="utf-8")
+
+
+def test_andra_botar_kan_handla_utanfor_bevakningslistan(offline):
+    assert "FOO.ST" not in C.WATCHLIST
+    offline["FOO.ST"] = 50.0
+    tick.main(force=True)
+    with B.use("fri"):
+        trade._OUTSIDE.clear()
+        trade.buy("FOO.ST", 10, "[övrigt] utanför listan")
+    tick.main(force=True)                                           # ticken hämtar kursen och fyller
+    with B.use("fri"):
+        _, pos = L.state()
+        assert pos["FOO.ST"]["qty"] == 10
+    latest = json.loads((C.DATA / "latest.json").read_text(encoding="utf-8"))
+    assert "FOO.ST" not in {s["ticker"] for s in latest["signals"]}   # inga signaler eller triggers åt Termy
+    _, tpos = L.state()
+    assert "FOO.ST" not in tpos
+
+
+def test_termy_handlar_bara_det_som_star_pa_listan(offline):
+    tick.main(force=True)
+    with pytest.raises(SystemExit) as e:
+        trade.buy("FOO.ST", 1, "[övrigt] x")
+    assert "bevakningslistan" in str(e.value)
+
+
+def test_andra_botar_far_ett_tydligt_nej_pa_en_okand_borsbeteckning(offline):
+    tick.main(force=True)
+    with B.use("tes"):
+        with pytest.raises(SystemExit) as e:
+            trade.buy("VOD.L", 1, "[övrigt] London")
+        assert ".ST" in str(e.value)
+
+
+def test_sql_fel_ger_en_rad_och_inte_en_traceback(offline):
+    tick.main(force=True)
+    with pytest.raises(SystemExit) as e:
+        q.sql("SELECT finns_inte FROM signals")
+    assert str(e.value).startswith("SQL-fel")

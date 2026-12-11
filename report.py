@@ -4,7 +4,7 @@ import json
 import re
 from datetime import datetime, timedelta
 
-from bot import bots as B, cloud, config as C, exits as EX, hours, league, ledger as L, review
+from bot import bots as B, cloud, config as C, exits as EX, hours, instruments as I, league, ledger as L, review
 
 SCRIPTS = [
     ("tick.py", "Var 15:e minut, mån–fre 09–22 via launchd, gör något när Stockholm eller New York är öppen. Hämtar kurser, nyheter och insyn, fyller väntande ordrar, kollar stopp, skriver latest.json. Ingen AI."),
@@ -96,11 +96,29 @@ def movers(latest):
     return ([s for s in sig if s["market"] in open_m] or sig)[:8]
 
 
-def main():
-    latest = json.loads(read(C.DATA / "latest.json") or "{}")
-    prices = {s["ticker"]: s["last"] for s in latest.get("signals", [])}
-    prices.update(latest.get("quotes", {}))     # certifikat, minis och optioner, prissatta av senaste tick
-    fx = latest.get("fx", {})
+HELD_RE = re.compile(r",? och vi har en position( i den)?")
+
+
+def bot_prices(latest):
+    """Kurser för den bot som gäller. Termy: som alltid (signaler och hans derivat från ticken).
+    De andra: samma marknadsdata plus deras egna innehav utanför listan, och deras derivat prissatta ur deras register."""
+    if B.current() == "main":
+        prices = {s["ticker"]: s["last"] for s in latest.get("signals", [])}
+        prices.update(latest.get("quotes", {}))     # certifikat, minis och optioner, prissatta av senaste tick
+        return prices, latest.get("fx", {})
+    prices, fx = league.prices_from(latest)
+    _, pos = L.state()
+    reg = I.load()
+    for iid in set(pos) & set(reg):
+        q = I.quote(iid, reg[iid], prices, fx)
+        if q is not None:
+            prices[iid] = q
+    return prices, fx
+
+
+def own(latest):
+    """Det som hör till den bot som gäller: portfölj, affärer, graf, dagbok, strategi, repliker, tips och tankar."""
+    prices, fx = bot_prices(latest)
     cash, pos = L.state()
     positions = []
     plans = EX.load()
@@ -129,11 +147,16 @@ def main():
     day_base = float(prev_day[-1]["equity"]) if prev_day else C.START_CASH
 
     trades = L.trades()
-    out = {
-        "generated": datetime.now(C.TZ).strftime("%Y-%m-%d %H:%M"),
-        "markets": {m: {**v, "status": hours.status(m), "hours": hours.hours_today(m)}
-                    for m, v in latest.get("markets", {}).items()}, "fx": fx,
-        "start_cash": C.START_CASH, "goal": C.MONTHLY_GOAL, "tier": "0 kr/mån",
+    bot = B.current()
+    triggers = latest.get("triggers", [])
+    if bot != "main":                              # de andra ska inte se vad Termy äger
+        triggers = [{**t, "why": HELD_RE.sub("", t["why"]), "strong": t.get("strong") and not t.get("held")} for t in triggers]
+    d = C.bot_dir()
+    stop, stop_deriv = B.rule("stop"), B.rule("stop_deriv")
+    return {
+        "view": bot, "view_name": B.name(bot), "view_kind": B.BOTS[bot]["kind"] if bot in B.BOTS else "llm",
+        "view_strategy": (B.BOTS.get(bot) or {}).get("strategy", ""),
+        "start_cash": C.START_CASH, "goal": C.MONTHLY_GOAL,
         "cash": cash, "equity": equity,
         "total_return": round(equity / C.START_CASH - 1, 4),
         "day_return": round(equity / day_base - 1, 4),
@@ -146,7 +169,38 @@ def main():
         "equity_series": [{"ts": r["ts"], "equity": float(r["equity"]),
                            "bench_se": float(r["bench_se"]) if r.get("bench_se") else None,
                            "bench_us": float(r["bench_us"]) if r.get("bench_us") else None} for r in thin(eq_rows)],
-        "triggers": latest.get("triggers", []),
+        "triggers": triggers,
+        "rules": {"max_position": C.MAX_POSITION_PCT, "max_deriv": C.MAX_DERIV_PCT, "max_deriv_stock": C.MAX_DERIV_PCT_STOCK, "max_deriv_total": C.MAX_DERIV_TOTAL,
+                  "stop_deriv": stop_deriv, "max_buys_week": C.MAX_BUYS_PER_WEEK, "stop": stop,
+                  "courtage": "0,25 %, min 1 kr / 1 USD", "fx_fee": C.FX_FEE, "slippage": C.SLIPPAGE},
+        "strategy_md": read(C.STRATEGY),
+        "features_md": read(C.FEATURES),
+        "reflection_md": read(d / "REFLECTION.md"),
+        "journal_md": "\n\n".join(re.split(r"\n(?=\*\*\d{4}-\d\d-\d\d \d\d:\d\d\*\*)", read(d / "journal.md"))[-40:]),
+        "bot": json.loads(read(d / "bot.json") or "null"),
+        "tips": json.loads(read(d / "tips.json") or "null"),
+        "talk": json.loads(read(d / "talk.json") or "null"),
+        "review": review.run(latest),
+    }
+
+
+def main():
+    latest = json.loads(read(C.DATA / "latest.json") or "{}")
+    fx = latest.get("fx", {})
+    mine = own(latest)
+    views = {}
+    for b in B.ORDER[1:]:                         # varje annan bot, för valet av bot i panelen
+        try:
+            with B.use(b):
+                views[b] = own(latest)
+        except Exception as ex:                   # en trasig bot får aldrig stoppa Termys panel
+            print(f"[{B.name(b)}] vyn misslyckades: {ex!r}")
+    out = {
+        "generated": datetime.now(C.TZ).strftime("%Y-%m-%d %H:%M"),
+        "markets": {m: {**v, "status": hours.status(m), "hours": hours.hours_today(m)}
+                    for m, v in latest.get("markets", {}).items()}, "fx": fx,
+        "tier": "0 kr/mån",
+        **mine,
         "macro": latest.get("macro", {}),
         "analyst": latest.get("analyst", [])[:10],
         "attention": latest.get("attention", {}),
@@ -156,27 +210,17 @@ def main():
         "earnings": latest.get("earnings", []),
         "shorts": sorted(({"ticker": t, **v} for t, v in latest.get("shorts", {}).items()), key=lambda r: -r["pct"])[:8],
         "movers": movers(latest),
-        "rules": {"max_position": C.MAX_POSITION_PCT, "max_deriv": C.MAX_DERIV_PCT, "max_deriv_stock": C.MAX_DERIV_PCT_STOCK, "max_deriv_total": C.MAX_DERIV_TOTAL,
-                  "stop_deriv": C.STOP_LOSS_DERIV, "max_buys_week": C.MAX_BUYS_PER_WEEK, "stop": C.STOP_LOSS_PCT,
-                  "courtage": "0,25 %, min 1 kr / 1 USD", "fx_fee": C.FX_FEE, "slippage": C.SLIPPAGE},
-        "strategy_md": read(C.STRATEGY),
-        "features_md": read(C.FEATURES),
-        "reflection_md": read(C.REFLECTION),
-        "journal_md": "\n\n".join(re.split(r"\n(?=\*\*\d{4}-\d\d-\d\d \d\d:\d\d\*\*)", read(C.DATA / "journal.md"))[-40:]),
         "scripts": [{"file": f, "what": w} for f, w in SCRIPTS],
-        "bot": json.loads(read(C.DATA / "bot.json") or "null"),
-        "tips": json.loads(read(C.DATA / "tips.json") or "null"),
-        "talk": json.loads(read(C.DATA / "talk.json") or "null"),
         "calendar": latest.get("calendar", []),
         "optflow": latest.get("optflow") or {},
-        "review": review.run(latest),
         "bots": league.standings(latest),
+        "views": views,
     }
     C.DASHBOARD.mkdir(exist_ok=True)
     (C.DASHBOARD / "data.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     if cloud.enabled():     # i molnläge följer panelens data med till Supabase (docs: panel.json), dit en hostad panel kan nå
         (C.DATA / "panel.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
-    print(f"data.json skriven: värde {equity:.2f} kr, månad {out['month_pnl']:+.2f} kr")
+    print(f"data.json skriven: värde {out['equity']:.2f} kr, månad {out['month_pnl']:+.2f} kr")
 
 
 if __name__ == "__main__":
