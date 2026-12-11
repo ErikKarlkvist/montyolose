@@ -11,9 +11,9 @@ råkar gå i rätt ögonblick:
 Filen håller en rad per innehav: {"opened", "peak", "target", "under", "over"}. Toppen mäts vid varje tick."""
 import json
 
-from . import config as C
+from . import bots as B, config as C
 
-FILE = C.DATA / "exits.json"
+FILE = C.BotPath("exits.json")
 KEYS = ("target", "under", "over")
 
 
@@ -25,7 +25,7 @@ def load():
 
 
 def save(plans):
-    C.DATA.mkdir(exist_ok=True)
+    FILE.parent.mkdir(parents=True, exist_ok=True)
     FILE.write_text(json.dumps(plans, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
 
 
@@ -52,7 +52,7 @@ def prune(plans, keep):
 
 def trail_level(plan, p):
     """Kursen där vinstskyddet säljer, eller None om posten inte varit tillräckligt högt upp. Inte optioner."""
-    if p["kind"] == "option" or not plan or not plan.get("peak"):
+    if p["kind"] == "option" or not plan or not plan.get("peak") or not B.rule("trail"):
         return None
     top = plan["peak"] / p["avg_local"] - 1
     if top < (C.TRAIL_START if p["kind"] == "stock" else C.TRAIL_START_DERIV):
@@ -64,8 +64,18 @@ def stop_level(plan, p):
     """Gällande stopp: det fasta från inköp, eller vinstskyddet när det ligger högre. Optioner har inget."""
     if p["kind"] == "option":
         return None
-    fixed = p["avg_local"] * (1 - (C.STOP_LOSS_PCT if p["kind"] == "stock" else C.STOP_LOSS_DERIV))
-    return max(fixed, trail_level(plan, p) or 0)
+    pct = fixed_stop(p)
+    trail = trail_level(plan, p)
+    if pct is None and trail is None:
+        return None                                  # boten har ingen automatisk stopp (bot/bots.py)
+    return max(p["avg_local"] * (1 - pct) if pct is not None else 0, trail or 0)
+
+
+def fixed_stop(p):
+    """Det fasta stoppet i procent från inköp för den här boten, eller None (ingen automatisk stopp, och optioner)."""
+    if p["kind"] == "option":
+        return None
+    return B.rule("stop" if p["kind"] == "stock" else "stop_deriv")
 
 
 def check(plan, p, px, can_sell, und, und_px, und_live):

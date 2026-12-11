@@ -14,6 +14,10 @@
   python q.py calendar [dagar]     tunga makrobesked framåt (Fed, KPI, jobbrapport, KPIF)
   python q.py options [TICKER]     optionsflödet i USA: put/call, volym och ovanliga kontrakt
   python q.py sql "SELECT ..."     egen fråga mot data/yolobot.db (skrivskyddad, max 50 rader)
+  python q.py bots                 botligan: alla botar från sin egen start, mot index under samma tid
+
+  --bot ID väljer bot: main (Termy, standard), fri, tes, momentum, index. Samma som STOCKBOT_PORTFOLIO.
+  Marknadsdatan är gemensam. Portfölj, dagbok, frågor och eval gäller den valda boten.
 
 Tabeller i databasen: signals, events, news, insider, macro. Se bot/store.py.
 """
@@ -23,7 +27,7 @@ import sqlite3
 import sys
 from datetime import datetime, timedelta
 
-from bot import cloud, config as C, exits as EX, hours, instruments as I, ledger as L, macrocal as MC, optflow as OF, review, store, wake
+from bot import bots as B, cloud, config as C, exits as EX, hours, instruments as I, ledger as L, macrocal as MC, optflow as OF, review, store, wake
 
 MAX_TEXT = 4000
 MIN_TEXT = 300                          # kortare sparad text än så: hämta artikeln på nytt vid läsning
@@ -51,8 +55,22 @@ def since(days):
     return (datetime.now(C.TZ) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M")
 
 
+HELD_RE = re.compile(r",? och vi har en position( i den)?")
+
+
+def neutral(why: str) -> str:
+    """Triggertext utan Termys innehav, för de andra botarna: de ska inte veta vad någon annan bot äger."""
+    return why if B.current() == "main" else HELD_RE.sub("", why)
+
+
+def own_triggers(trig: list) -> list:
+    if B.current() == "main":
+        return trig
+    return [{**t, "why": neutral(t["why"]), "strong": t.get("strong") and not t.get("held")} for t in trig]
+
+
 def journal_entries():
-    p = C.DATA / "journal.md"
+    p = C.bot_dir() / "journal.md"
     if not p.exists():
         return []
     return [e.strip() for e in re.split(r"\n(?=\*\*\d{4}-\d\d-\d\d \d\d:\d\d\*\*)", p.read_text(encoding="utf-8")) if e.strip()]
@@ -66,6 +84,7 @@ def brief():
     for m, v in d.get("markets", {}).items():
         if v.get("bench"):
             prices[C.MARKETS[m]["benchmark"]] = v["bench"]
+    prices.update(d.get("extra") or {})
     fx = d.get("fx", {})
     reg = I.load()
     cash, pos = L.state()
@@ -88,13 +107,16 @@ def brief():
         last = (d.get("markets", {}).get(m) or {}).get("bench")
         return last / first - 1 if first and last else None
 
-    out = [f"YOLOBOT {datetime.now(C.TZ):%Y-%m-%d %H:%M} · {age}"]
+    main = B.current() == "main"
+    who = "YOLOBOT" if main else f"{B.name().upper()} ({B.current()}, {B.BOTS[B.current()]['kind']}bot)"
+    out = [f"{who} {datetime.now(C.TZ):%Y-%m-%d %H:%M} · {age}"]
     out.append("Börser: " + " · ".join(f"{C.MARKETS[m]['name']} {hours.status(m)} {hours.hours_today(m)}" for m in C.MARKETS)
                + (f" · USD/SEK {fx['USD']:.3f}" if fx.get("USD") else ""))
-    werr = wake.last_error()
+    werr = wake.last_error() if main else None
     if werr:
         out.append(f"VARNING: extra rundor startar inte ({werr['ts']}): {cut(werr['msg'], 90)}")
-    out.append(f"Portfölj {eq:,.0f} kr ({pct(eq / C.START_CASH - 1, 2)}) · kassa {cash:,.0f} · månad {eq - m_start:+,.0f} av 1 000 kr"
+    goal = " av 1 000 kr" if main else " kr"
+    out.append(f"Portfölj {eq:,.0f} kr ({pct(eq / C.START_CASH - 1, 2)}) · kassa {cash:,.0f} · månad {eq - m_start:+,.0f}{goal}"
                f" · OMXS30 {pct(bench_ret('bench_se', 'SE'), 2)} · S&P {pct(bench_ret('bench_us', 'US'), 2)}".replace(",", " "))
     plans, reg = EX.load(), I.load()
     for t, p in pos.items():
@@ -115,7 +137,7 @@ def brief():
     if mac:
         out.append("Makro: " + " · ".join(f"{v['name'].split(' (')[0]} {pct(v['chg'])}" for k, v in mac.items()
                                           if k in ("ES=F", "NQ=F", "^VIX", "^STOXX50E", "^N225", "CL=F", "HG=F", "^TNX")))
-    trig = sorted(d.get("triggers", []), key=lambda t: not t.get("strong"))
+    trig = sorted(own_triggers(d.get("triggers", [])), key=lambda t: not t.get("strong"))
     if trig:
         out.append(f"Triggers ({len(trig)}):")
         out += [f"  {'!' if t.get('strong') else '-'} {short(t['ticker'])}: {cut(t['why'], 100)}" for t in trig[:10]]
@@ -148,7 +170,7 @@ def brief():
         t = rv["total"]
         out.append(f"Egna affärer (q.py eval): {t['n']} positioner, " + f"{t['pnl']:+,.0f} kr".replace(",", " ")
                    + (f", i snitt {pct(t['alpha'], 2)} mot index, {t['beat']} av {t['measured']} slog index" if t["alpha"] is not None else ""))
-    lv = [g for g in rv["by_why"] if g["level"] != 1]
+    lv = [g for g in rv["by_why"] if g["level"] != 1] if main else []    # insatsnivåerna är Termys regel
     if lv:
         out.append("Insats per skäl (q.py eval): " + " · ".join(f"{g['name']} nivå {g['level']}, upp till {g['size']:.0%}" for g in lv)
                    + f" · övriga nivå 1, {C.SIZE_LEVELS[1]:.0%}")
@@ -171,9 +193,9 @@ def brief():
         cs = cand_line(cd.get("candidates", []))
         if cs:
             out.append(f"Kandidater utanför listan ({cd['ts'][11:]}, q.py candidates): " + cs)
-        if cd.get("stale"):
+        if cd.get("stale") and main:
             out.append("Inaktiva tillagda (överväg watch drop): " + " · ".join(short(c["ticker"]) for c in cd["stale"]))
-    tj = C.DATA / "talk.json"
+    tj = C.bot_dir() / "talk.json"
     if tj.exists():
         asked = [q for q in json.loads(tj.read_text(encoding="utf-8")).get("questions", []) if not q.get("a")]
         if asked:
@@ -231,7 +253,7 @@ def ticker(t, days=5):
     if pm:
         print(f"  förhandel {pm['ts'][11:]}: {pm['price']:.2f} ({pct(pm['chg'])} mot gårdagens stängning)")
     for e in con.execute("SELECT ts, type, why FROM events WHERE ticker=? ORDER BY ts DESC LIMIT 8", (t,)):
-        print(f"  händelse {e['ts']} [{e['type']}] {cut(e['why'], 90)}")
+        print(f"  händelse {e['ts']} [{e['type']}] {cut(neutral(e['why']), 90)}")
     for n in con.execute("SELECT id, ts, source, title FROM news WHERE ticker=? ORDER BY ts DESC LIMIT 5", (t,)):
         print(f"  nyhet {n['id']} {n['ts']} [{n['source']}] {cut(n['title'], 80)}")
     for i in con.execute("SELECT published, role, type, value, currency FROM insider WHERE ticker=? ORDER BY published DESC LIMIT 5", (t,)):
@@ -260,7 +282,8 @@ def events(typ=None, days=7, strong=False):
     total = con.execute("SELECT count(*) FROM events WHERE ts>=?", (since(days),)).fetchone()[0]
     print(f"{len(rows)} av {total} händelser senaste {days} dagarna" + (f" (typ {typ})" if typ else ""))
     for r in rows:
-        print(f"  {r['ts']} {'!' if r['strong'] else '-'} {short(r['ticker'])} [{r['type']}] @ {r['price']:.2f} {cut(r['why'], 80)}")
+        strong = r["strong"] and (B.current() == "main" or neutral(r["why"]) == r["why"])   # ! bara för Termys innehav: visas inte
+        print(f"  {r['ts']} {'!' if strong else '-'} {short(r['ticker'])} [{r['type']}] @ {r['price']:.2f} {cut(neutral(r['why']), 80)}")
 
 
 def news(t=None, days=2):
@@ -410,7 +433,7 @@ def options(t=None):
 
 def talk():
     """Rundans senaste tankar och de senaste frågorna till boten med svar."""
-    tj = C.DATA / "talk.json"
+    tj = C.bot_dir() / "talk.json"
     t = json.loads(tj.read_text(encoding="utf-8")) if tj.exists() else {}
     th = t.get("thoughts")
     if th:
@@ -430,8 +453,22 @@ def sql(q):
         print(" | ".join(cut(v, 60) for v in row))
 
 
+def league():
+    """Botligan: alla botar från sin egen start, mot index under samma tid."""
+    from bot import league as LG
+    print(f"{'bot':16} {'start':10} {'värde':>8} {'totalt':>8} {'månad':>7} {'mot index':>9} {'affärer':>7}  innehav")
+    for r in LG.standings(latest()):
+        if r.get("error"):
+            print(f"{r['name']:16} fel: {r['error']}")
+            continue
+        hold = ", ".join(short(p["ticker"]) for p in r["positions"][:5]) or "bara kassa"
+        print(f"{r['name'] + ' (' + r['kind'] + ')':16} {r['start'] or 'ej start':10} {r['equity']:>8,.0f} {pct(r['return']):>8} "
+              f"{r['month_pnl']:>+7,.0f} {pct(r['alpha']):>9} {r['trades']:>7}  {cut(hold, 60)}".replace(",", " "))
+    print("Mot index = totalt minus snittet av OMXS30 och S&P 500 under samma tid (S&P i dollar). Få affärer säger lite.")
+
+
 if __name__ == "__main__":
-    a = sys.argv[1:]
+    a = B.take_flag(sys.argv[1:])
     cmd = a[0] if a else "brief"
     if cmd == "brief":
         brief()
@@ -465,5 +502,7 @@ if __name__ == "__main__":
         journal(int(a[1]) if len(a) > 1 else 5)
     elif cmd == "sql":
         sql(a[1])
+    elif cmd == "bots":
+        league()
     else:
         print(__doc__)

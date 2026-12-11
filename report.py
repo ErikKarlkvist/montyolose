@@ -4,7 +4,7 @@ import json
 import re
 from datetime import datetime, timedelta
 
-from bot import cloud, config as C, exits as EX, hours, ledger as L, review
+from bot import bots as B, cloud, config as C, exits as EX, hours, league, ledger as L, review
 
 SCRIPTS = [
     ("tick.py", "Var 15:e minut, mån–fre 09–22 via launchd, gör något när Stockholm eller New York är öppen. Hämtar kurser, nyheter och insyn, fyller väntande ordrar, kollar stopp, skriver latest.json. Ingen AI."),
@@ -80,6 +80,11 @@ def thin(rows):
     return list(last_per_day.values()) + recent
 
 
+def stop_of(plan, p):
+    lvl = EX.stop_level(plan, p)
+    return None if lvl is None else round(lvl, 2)
+
+
 def read(p):
     return p.read_text(encoding="utf-8") if p.exists() else ""
 
@@ -106,7 +111,7 @@ def main():
                           "avg": round(p["avg_local"], 2), "last": px, "value": round(val, 2),
                           "pnl": round(val - p["cost_sek"], 2), "pnl_pct": round(val / p["cost_sek"] - 1, 4),
                           "opened": p["opened"],
-                          "stop": None if p["kind"] == "option" else round(EX.stop_level(plans.get(tk), p), 2),
+                          "stop": stop_of(plans.get(tk), p),
                           "target": (plans.get(tk) or {}).get("target")})
     equity = round(cash + sum(p["value"] for p in positions), 2)
     eq_rows = L.equity_rows()
@@ -165,6 +170,7 @@ def main():
         "calendar": latest.get("calendar", []),
         "optflow": latest.get("optflow") or {},
         "review": review.run(latest),
+        "bots": league.standings(latest),
     }
     C.DASHBOARD.mkdir(exist_ok=True)
     (C.DASHBOARD / "data.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -174,4 +180,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with B.use("main"):     # panelen är Termys, med botligan som egen del, även när en annan bots runda kör report.py
+        main()

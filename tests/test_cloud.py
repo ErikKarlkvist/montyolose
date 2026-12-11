@@ -237,3 +237,33 @@ def test_laset_slapper_inte_in_tva(pg, monkeypatch):
                 pass
     with lock.held():                                               # släppt efteråt
         pass
+
+
+@needs_db
+def test_botarna_i_molnet_far_egen_bokforing_och_rubbar_aldrig_termys_filer(pg, offline):
+    """Bokföringen går per portfolio, men filerna (docs) och låset ligger alltid under main. En annan bots filer har
+    sökvägen bots/<id>/… i namnet, så att en bots körning aldrig kan skriva över Termys dagbok eller strategi."""
+    import trade
+    from bot import bots as B
+    offline["BOL.ST"] = 480.0
+    L.add_order("BOL.ST", "KÖP", 5, "test")
+    trade.note("Termys rad")
+    with B.use("fri"):
+        L.add_order("ABB.ST", "KÖP", 3, "[övrigt] fri")
+        trade.note("Fritz rad")
+        cloud.push()                                             # som när en av Fritz rundor avslutas
+    tick.main(force=True)
+    cloud.push()
+    con = store.connect()
+    ports = {r[0] for r in con.execute("SELECT DISTINCT portfolio FROM docs").fetchall()}
+    assert ports == {"main"}
+    names = {r[0] for r in con.execute("SELECT name FROM docs").fetchall()}
+    assert {"journal.md", "bots/fri/journal.md"} <= names
+    body = con.execute("SELECT body FROM docs WHERE name='journal.md'").fetchone()[0]
+    assert "Termys rad" in body and "Fritz" not in body
+    trades = {(r[0], r[1]) for r in con.execute("SELECT portfolio, ticker FROM trades").fetchall()}
+    assert trades == {("main", "BOL.ST"), ("fri", "ABB.ST")}
+    eq = {r[0]: r[1] for r in con.execute("SELECT portfolio, count(*) FROM equity GROUP BY portfolio").fetchall()}
+    assert eq == {b: 1 for b in B.ORDER}
+    _, pos = L.state()
+    assert set(pos) == {"BOL.ST"}

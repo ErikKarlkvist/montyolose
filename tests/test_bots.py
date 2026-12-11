@@ -1,0 +1,315 @@
+"""Flera botar: gemensam marknadsdata, egen bokföring och egna filer per bot. Framför allt: Termy (main) ska ligga
+kvar exakt där han låg, och ingen annan bot får läsa eller skriva hans portfölj."""
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+import q
+import report
+import tick
+import trade
+from bot import bots as B, config as C, exits as EX, league, ledger as L, rulebots as RB
+
+
+def test_termy_ligger_kvar_i_data_och_de_andra_i_egna_mappar(offline):
+    offline["BOL.ST"] = 480.0
+    L.add_order("BOL.ST", "KÖP", 5, "test")
+    with B.use("fri"):
+        L.add_order("ABB.ST", "KÖP", 3, "[övrigt] fri")
+        trade.note("Fritz första rad")
+    trade.note("Termys rad")
+    tick.main(force=True)
+    assert (C.DATA / "orders.csv").exists() and (C.DATA / "trades.csv").exists()
+    assert (C.DATA / "bots" / "fri" / "trades.csv").exists()
+    _, pos = L.state()
+    assert set(pos) == {"BOL.ST"}                                  # Termy äger bara sitt
+    with B.use("fri"):
+        _, fpos = L.state()
+        assert set(fpos) == {"ABB.ST"}
+    assert "Fritz" not in (C.DATA / "journal.md").read_text(encoding="utf-8")
+    assert "Termys" not in (C.DATA / "bots" / "fri" / "journal.md").read_text(encoding="utf-8")
+    assert len(L.equity_rows()) == 1                               # en värdering per tick och bot
+    for b in ("fri", "tes", "momentum", "index"):
+        with B.use(b):
+            assert len(L.equity_rows()) == 1
+
+
+def test_use_aterstaller_boten_aven_vid_fel():
+    assert B.current() == "main"
+    with pytest.raises(RuntimeError):
+        with B.use("tes"):
+            assert C.bot_dir() == C.DATA / "bots" / "tes"
+            raise RuntimeError
+    assert B.current() == "main" and C.bot_dir() == C.DATA
+
+
+def test_okand_bot_avvisas():
+    with pytest.raises(SystemExit):
+        B.take_flag(["--bot", "nisse"])
+
+
+def test_botarna_far_sin_egen_startstrategi():
+    with B.use("tes"):
+        assert "Tessa" in C.STRATEGY.read_text(encoding="utf-8")
+        assert C.FEATURES.exists()
+    main = C.DATA / "STRATEGY.md"
+    assert C.STRATEGY.now() == main and (not main.exists() or "Tessa" not in main.read_text(encoding="utf-8"))
+
+
+def test_fritz_har_ingen_automatisk_stopp_men_termy_har(offline):
+    offline["BOL.ST"] = 480.0
+    L.add_order("BOL.ST", "KÖP", 5, "test")
+    with B.use("fri"):
+        L.add_order("BOL.ST", "KÖP", 5, "[övrigt] test")
+    tick.main(force=True)
+    offline["BOL.ST"] = 480.0 * 0.85                                # −15 %
+    tick.main(force=True)
+    assert any(o["reason"].startswith("Stopp") for o in L.orders())
+    with B.use("fri"):
+        assert not any(o["side"] == "SÄLJ" for o in L.orders())
+        _, pos = L.state()
+        assert EX.stop_level({}, pos["BOL.ST"]) is None
+
+
+def test_tessa_har_stopp_pa_tio_procent(offline):
+    offline["BOL.ST"] = 480.0
+    with B.use("tes"):
+        L.add_order("BOL.ST", "KÖP", 5, "[övrigt] test")
+    tick.main(force=True)
+    offline["BOL.ST"] = 480.0 * 0.93                                # −7 %: Termy hade sålt, Tessa inte
+    tick.main(force=True)
+    with B.use("tes"):
+        assert not any(o["side"] == "SÄLJ" for o in L.orders())
+    offline["BOL.ST"] = 480.0 * 0.89
+    tick.main(force=True)
+    with B.use("tes"):
+        assert any(o["reason"].startswith("Stopp") and "10%" in o["reason"] for o in L.orders())
+
+
+def test_indexboten_koper_bada_fonderna_en_gang(offline):
+    offline["XACT-OMXS30.ST"] = 480.0
+    offline["SPYM"] = 80.0
+    tick.main(force=True)                                           # lägger orderna
+    tick.main(force=True)                                           # fyller dem
+    tick.main(force=True)                                           # köper inte igen
+    with B.use("index"):
+        _, pos = L.state()
+        assert set(pos) == set(RB.INDEX_FUNDS)
+        assert len([o for o in L.orders() if o["side"] == "KÖP"]) == 2
+        cash, _ = L.state()
+        assert 0 < cash < 500                                       # nästan allt investerat, inget över
+    latest = json.loads((C.DATA / "latest.json").read_text(encoding="utf-8"))
+    assert latest["extra"]["SPYM"] == pytest.approx(80.0)          # kurs till bokföringen …
+    assert "SPYM" not in {s["ticker"] for s in latest["signals"]}   # … men inga signaler eller triggers åt Termy
+
+
+def closes(end, n=300, start=100.0):
+    return [start + (end - start) * i / (n - 1) for i in range(n)]
+
+
+def test_momo_valjer_de_starkaste_och_respekterar_trendfiltret(offline):
+    cl = {t: closes(100) for t in C.WATCHLIST}                      # platt: aldrig med (ingen positiv avkastning)
+    cl.update({"^OMX": closes(120), "^GSPC": closes(80)})           # USA under sitt 200-dagarssnitt: inga USA-köp
+    for i, t in enumerate(["BOL.ST", "ABB.ST", "SAND.ST", "SKF-B.ST", "TELIA.ST", "SAAB-B.ST", "VOLV-B.ST"]):
+        cl[t] = closes(110 + 10 * i)
+    cl["HM-B.ST"] = closes(70)                                      # fallande: aldrig med
+    cl["NVDA"] = closes(400)                                        # starkast, men USA är avstängt
+    offline["_closes"] = cl
+    tick.main(force=True)
+    with B.use("momentum"):
+        st = RB.load()
+        picked = [r["ticker"] for r in st["targets"]]
+        assert picked == ["VOLV-B.ST", "SAAB-B.ST", "TELIA.ST", "SKF-B.ST", "SAND.ST"]
+        assert st["trend"] == {"SE": True, "US": False}
+        buys = [o["ticker"] for o in L.orders() if o["side"] == "KÖP"]
+        assert sorted(buys) == sorted(picked)
+        assert "Ombalansering" in (C.bot_dir() / "journal.md").read_text(encoding="utf-8")
+    tick.main(force=True)
+    with B.use("momentum"):
+        _, pos = L.state()
+        assert set(pos) == set(picked)
+        # en sålt aktie köps inte tillbaka samma månad
+        L.add_order("SAND.ST", "SÄLJ", pos["SAND.ST"]["qty"], "test")
+    tick.main(force=True)
+    tick.main(force=True)
+    with B.use("momentum"):
+        _, pos = L.state()
+        assert "SAND.ST" not in pos
+
+
+def test_en_trasig_bot_stoppar_aldrig_termys_tick(offline, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("trasig")
+    monkeypatch.setattr(RB, "run", boom)
+    offline["BOL.ST"] = 480.0
+    L.add_order("BOL.ST", "KÖP", 5, "test")
+    tick.main(force=True)
+    _, pos = L.state()
+    assert pos["BOL.ST"]["qty"] == 5
+    assert "bokföringen misslyckades" in (C.DATA / "tick.log").read_text(encoding="utf-8")
+
+
+def test_samma_instrument_id_i_tva_botar_blandas_inte_ihop(offline, latest):
+    offline["NVDA"] = 150.0
+    latest({"NVDA": 150.0})
+    trade.cert("bull", "NVDA", 2, 1000, "[övrigt] termy")
+    with B.use("fri"):
+        trade.cert("bear", "NVDA", 3, 500, "[övrigt] fri")
+    from bot import instruments as I
+    main_ids = set(I.load())
+    with B.use("fri"):
+        fri_ids = set(I.load())
+        assert all(I.load()[i]["direction"] == "BEAR" for i in fri_ids)
+    assert main_ids and fri_ids and all(I.load()[i]["direction"] == "BULL" for i in main_ids)
+
+
+def test_bara_termy_andrar_bevakningslistan():
+    with B.use("fri"):
+        with pytest.raises(SystemExit) as e:
+            trade.watch(["add", "FOO.ST", "foo", "test"])
+        assert "Termy" in str(e.value)
+
+
+def test_regelbotar_handlar_inte_via_trade_py():
+    env = {**os.environ, "STOCKBOT_PORTFOLIO": ""}
+    r = subprocess.run([sys.executable, str(C.ROOT / "trade.py"), "--bot", "momentum", "buy", "BOL.ST", "1", "[övrigt] x"],
+                       capture_output=True, text=True, env=env, cwd=C.ROOT)
+    assert r.returncode != 0 and "regelbot" in r.stderr
+
+
+def test_andra_botar_ser_inte_termys_innehav_i_triggers():
+    trig = [{"ticker": "BOL.ST", "why": "rapport 2026-12-12 och vi har en position i den", "strong": True, "held": True},
+            {"ticker": "ABB.ST", "why": "insynsköp 600 000 SEK", "strong": True}]
+    assert q.own_triggers(trig) == trig
+    with B.use("tes"):
+        t = q.own_triggers(trig)
+        assert t[0]["why"] == "rapport 2026-12-12" and not t[0]["strong"]
+        assert t[1]["strong"]
+
+
+def test_botligan_i_data_json(offline):
+    offline["BOL.ST"] = 480.0
+    L.add_order("BOL.ST", "KÖP", 5, "test")
+    tick.main(force=True)
+    with B.use("fri"):
+        trade.bot(["Värde 10 000 kr.", "Plan: ingen affär.", "Väntar på läget."])
+    report.main()
+    d = json.loads((C.DASHBOARD / "data.json").read_text(encoding="utf-8"))
+    assert [b["id"] for b in d["bots"]] == B.ORDER
+    by = {b["id"]: b for b in d["bots"]}
+    assert by["main"]["positions"][0]["ticker"] == "BOL.ST" and by["main"]["trades"] == 1
+    assert by["fri"]["equity"] == pytest.approx(C.START_CASH) and by["fri"]["lines"][1] == "Plan: ingen affär."
+    assert d["positions"][0]["ticker"] == "BOL.ST"                 # resten av panelen är Termys
+
+
+def test_report_som_kors_med_en_annan_bot_visar_anda_termy(offline):
+    offline["BOL.ST"] = 480.0
+    L.add_order("BOL.ST", "KÖP", 5, "test")
+    tick.main(force=True)
+    env = {**os.environ, "STOCKBOT_PORTFOLIO": "fri"}
+    r = subprocess.run([sys.executable, str(C.ROOT / "report.py")], capture_output=True, text=True, env=env, cwd=C.ROOT)
+    assert r.returncode == 0, r.stderr
+    d = json.loads((C.DASHBOARD / "data.json").read_text(encoding="utf-8"))
+    assert d["positions"] and d["positions"][0]["ticker"] == "BOL.ST"
+
+
+def test_standings_tal_med_en_bot_som_inte_borjat():
+    rows = league.standings({})
+    assert len(rows) == len(B.BOTS) and all(r["equity"] == C.START_CASH for r in rows)
+
+
+def full_closes(**over):
+    cl = {t: closes(100) for t in C.WATCHLIST}
+    cl.update({"^OMX": closes(120), "^GSPC": closes(120), "BOL.ST": closes(150), "ABB.ST": closes(140)})
+    cl.update(over)
+    return cl
+
+
+def test_momo_sparar_inga_mal_nar_ett_index_saknas_i_svaret(offline):
+    cl = full_closes()
+    del cl["^OMX"]                                                  # Yahoo gav inte OMXS30 den här gången
+    offline["_closes"] = cl
+    tick.main(force=True)
+    with B.use("momentum"):
+        assert RB.load() == {} and not L.orders()                   # inga mål, inga säljorder
+    assert "väntar med ombalanseringen" in (C.DATA / "tick.log").read_text(encoding="utf-8")
+    offline["_closes"] = full_closes()                              # nästa tick är svaret helt
+    tick.main(force=True)
+    with B.use("momentum"):
+        assert [r["ticker"] for r in RB.load()["targets"]] == ["BOL.ST", "ABB.ST"]
+
+
+def test_momo_sparar_inga_mal_nar_for_manga_aktier_saknar_historik(offline):
+    cl = {t: c for t, c in full_closes().items() if t.startswith("^") or t in ("BOL.ST", "ABB.ST")}
+    offline["_closes"] = cl
+    tick.main(force=True)
+    with B.use("momentum"):
+        assert RB.load() == {}
+
+
+def test_momo_koper_inte_tillbaka_en_stoppad_aktie_fran_forra_manaden(offline):
+    offline["_closes"] = full_closes()
+    offline["BOL.ST"] = offline["ABB.ST"] = 100.0
+    tick.main(force=True)
+    tick.main(force=True)
+    with B.use("momentum"):
+        _, pos = L.state()
+        assert set(pos) == {"BOL.ST", "ABB.ST"}
+        st = RB.load()
+        st["month"] = "1999-01"                                     # som om innehaven köptes förra månaden
+        RB.save(st)
+    tick.main(force=True)                                           # ny månad: samma topp, innehaven räknas som köpta
+    with B.use("momentum"):
+        assert set(RB.load()["bought"]) == {"BOL.ST", "ABB.ST"}
+    offline["BOL.ST"] = 80.0                                        # −20 %: stoppet på 15 % slår till
+    tick.main(force=True)
+    tick.main(force=True)
+    offline["BOL.ST"] = 100.0
+    tick.main(force=True)
+    tick.main(force=True)
+    with B.use("momentum"):
+        _, pos = L.state()
+        assert "BOL.ST" not in pos
+        assert [o["side"] for o in L.orders() if o["ticker"] == "BOL.ST"] == ["KÖP", "SÄLJ"]
+
+
+def test_ticken_bokfor_termy_aven_med_en_annan_bot_i_miljon(offline, monkeypatch):
+    offline["BOL.ST"] = 480.0
+    L.add_order("BOL.ST", "KÖP", 5, "test")
+    monkeypatch.setenv("STOCKBOT_PORTFOLIO", "fri")
+    tick.main(force=True)
+    assert os.environ["STOCKBOT_PORTFOLIO"] == "fri"                # återställd efteråt
+    with B.use("main"):
+        _, pos = L.state()
+        assert pos["BOL.ST"]["qty"] == 5
+    with B.use("fri"):
+        assert len(L.equity_rows()) == 1                            # Fritz bokförd en gång, inte två
+
+
+def test_rundmarkoren_stoppar_glomt_bot(monkeypatch):
+    monkeypatch.setenv("STOCKBOT_PORTFOLIO", "main")               # take_flag ändrar miljön: återställs efter testet
+    B.start_round("fri")
+    with pytest.raises(SystemExit) as e:
+        B.take_flag(["buy", "BOL.ST", "1", "x"])                   # glömt --bot: hade skrivit i Termys portfölj
+    assert "--bot fri" in str(e.value)
+    with pytest.raises(SystemExit):
+        B.take_flag(["--bot", "tes", "note", "x"])
+    assert B.take_flag(["--bot", "fri", "note", "x"]) == ["note", "x"]
+    monkeypatch.setenv("STOCKBOT_PORTFOLIO", "main")
+    old = B.ROUND.stat().st_mtime - (B.ROUND_HOURS * 3600 + 60)
+    os.utime(B.ROUND, (old, old))                                   # en gammal markör gäller inte
+    assert B.take_flag(["status"]) == ["status"]
+
+
+def test_rundmarkoren_i_trade_py():
+    env = {**os.environ, "STOCKBOT_PORTFOLIO": ""}
+    run = lambda *a: subprocess.run([sys.executable, str(C.ROOT / "trade.py"), *a], capture_output=True, text=True, env=env, cwd=C.ROOT)
+    assert run("--bot", "tes", "round").returncode == 0
+    r = run("note", "glömde flaggan")
+    assert r.returncode != 0 and "Tessas runda" in r.stderr
+    assert not (C.DATA / "journal.md").exists()                     # Termys dagbok orörd
+    assert run("--bot", "tes", "note", "rätt").returncode == 0
+    assert "rätt" in (C.DATA / "bots" / "tes" / "journal.md").read_text(encoding="utf-8")

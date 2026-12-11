@@ -13,15 +13,73 @@ DASHBOARD = Path(os.environ.get("YOLOBOT_DASHBOARD") or ROOT / "dashboard")
 from . import cloud  # noqa: E402
 cloud.attach(DATA)
 
+
+
+# --- flera botar (bot/bots.py) -------------------------------------------------------------------------------
+# Marknadsdatan (kurser, nyheter, insyn, triggers, latest.json, databasen) är gemensam och ligger i data/.
+# Varje bot har sin egen bokföring och sina egna filer (dagbok, strategi, önskelista, repliker, utgångar …).
+# Termy är boten "main" och har sina filer kvar direkt i data/, precis som före de andra botarna.
+# Övriga botar har sina i data/bots/<id>/ och sin bokföring under portfolio=<id> i Supabase.
+# Vilken bot som gäller avgörs av STOCKBOT_PORTFOLIO (sätts av --bot i trade.py och q.py, eller av bots.use).
+
+def bot_id() -> str:
+    return cloud.portfolio()
+
+
+def bot_dir() -> Path:
+    b = bot_id()
+    if b == "main":
+        return DATA
+    d = DATA / "bots" / b
+    if not d.exists():
+        d.mkdir(parents=True, exist_ok=True)
+        for name in ("STRATEGY.md", "FEATURE_REQUESTS.md"):     # botens startversioner, om de finns
+            src = ROOT / "seed" / "bots" / b / name
+            if src.exists():
+                (d / name).write_bytes(src.read_bytes())
+    return d
+
+
+class BotPath(os.PathLike):
+    """En fil som hör till den bot som gäller när filen används, inte när modulen importerades.
+    Beter sig som en Path (exists, open, read_text, stem, parent …), så att koden som läser och skriver den är oförändrad."""
+    def __init__(self, name: str):
+        self.name = name
+
+    def now(self) -> Path:
+        return bot_dir() / self.name
+
+    def __fspath__(self):
+        return str(self.now())
+
+    def __getattr__(self, attr):
+        return getattr(self.now(), attr)
+
+    def __truediv__(self, other):
+        return self.now() / other
+
+    def __eq__(self, other):
+        return self.now() == (other.now() if isinstance(other, BotPath) else other)
+
+    def __hash__(self):
+        return hash(self.name)
+
+    def __str__(self):
+        return str(self.now())
+
+    def __repr__(self):
+        return f"BotPath({self.now()})"
+
+
 # Strategin och önskelistan är botens egna och ligger med övrigt tillstånd i data/ (i molnläge i Supabase).
-# Finns de inte än kopieras startversionerna från seed/.
-STRATEGY = DATA / "STRATEGY.md"
-FEATURES = DATA / "FEATURE_REQUESTS.md"
-REFLECTION = DATA / "REFLECTION.md"      # veckoreflektionerna, nyaste överst (sista rundan i veckan)
-for _f in (STRATEGY, FEATURES, REFLECTION):
-    if not _f.exists() and (ROOT / "seed" / _f.name).exists():
+# Finns de inte än kopieras startversionerna från seed/ (för andra botar än Termy: seed/bots/<id>/).
+STRATEGY = BotPath("STRATEGY.md")
+FEATURES = BotPath("FEATURE_REQUESTS.md")
+REFLECTION = DATA / "REFLECTION.md"      # Termys veckoreflektioner, nyaste överst (sista rundan i veckan)
+for _name in ("STRATEGY.md", "FEATURE_REQUESTS.md", "REFLECTION.md"):
+    if not (DATA / _name).exists() and (ROOT / "seed" / _name).exists():
         DATA.mkdir(parents=True, exist_ok=True)
-        _f.write_bytes((ROOT / "seed" / _f.name).read_bytes())
+        (DATA / _name).write_bytes((ROOT / "seed" / _name).read_bytes())
 TZ = ZoneInfo("Europe/Stockholm")       # bokföringens klocka
 
 START_CASH = 10_000.0                   # SEK

@@ -30,6 +30,11 @@
   python trade.py ask "fråga till boten"                              Erik frågar. Boten väcks direkt i frågeläge och svarar
   python trade.py ask --later "fråga"                                 frågan väntar till nästa runda (utan text: öppna frågor)
   python trade.py answer <fråge-id> "svar"                            boten svarar på en fråga
+
+  --bot ID (var som helst bland argumenten) väljer bot: main (Termy, standard), fri, tes. Samma som STOCKBOT_PORTFOLIO.
+  python trade.py --bot fri round                                     första steget i Fritz runda: härifrån stoppas trade.py
+                                                                      och q.py som inte har --bot fri (i tre timmar)
+  Regelbotarna (momentum, index) handlar bara själva i ticken. Bevakningslistan är gemensam och ändras bara av Termy.
 """
 import json
 import re
@@ -39,9 +44,9 @@ from urllib.parse import urlsplit
 
 from contextlib import nullcontext
 
-from bot import config as C, exits as EX, hours, instruments as I, ledger as L, lock, review, rotate, store, watchlist as W
+from bot import bots as B, config as C, exits as EX, hours, instruments as I, ledger as L, lock, review, rotate, store, watchlist as W
 
-JOURNAL = C.DATA / "journal.md"
+JOURNAL = C.BotPath("journal.md")
 
 
 def latest():
@@ -54,6 +59,7 @@ def latest():
     for m, v in d.get("markets", {}).items():
         if v.get("bench"):
             prices[C.MARKETS[m]["benchmark"]] = v["bench"]
+    prices.update(d.get("extra") or {})          # de andra botarnas innehav utanför bevakningslistan
     fx = d.get("fx", {})
     reg = I.load()
     _, pos = L.state()
@@ -215,7 +221,7 @@ def buys_this_week():
 
 
 def note(text):
-    C.DATA.mkdir(exist_ok=True)
+    JOURNAL.parent.mkdir(parents=True, exist_ok=True)
     rotate.journal()                     # förra månadens dagbok flyttas till data/journal/ÅÅÅÅ-MM.md
     with JOURNAL.open("a", encoding="utf-8") as f:
         f.write(f"\n**{datetime.now(C.TZ):%Y-%m-%d %H:%M}** {text}\n")
@@ -243,12 +249,12 @@ def skip(tk, direction, reason):
         return
     rows.append({"id": max((r["id"] for r in rows), default=0) + 1, "ts": ts, "ticker": tk, "dir": d, "price": prices[tk],
                  "market": C.market_of(tk), "why": review.reason_class(reason), "reason": reason[:300]})
-    C.DATA.mkdir(exist_ok=True)
+    review.SKIPS.parent.mkdir(parents=True, exist_ok=True)
     review.SKIPS.write_text(json.dumps(rows[-SKIP_KEEP:], ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"skips.json: avstod {tk} {'upp' if d > 0 else 'ned'} vid {prices[tk]:.2f} [{review.reason_class(reason)}]")
 
 
-BOT = C.DATA / "bot.json"
+BOT = C.BotPath("bot.json")
 BOT_FX = {"rocket", "stonks", "rainUp", "bull", "crab", "candles", "sweat", "sad", "paper", "night"}
 
 
@@ -277,7 +283,7 @@ def bot(lines):
     print(f"bot.json: {len(out)} repliker, nästa koll {block['next_check'][:16].replace('T', ' ')}")
 
 
-TIPS = C.DATA / "tips.json"
+TIPS = C.BotPath("tips.json")
 TIPS_MAX, TIP_TITLE, TIP_WHY = 6, 60, 160
 
 
@@ -313,7 +319,7 @@ def tips(items):
     print(f"tips.json: {len(out)} tips")
 
 
-TALK = C.DATA / "talk.json"
+TALK = C.BotPath("talk.json")
 THINK_MAX, ASK_MAX, ANSWER_MAX, ASK_OPEN, TALK_KEEP = 240, 200, 400, 5, 8
 
 
@@ -325,7 +331,7 @@ def _talk():
 
 
 def _talk_save(t):
-    C.DATA.mkdir(exist_ok=True)
+    TALK.parent.mkdir(parents=True, exist_ok=True)
     TALK.write_text(json.dumps(t, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
@@ -359,6 +365,8 @@ def ask(parts, now=False):
     skrivs ut. Med --later, eller om väckningen inte går, svarar nästa runda. Utan text: lista öppna frågor."""
     if parts and parts[0] == "--later":
         parts, now = parts[1:], False
+    if B.current() != "main":
+        now = False                              # frågeläget (bot/wake.py) väcker bara Termy. Övriga svarar nästa runda
     t = _talk()
     qs = t.setdefault("questions", [])
     opened = [q for q in qs if not q.get("a")]
@@ -465,7 +473,7 @@ def exit_plan(args):
     if not args:
         for tk, p in pos.items():
             und = EX.underlying(tk, reg.get(tk))
-            print(f"  {tk:16} {EX.describe(plans.get(tk), p, und) or 'inget stopp (option)'}")
+            print(f"  {tk:16} {EX.describe(plans.get(tk), p, und) or 'inget stopp'}")
         for tk in sorted(waiting - set(pos)):
             print(f"  {tk:16} väntar på köp")
         if not pos and not waiting:
@@ -527,6 +535,8 @@ def cancel(oid):
 
 
 def watch(args):
+    if args and B.current() != "main":
+        sys.exit("Nej: bevakningslistan är gemensam grunddata och ändras bara av Termy. Du kan handla allt som står på den.")
     if not args:
         d = W.load()
         cur = W.current()
@@ -568,6 +578,7 @@ def watch(args):
 def status():
     cash, pos = L.state()
     prices, fx = latest()
+    print(f"{B.name()} ({B.current()}). ", end="")
     print(f"Kassa: {cash:.2f} kr   Värde: {cash + L.value(pos, prices, fx):.2f} kr   USD/SEK {fx.get('USD', '?')}")
     for m in C.MARKETS:
         print(f"  {C.MARKETS[m]['name']}: {hours.status(m)} ({hours.hours_today(m)} svensk tid)")
@@ -582,13 +593,17 @@ def status():
     print(f"Köp denna vecka: {buys_this_week()}/{C.MAX_BUYS_PER_WEEK}")
 
 
+ORDER_CMDS = ("buy", "cert", "mini", "option", "sell", "cancel", "exit")
+
 if __name__ == "__main__":
-    a = sys.argv[1:]
+    a = B.take_flag(sys.argv[1:])
     if not a:
         sys.exit(__doc__)
     cmd = a[0]
+    if cmd in ORDER_CMDS and B.current() in B.RULE_BOTS:
+        sys.exit(f"Nej: {B.name()} är en regelbot och handlar bara själv i ticken (bot/rulebots.py).")
     # order får inte läggas mitt i en tick som fyller och skriver om orders.csv
-    with lock.held() if cmd in ("buy", "cert", "mini", "option", "sell", "cancel", "exit") else nullcontext():
+    with lock.held() if cmd in ORDER_CMDS else nullcontext():
         if cmd == "buy":
             buy(a[1], int(a[2]), need_tag(a[3]))
         elif cmd == "cert":
@@ -621,5 +636,8 @@ if __name__ == "__main__":
             watch(a[1:])
         elif cmd == "status":
             status()
+        elif cmd == "round":
+            B.start_round(B.current())
+            print(f"Runda för {B.name()} ({B.current()}): trade.py och q.py utan --bot {B.current()} stoppas nu i tre timmar.")
         else:
             sys.exit(f"Okänt kommando: {cmd}. Kör trade.py utan argument för hjälp.")

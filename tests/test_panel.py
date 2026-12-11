@@ -50,6 +50,9 @@ def site(offline, tmp_path, monkeypatch):
     d["calendar"] = [{"ts": "2099-01-07 20:00", "label": "Fed räntebesked", "tier": 1, "last": 3.88},
                      {"ts": "2099-01-08 14:30", "label": "USA <i>KPI</i>", "tier": 2, "last": None}]
     d["macro"] = {f"M{i}": {"name": f"Makro nummer {i}", "last": 100.0 + i, "chg": 0.01 * (i - 5)} for i in range(11)}
+    for i, bot in enumerate(d["bots"]):           # några dagar per bot, så att jämförelsegrafen ritas
+        bot["series"] = [{"d": f"2099-01-0{k + 1}", "eq": 10000 + (i - 2) * 80 * k} for k in range(4)]
+    d["bots"][1]["lines"] = ["Fritz <b>fet</b> replik", "Plan: ingen affär."]
     (root / "data.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     (root / "favicon.ico").write_bytes(b"")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root))
@@ -104,7 +107,12 @@ def test_panelen_laddar_utan_fel(site, browser, skin):
     qa = page.locator("#talk .qa")
     assert qa.count() == 2 and "väntar på nästa runda" in qa.nth(0).inner_text()     # nyaste frågan först, obesvarad
     assert "Kopparn håller" in qa.nth(1).inner_text() and page.locator("#talk .qa.open").count() == 1
+    lg = page.inner_text("#league")
+    assert all(n in lg for n in ("Termy", "Fritz", "Tessa", "Momo", "Indy"))
+    assert page.locator("#league-chart svg path").count() == 5
+    assert "Fritz <b>fet</b> replik" in page.inner_text("#league-cards")              # text, aldrig HTML
     SHOTS.mkdir(exist_ok=True)
+    page.locator("#f-league").screenshot(path=str(SHOTS / f"botligan-{skin}.png"))
     assert page.locator("#pfmini").count() == 0                      # portföljraderna i pratbubblan är borttagna
     page.locator("#f-bot").screenshot(path=str(SHOTS / f"bot-{skin}.png"))
     page.locator("#f-stats").screenshot(path=str(SHOTS / f"laget-{skin}.png"))

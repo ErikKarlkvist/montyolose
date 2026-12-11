@@ -14,6 +14,26 @@ Kod: https://github.com/ErikKarlkvist/montyolose (publikt repo, mappen är en gi
 - Varje affär loggas med exakt vad man hade lagt in på Avanza (kolumnen `avanza` i `data/trades.csv`).
 - Erik och Claude går igenom `data/FEATURE_REQUESTS.md` med jämna mellanrum. Gratisfunktioner får byggas direkt.
 
+## Botarna (sedan 2026-12-11)
+Fem botar tävlar mot varandra, var och en med en papperportfölj på 10 000 kr från sin egen start (`bot/bots.py`). De delar grunddatan (kurser, nyheter, insyn, triggers, makro, kandidater, bevakningslistan) men har egen bokföring, dagbok, strategi, önskelista, repliker, tips och frågor, och vet inte om varandra.
+
+| Id | Bot | Typ | Strategi | Körs av |
+|---|---|---|---|---|
+| `main` | Termy | LLM | Vårt regelverk (`data/STRATEGY.md`), händelsestyrd med hävstång | Beslutsrundan (som förut) |
+| `fri` | Fritz | LLM | Helt eget omdöme, bara de hårda spärrarna, ingen automatisk stopp, skriver sin egen strategi | Egen molnrunda, `docs/molnrunda-fri.md` |
+| `tes` | Tessa | LLM | Läser djupt, en tes per innehav, veckor till månader, stopp 10 % | Egen molnrunda en gång om dagen, `docs/molnrunda-tes.md` |
+| `momentum` | Momo | Regel | Topp 5 på 12-1 månader över 200-dagarssnittet, trendfilter per börs, månadsvis, stopp 15 % | Ticken (`bot/rulebots.py`) |
+| `index` | Indy | Regel | Köp och behåll XACT OMXS30 och SPYM 50/50: golvet efter avgifter | Ticken (`bot/rulebots.py`) |
+
+- **Termy är `main` och ligger kvar exakt där han låg**: filerna direkt i `data/`, bokföringen under `portfolio='main'`. De andra har sina filer i `data/bots/<id>/` och sin bokföring under `portfolio='<id>'`. I Supabase ligger alla filer i `docs` under `main`, de andras med sökvägen `bots/<id>/…`. Låset är gemensamt.
+- Vilken bot som gäller väljs med `--bot ID` till `trade.py` och `q.py` (eller `STOCKBOT_PORTFOLIO`). Utan flaggan är det Termy. `report.py` bygger alltid Termys panel, med botligan som egen del (`bots` i data.json, widgeten Botligan).
+- Ticken bokför Termy först, precis som förut, och sedan de andra var för sig med egna kopior av kurserna. Ett fel hos en annan bot loggas och stoppar aldrig Termys tick. `tick.py` och `report.py` körs alltid som Termy, oavsett `STOCKBOT_PORTFOLIO`.
+- Fritz och Tessas rundor börjar med `trade.py --bot <id> round`. Markören (`data/.round`, bara i rundans arbetskopia, gäller i tre timmar) stoppar varje `trade.py` och `q.py` utan rätt `--bot`, så att ett glömt `--bot` aldrig skriver i Termys portfölj.
+- Momo ombalanserar inte på ofullständig historik från Yahoo (ett index saknas, eller mer än 30 % av listan): ticken loggar det och försöker igen.
+- Andra botar ändrar inte bevakningslistan, och frågeläget väcker bara Termy. Regelbotarna kan inte handla via `trade.py`. Triggers som bygger på Termys innehav ("och vi har en position") visas neutralt för de andra.
+- Startversionerna av de andras strategi och önskelista ligger i `seed/bots/<id>/`. Riskreglerna per bot står i `BOTS` i `bot/bots.py`. Ändras bara när Erik och Claude är överens, som för `bot/config.py`.
+- Utvärdera inte och ändra inte en bot på några veckors data. Minst tre månader eller 30 affärer, och jämför mot index efter avgifter och största nedgång, inte bara slutvärdet.
+
 ## När Erik skriver "Vad vill du göra nu?"
 Gör så här innan du svarar:
 1. `.venv/bin/python q.py` ger hela läget på ca 40 rader: portfölj, börser, makro, triggers, nya nyheter, insyn, rapporter, learn och de tre senaste dagboksraderna. Säger den att datan är gammal och en börs är öppen: kör `.venv/bin/python tick.py --force` och sedan `q.py` igen.
@@ -52,6 +72,8 @@ Lägg aldrig anslutningssträngen i en fil som committas. Kör aldrig launchd-jo
 .venv/bin/python q.py options NVDA          # optionsflödet i USA: put/call, volym mot egen median, ovanliga kontrakt
 .venv/bin/python q.py talk                  # rundans tankar och frågorna till boten med svar
 .venv/bin/python q.py sql "SELECT ..."      # egen fråga, skrivskyddad, max 50 rader
+.venv/bin/python q.py bots                  # botligan: alla botar från sin egen start mot index
+.venv/bin/python q.py --bot fri             # samma läge för en annan bot (fri, tes, momentum, index)
 ```
 Lagring: allt som växer (alla aktiers nyckeltal varje tick, alla triggers, nyheter med brödtext, insyn, makro) ligger i SQLite `data/yolobot.db` med index (se `bot/store.py`). Dagbok och loggar roteras per månad till `data/journal/` och `data/logs/`. Panelens graf glesas ut till en punkt per dag efter 7 dagar.
 
@@ -149,6 +171,10 @@ Under Heta tips finns rutan "💬 Fråga boten" med rundans tankar och Eriks fr�
 | `bot/cloud.py` | Molnläge: Postgres i stället för SQLite och CSV, filerna i tabellen `docs`, lås i databasen. `init`, `migrate`, `status` |
 | `bot/exits.py` | Utgångar mellan rundorna (`data/exits.json`): vinstskydd som flyttar upp stoppet när en post varit uppe 4 % (derivat 10 %) och behåller halva toppvinsten (`TRAIL_*` i `bot/config.py`), mål per post och villkorad försäljning på underliggande nivå (`trade.py exit`). Säljskälen börjar med Vinstskydd, Mål eller Villkor |
 | `bot/lock.py` | Lås så att två tickar eller en tick och `trade.py` aldrig skriver order samtidigt |
+| `bot/bots.py` | Botarna: id, namn, strategi och riskregler per bot, `use()` och `--bot` |
+| `bot/rulebots.py` | Regelbotarna Momo och Indy, som ticken kör (tillståndet i `data/bots/<id>/rules.json`) |
+| `bot/league.py` | Botligan till `q.py bots` och panelen |
+| `docs/molnrunda-fri.md`, `docs/molnrunda-tes.md` | Prompterna till Fritz och Tessas schemalagda molnrundor |
 | `data/` | `yolobot.db`, `trades.csv`, `orders.csv`, `equity.csv`, `journal.md` (innevarande månad), `latest.json`, cachefiler |
 | `data/STRATEGY.md`, `data/FEATURE_REQUESTS.md`, `data/REFLECTION.md` | Gällande strategi, önskelista och veckoreflektioner (nyaste överst, fliken Veckoreflektion i panelen). Botens eget tillstånd: synkas som dagboken (i molnläge i Supabase), inte i git. Kör ett skript (t.ex. `q.py`) före läsning så att kopian är färsk, och ett efter en ändring så att den skickas. Startversionerna ligger i `seed/` |
 

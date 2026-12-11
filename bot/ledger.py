@@ -6,9 +6,10 @@ from datetime import datetime
 
 from . import cloud, config as C, hours, instruments as I
 
-ORDERS = C.DATA / "orders.csv"
-TRADES = C.DATA / "trades.csv"
-EQUITY = C.DATA / "equity.csv"
+# Bokföringen är per bot (data/ för Termy, data/bots/<id>/ för övriga; i molnläge kolumnen portfolio)
+ORDERS = C.BotPath("orders.csv")
+TRADES = C.BotPath("trades.csv")
+EQUITY = C.BotPath("equity.csv")
 
 ORDER_COLS = ["id", "created", "ticker", "side", "qty", "amount", "reason", "status", "filled", "note"]
 TRADE_COLS = ["ts", "order_id", "ticker", "kind", "market", "side", "qty", "price", "currency", "fx",
@@ -29,7 +30,7 @@ def _read(path):
 def _write(path, cols, rows):
     if cloud.enabled():
         return cloud.orders_write(cols, rows) if path.stem == "orders" else None
-    C.DATA.mkdir(exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
@@ -39,7 +40,7 @@ def _write(path, cols, rows):
 def _append(path, cols, row):
     if cloud.enabled():
         return cloud.table_append(path.stem, cols, row)
-    C.DATA.mkdir(exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     new = not path.exists()
     with path.open("a", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=cols)

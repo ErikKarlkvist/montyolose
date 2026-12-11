@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 
 from . import config as C, hours, instruments as I, ledger as L
 
-SKIPS = C.DATA / "skips.json"
+SKIPS = C.BotPath("skips.json")
 
 KINDS = {"stock": "aktie", "cert": "certifikat", "mini": "mini future", "option": "option"}
 
