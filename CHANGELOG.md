@@ -4,6 +4,9 @@
 
 Det här är projektets logg. Botens egna ändringar av strategin står i ändringsloggen i `data/STRATEGY.md`, och vad den gjort varje runda står i dagboken (`q.py journal`).
 
+## 2026-12-11
+- **Veckoreflektion 2026-V50 med regelförslag** (`docs/veckoreflektioner/2026-V50.md`). Bara förslag, inga ändringar i koden. Varför: veckan blev −7,3 % mot OMXS30 −2,4 % och S&P 500 −2,8 %. Två mönster syns: hävstång på en obekräftad uppgift (TSLA-minin, −462 kr) och rapportköp långt efter gapet. Dessutom räknar learn inte åt triggerns håll, och BLUE.ST ger falska kandidattriggers varje morgon. Förslagen: högst 10 % per derivatpost på en enskild aktie (riskregel, kräver Eriks ja), tre punkter till botens strategi, och fyra gratisverktyg.
+
 ## 2026-12-10
 - **Prompten till beslutsrundan läses ur repot.** Den schemalagda uppgiften "stockbot beslutsrunda" säger bara åt rundan att följa `docs/molnrunda.md`. Varför: förut låg en kopia av prompten i uppgiften, och den måste bytas för hand varje gång filen ändrades.
 - **Den här ändringsloggen.** Varför: ändringarna stod bara i commitmeddelanden och dagboken, och skälen var svåra att hitta i efterhand.
